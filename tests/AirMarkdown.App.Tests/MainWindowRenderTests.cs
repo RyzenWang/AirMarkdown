@@ -259,11 +259,25 @@ public sealed class MainWindowRenderTests : IDisposable
         Dispatcher.UIThread.RunJobs();
         var frame = window.CaptureRenderedFrame();
         Assert.NotNull(frame);
-        var output = Path.Combine(repo!, "docs", "images", "mainwindow.png");
+
+        // A plain `dotnet test` must not modify tracked files, so the frame always goes to
+        // the ignored artifacts folder. Refreshing the published docs image stays opt-in:
+        // fonts and antialiasing differ between machines, and the docs image is a decision.
+        var output = Path.Combine(repo!, "artifacts", "screenshots", "docs-mainwindow.png");
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         using (var stream = File.Create(output))
         {
             frame.Save(stream, new PngBitmapEncoderOptions());
+        }
+
+        Assert.True(new FileInfo(output).Length > 1000);
+
+        if (Environment.GetEnvironmentVariable("AIRMARKDOWN_UPDATE_DOCS") is "1" or "true")
+        {
+            var docs = Path.Combine(repo!, "docs", "images", "mainwindow.png");
+            Directory.CreateDirectory(Path.GetDirectoryName(docs)!);
+            using var docsStream = File.Create(docs);
+            frame.Save(docsStream, new PngBitmapEncoderOptions());
         }
 
         window.Close();
