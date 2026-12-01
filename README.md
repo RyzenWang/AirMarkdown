@@ -8,30 +8,32 @@ Source and preview sit side by side. There is no WYSIWYG. Remote images referenc
 
 ![AirMarkdown dark theme](docs/images/mainwindow-dark.png)
 
-This is 0.1, an early build for daily trial. It does not try to out-feature Typora; it tries to win on startup, package size, remote-image preview and clean Markdown source.
+This is 0.2, an early build for daily trial. It does not try to out-feature Typora; it tries to win on startup, package size, remote-image preview and clean Markdown source.
 
 ## Run it
 
 The only published artifact so far is a Windows x64 portable zip:
 
 ```text
-AirMarkdown-0.1.0-win-x64.zip
+AirMarkdown-0.2.0-win-x64.zip
 ```
 
 Unzip it and run `AirMarkdown.exe`. The portable build does not register file associations and does not take over `.md` files. Local validation packs only this zip; MSIX is built only for Microsoft Store submission (`store.yml`), not by the local pack script.
 
 The package is unsigned. Windows SmartScreen will warn on first launch; choose “More info → Run anyway” only if you trust the download.
 
-macOS, Linux and Windows arm64 builds have not been built or launched in this environment, so they are not in the 0.1 release.
+macOS, Linux and Windows arm64 builds have not been built or launched in this environment, so they are not in the 0.2 release.
 
-## What 0.1 does
+## What 0.2 does
 
 - Opens `.md` / `.markdown` / `.mdown` / `.mkd` from the command line, drag and drop, a file picker, and a 10-item recent list.
-- Folder sidebar: Markdown files and subfolders only, natural order (`ch2` before `ch10`), `F5` refresh.
+- Folder sidebar: Markdown files and subfolders only, natural order (`ch2` before `ch10`), refreshed automatically when the folder changes; `F5` forces it.
 - Editor: Markdown highlighting, soft wrap, 4-space indent, undo/redo, find and replace, optional line numbers, font size.
 - Preview: headings, paragraphs, emphasis, strikethrough, inline code, fenced and indented code, quotes, nested lists, task lists, tables, links, local images, autolinks, rules.
-- Edit / split / preview, cycled with `Ctrl+E`; the splitter clamps to 25%–75% and double-click resets it.
-- Save: atomic write, original encoding and newline preserved, external-change prompt, unsaved prompt, a draft every 5 seconds, crash-draft recovery.
+- Tabs: each tab keeps its own undo history, caret and scroll position. Opening a file that is already open switches to it.
+- Edit / split / preview, cycled with Ctrl+E; the splitter clamps to 25%–75% and double-click resets it.
+- Ctrl+V with an image on the clipboard writes ssets/pasted-<timestamp>.png beside the document and links it.
+- Save: atomic write, original encoding and newline preserved, external-change prompt, unsaved prompt, a draft every 5 seconds, crash-draft recovery.`r`n- A file changed outside the editor reloads itself while the buffer is clean; unsaved edits are kept.
 - Single-file HTML export: inline CSS, small images as base64, no scripts, works offline.
 - Chinese and English at runtime; light / dark / follow-system.
 - A second launch forwards its file path to the running window.
@@ -41,9 +43,10 @@ macOS, Linux and Windows arm64 builds have not been built or launched in this en
 | Key | Action |
 | --- | --- |
 | `Ctrl+O` / `Ctrl+Shift+O` | Open file / folder |
-| `Ctrl+N` | New document |
+| `Ctrl+T` / `Ctrl+N` | New tab |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
 | `Ctrl+S` / `Ctrl+Shift+S` | Save / save as |
-| `Ctrl+W` | Close document |
+| `Ctrl+W` | Close tab |
 | `Ctrl+F` / `Ctrl+H` | Find / replace |
 | `F3` / `Shift+F3` | Next / previous match |
 | `Ctrl+E` | Edit, split, preview |
@@ -103,13 +106,15 @@ Windows 10 19045, Intel Xeon E5-2697 v4 (8 cores), 32 GB RAM, NativeAOT. Full me
 
 | Metric | Measured | Budget | Result |
 | --- | ---: | ---: | --- |
-| Cold start to first window (empty, median of 10) | 391 ms | ≤ 300 ms | miss |
-| Open 1.38 MB document (`--bench=open`, median of 5) | 4.8 ms + 98.2 ms parse | parse ≤ 200 ms | pass |
-| 1.38 MB first screen (`--bench=startup`, median of 3) | 644 ms | ≤ 250 ms (≤ 50 blocks) | miss; this file has 6633 blocks |
-| Empty peak working set | 132.0 MB | ≤ 150 MB | pass |
-| win-x64 portable zip | 18.7 MiB | ≤ 25 MiB | pass |
+| Cold start to first window (empty, median of 5) | 162 ms | ≤ 300 ms | pass |
+| Open 1.2 MB document (`--bench=open`) | 61 ms parse | parse ≤ 200 ms | pass |
+| 1.2 MB first screen (`--bench=startup`, 6600 blocks, median of 5) | 277 ms | ≤ 250 ms (≤ 50 blocks) | see note |
+| Empty peak working set | 146 MB | ≤ 150 MB | pass |
+| win-x64 portable zip | see `docs/performance.md` | ≤ 25 MiB | pass |
 | Typing to preview P95 | not measured | ≤ 80 ms | not measured |
 | 1 MB scroll | not measured | ≥ 55 fps | not measured |
+
+Measured on Windows 11 26300, Ryzen 9 5900X, 32 GB, NativeAOT, after the 0.2 work. The 250 ms first-screen budget was written for documents with 50 blocks or fewer; this file has 6600, so the number is reported rather than graded. The 0.1 numbers came from a much slower Xeon VM and are kept in `docs/performance.md` for comparison.
 
 These are numbers from one machine, not promises. Unmeasured cells say “not measured” instead of carrying an estimate.
 
@@ -124,12 +129,12 @@ Unhandled exceptions, and exceptions observed on abandoned tasks, are appended t
 - No footnotes, definition lists, math, Mermaid or special YAML front-matter layout.
   - Math and Mermaid fences render as ordinary code blocks.
   - Front matter is parsed as ordinary Markdown text.
-- No tabs; one window, one document.
+- Tabs are a flat list: no split panes, no drag to reorder, no session restore beyond the last file.
 - The sidebar is fixed at 240 px in 0.1; it is not draggable.
 - No PDF export, printing, cloud sync, accounts, collaboration, telemetry, crash reporting, update checks, plugins, mobile or web version.
 - Remote images are downloaded over HTTPS. A GitHub raw URL is first resolved to a local checkout when the repository sits next to the document (offline mirror); otherwise it is fetched. On failure the preview keeps the URL in a placeholder. HTML export does not fetch remote images and keeps a placeholder for them.
 - No cross-block selection; select inside a block only.
-- No file system watcher. Refresh the sidebar with `F5`; the current file's mtime is checked when the window is activated and before saving.
+- Watching is per document and per sidebar folder, one level deep. A renamed or deleted file still needs a manual reload.
 - Files over 10 MB open read-only.
 - Documents over 1 MB can get slow; see the table above.
 - The IME preedit client and underline overlay are implemented; the full six-item manual IME matrix (Windows / Linux / macOS) has not been run. Please include platform, IME and steps in a report.

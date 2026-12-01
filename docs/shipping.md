@@ -1,13 +1,13 @@
 # 打包与发布
 
-## 当前状态（0.1.0）
+## 当前状态（0.2.0）
 
 实际做过的：
 
 - Release 构建 0 警告。
-- `dotnet test -c Release` 通过：Core 60 个、App 18 个，共 78 个。
+- `dotnet test -c Release` 通过：Core 71 个、App 22 个，共 93 个。
 - Windows x64 NativeAOT 发布成功并启动。
-- `AirMarkdown-0.1.0-win-x64.zip` 生成，18.7 MiB。
+- `AirMarkdown-0.2.0-win-x64.zip` 生成，18.71 MiB；解压后 `--version` 输出 `AirMarkdown 0.2.0`，带文件启动窗口标题正确。
 - 本地验证只打便携 zip；MSIX 不在本地打包流程里。
 - 单实例转发、路径启动、版本输出、bench 输出手工验证。
 - Windows 上验证：主题切换、最近文件、打开文件、打开文件夹取消/重开。
@@ -103,5 +103,5 @@ rg -n "HttpClient|WebRequest|WebClient|Socket|Dns\." src tests
 - MSIX 未签名、未 WACK、未安装。
 - macOS / Linux / arm64 未构建。
 - Windows 便携版未签名。
-- 启动 391 ms，未达到 300 ms 预算。
+- 0.2 在本机实测：空状态首窗 162 ms、1.2 MB 文档首屏 277 ms（0.1 在旧 Xeon 机器上是 391 ms / 644 ms）。
 - 1.38 MB 文档首屏 644 ms，未达到 250 ms 目标（该目标原本只适用于 50 块内的文档）。

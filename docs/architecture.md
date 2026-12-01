@@ -41,6 +41,18 @@ AirMarkdown.sln
 
 图片统一放入 380 px 高的展示舞台，异步解码只替换内容，不改变块高度，避免滚动中布局跳动。
 
+## 多标签
+
+- 每个标签持有自己的 `TextDocument`，撤销栈、光标和滚动位置随切换保留。
+- 窗口字段（`_path`、`_dirty`、编码…）是当前标签的镜像，切换前 `CaptureActiveTab()` 写回。
+- 同一文件重复打开切到已有标签；空白未命名缓冲被新文件复用。
+- `Ctrl+T` 新建、`Ctrl+W` 关闭、`Ctrl+Tab` 轮换；关闭最后一个标签留一个空标签。
+
+## 图片粘贴与文件监听
+
+- `Ctrl+V`：剪贴板有图片时写入文档旁 `assets/pasted-<时间戳>.png`，插入相对链接；文本走原有粘贴路径。命名规则在 `Core/Files/PastedImage`，可单测。
+- `FileChangeWatcher`（Core）：`FileSystemWatcher` + 400 ms 防抖，合并原子保存产生的多次事件；窗口在缓冲干净时静默重载，有未保存内容时保留编辑；保存后 1.5 s 内忽略自身事件。
+
 ## 编辑器与预览
 
 - AvaloniaEdit 负责文本编辑、Markdown XSHD 高亮、查找替换。
@@ -78,7 +90,7 @@ AirMarkdown.sln
 
 ## 测试
 
-- Core 60 个：解析、文件读写、设置/草稿、HTML 导出、远程图片镜像、自然排序。
-- App 18 个：headless 渲染、主题切换、滚动、最近文件、窄窗口、设置/帮助/关于、标题居中。
-- 共 78 个 xUnit 测试。
+- Core 71 个：解析、文件读写、设置/草稿、HTML 导出、远程图片镜像、自然排序、图片粘贴命名、文件监听。
+- App 22 个：headless 渲染、主题切换、滚动、最近文件、窄窗口、设置/帮助/关于、标题居中、多标签。
+- 共 93 个 xUnit 测试。
 - 渲染测试的截图写入 `artifacts/screenshots/`；常规 `dotnet test` 不改工作区。要刷新 `docs/images/mainwindow.png`，先设 `AIRMARKDOWN_UPDATE_DOCS=1` 再跑 App 测试，然后 review 图片再提交。
