@@ -133,6 +133,13 @@ public sealed partial class MainWindow
 
     private void OnEditorKeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.Key == Key.V && e.KeyModifiers == KeyModifiers.Control && !_editor.IsReadOnly)
+        {
+            e.Handled = true;
+            _ = PasteAsync();
+            return;
+        }
+
         if (e.Key != Key.Tab || _editor.IsReadOnly)
         {
             return;

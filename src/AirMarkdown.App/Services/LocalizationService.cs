@@ -58,6 +58,11 @@ public sealed class LocalizationService : IDisposable
             ["L.FolderEmpty"] = ("No .md files in this folder.", "这个文件夹里没有 .md 文件。"),
             ["L.FolderError"] = ("Could not read this folder.", "无法读取这个文件夹。"),
 
+            ["L.PasteNeedsSave"] = ("Save the document first: pasted images are stored next to it.", "先保存文档：粘贴的图片会存到文件旁边。"),
+            ["L.ImagePasted"] = ("Image pasted", "图片已插入"),
+            ["L.PasteFailed"] = ("Could not paste", "粘贴失败"),
+            ["L.PastedImageAlt"] = ("image", "图片"),
+
             ["L.Edit"] = ("Edit", "编辑"),
             ["L.Split"] = ("Split", "双栏"),
             ["L.Preview"] = ("Preview", "预览"),

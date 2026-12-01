@@ -229,11 +229,13 @@ public sealed partial class MainWindow
             }
 
             await ParseAndRenderAsync(immediate: true, benchmark: true);
+            WatchCurrentDocument();
         }
         catch (Exception exception)
         {
             _path = null;
             _dirty = false;
+            WatchCurrentDocument();
             UpdateChrome();
             UpdateEditorVisibility();
             await ShowMessageAsync("L.OpenFailed", _services.Localization.T("L.OpenFailed"), exception.Message);
@@ -255,6 +257,7 @@ public sealed partial class MainWindow
         _folder = Path.GetFullPath(path);
         _services.Settings.RememberFolder(_folder);
         _services.SaveSettings();
+        WatchCurrentFolder();
         UpdateChrome();
         await RefreshFolderAsync();
     }
@@ -560,6 +563,7 @@ public sealed partial class MainWindow
             _path = Path.GetFullPath(target);
             _lastWriteUtc = result.LastWriteTimeUtc;
             _fileLength = result.BytesWritten;
+            SilenceWatcherBriefly();
             _dirty = false;
             _editor.IsModified = false;
             _readOnly = false;
@@ -586,6 +590,8 @@ public sealed partial class MainWindow
 
             UpdateChrome();
             SetStatusMessage(_services.Localization.T("L.Saved"), success: true);
+            WatchCurrentDocument();
+            WatchCurrentFolder();
             return true;
         }
         catch (Exception exception)

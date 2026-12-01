@@ -117,6 +117,7 @@ public sealed partial class MainWindow : Window
         _services.ForwardPathsRequested += OnForwardPathsRequested;
         _services.SettingsChanged += OnSettingsChanged;
         ConfigureDragAndDrop();
+        StartWatching();
         SizeChanged += (_, _) => UpdateResponsiveLayout();
         UpdateResponsiveLayout();
 
