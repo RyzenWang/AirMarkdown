@@ -45,6 +45,8 @@ public sealed class BenchmarkRecorder
                 return;
             }
 
+            Profile.Mark($"first-screen previews={Preview.PreviewBlockView.ConstructedForProfile}");
+
             _firstScreenMs ??= Elapsed();
             _parseMs = parseMilliseconds;
             _blocks = blocks;

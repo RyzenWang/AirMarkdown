@@ -22,6 +22,9 @@ public sealed partial class MainWindow
     private DateTime _previewProgrammaticScrollUntil;
     private bool _previewPointerDown;
 
+    /// <summary>Set when the text changed, cleared once the preview reflects it.</summary>
+    private bool _previewDirty = true;
+
     private void WireEditorEvents()
     {
         _editor.TextChanged += OnEditorTextChanged;
@@ -117,6 +120,14 @@ public sealed partial class MainWindow
 
     private async Task ParseAndRenderAsync(bool immediate = false, bool benchmark = false)
     {
+        // A debounce tick, a language change and an open can all land here; without this guard
+        // a 1 MB document gets parsed twice for one visible result.
+        if (!immediate && !benchmark && !_previewDirty)
+        {
+            return;
+        }
+
+        Profile.Mark("parse-start");
         var text = _editor.Text;
         var generation = ++_generation;
         _parseCancellation?.Cancel();
@@ -128,6 +139,7 @@ public sealed partial class MainWindow
         try
         {
             document = await Task.Run(() => _parser.Parse(text, cancellation.Token), cancellation.Token);
+            Profile.Mark("parse-returned");
         }
         catch (OperationCanceledException)
         {
@@ -145,6 +157,8 @@ public sealed partial class MainWindow
         }
 
         ApplyDocument(document);
+        _previewDirty = false;
+        Profile.Mark("applied");
 
         if (benchmark || _pendingBenchmarkMark)
         {
@@ -185,9 +199,12 @@ public sealed partial class MainWindow
         }
 
         _document = document;
+        Profile.Mark("blocks-assigned");
         UpdateOutline();
+        Profile.Mark("outline-done");
         UpdatePreviewEmptyState();
         UpdateStatistics();
+        Profile.Mark("stats-done");
         RefreshStatus();
 
         if (_services.Benchmark.Mode is BenchmarkMode.Startup or BenchmarkMode.Render && !_pendingBenchmarkMark)
@@ -266,6 +283,7 @@ public sealed partial class MainWindow
         }
 
         UpdateEditorVisibility();
+        _previewDirty = true;
         _previewDebounce.Stop();
         _previewDebounce.Start();
         _statsTimer.Stop();

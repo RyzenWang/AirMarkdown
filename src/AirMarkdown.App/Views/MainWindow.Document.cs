@@ -178,6 +178,7 @@ public sealed partial class MainWindow
         try
         {
             var loaded = await DocumentFile.LoadAsync(path);
+            Profile.Mark("file-loaded");
             _path = loaded.Path;
             _encoding = loaded.Encoding;
             _newline = loaded.Newline;
@@ -190,9 +191,11 @@ public sealed partial class MainWindow
 
             _suppressEditorEvents = true;
             _editor.Document = new TextDocument(loaded.Text);
+            Profile.Mark("editor-doc-set");
             _editor.Encoding = loaded.Encoding.ToEncoding();
             _editor.IsModified = false;
             _editor.IsReadOnly = loaded.IsTooLarge;
+            ApplyWordWrap();
             _suppressEditorEvents = false;
             _dirty = false;
             _lastDraft = null;
@@ -210,13 +213,16 @@ public sealed partial class MainWindow
                 }
             }
 
+            Profile.Mark("folder-done");
             _services.Settings.LastFile = loaded.Path;
             _services.Settings.RememberFile(loaded.Path);
             _services.SaveSettings();
+            Profile.Mark("settings-saved");
 
             _editor.CaretOffset = 0;
             _editor.ScrollToHome();
             UpdateChrome();
+            Profile.Mark("chrome-done");
             UpdateEditorVisibility();
 
             if (loaded.IsTooLarge)
@@ -226,6 +232,10 @@ public sealed partial class MainWindow
             else if (loaded.IsReadOnly)
             {
                 SetStatusMessage(_services.Localization.T("L.FileReadOnly"), success: false);
+            }
+            else if (_services.Settings.WordWrap && !_editor.WordWrap)
+            {
+                SetStatusMessage(_services.Localization.T("L.WrapOffForLargeFile"), success: false);
             }
 
             await ParseAndRenderAsync(immediate: true, benchmark: true);
@@ -258,8 +268,11 @@ public sealed partial class MainWindow
         _services.Settings.RememberFolder(_folder);
         _services.SaveSettings();
         WatchCurrentFolder();
+        Profile.Mark("folder-open-start");
         UpdateChrome();
+        Profile.Mark("folder-open-chrome");
         await RefreshFolderAsync();
+        Profile.Mark("folder-open-done");
     }
 
     private async Task RefreshFolderAsync()
@@ -277,6 +290,7 @@ public sealed partial class MainWindow
         try
         {
             var entries = await FolderScanner.ScanAsync(_folder, cancellation.Token);
+            Profile.Mark($"folder-scan-done entries={entries.Count}");
             if (cancellation.IsCancellationRequested)
             {
                 return;

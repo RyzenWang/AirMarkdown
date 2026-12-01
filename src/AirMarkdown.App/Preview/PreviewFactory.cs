@@ -715,8 +715,11 @@ public static class PreviewFactory
 /// <summary>The ListBox item wrapper; one block, one control tree.</summary>
 public sealed class PreviewBlockView : ContentControl
 {
+    internal static int ConstructedForProfile;
+
     public PreviewBlockView(MarkdownBlock block, PreviewContext context)
     {
+        ConstructedForProfile++;
         Content = PreviewFactory.Create(block, context);
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
     }

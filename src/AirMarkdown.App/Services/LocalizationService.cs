@@ -59,6 +59,7 @@ public sealed class LocalizationService : IDisposable
             ["L.FolderError"] = ("Could not read this folder.", "无法读取这个文件夹。"),
 
             ["L.PasteNeedsSave"] = ("Save the document first: pasted images are stored next to it.", "先保存文档：粘贴的图片会存到文件旁边。"),
+            ["L.WrapOffForLargeFile"] = ("Word wrap is off above 1 MB so the editor stays responsive.", "超过 1 MB 的文档已关闭自动换行，以保持编辑流畅。"),
             ["L.ImagePasted"] = ("Image pasted", "图片已插入"),
             ["L.PasteFailed"] = ("Could not paste", "粘贴失败"),
             ["L.PastedImageAlt"] = ("image", "图片"),

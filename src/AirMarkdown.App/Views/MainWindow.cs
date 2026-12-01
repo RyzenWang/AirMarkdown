@@ -73,6 +73,9 @@ public sealed partial class MainWindow : Window
     private const int ViewSplit = 1;
     private const int ViewPreview = 2;
 
+    /// <summary>Documents above this many characters open without word wrap.</summary>
+    private const int WordWrapCharacterLimit = 1_000_000;
+
     public MainWindow(AppServices services, CommandLineOptions options)
     {
         _services = services;
@@ -121,7 +124,6 @@ public sealed partial class MainWindow : Window
         SizeChanged += (_, _) => UpdateResponsiveLayout();
         UpdateResponsiveLayout();
 
-        _previewDebounce.Start();
         _draftTimer.Start();
         _statsTimer.Start();
     }
@@ -129,6 +131,7 @@ public sealed partial class MainWindow : Window
     private void OnOpened(object? sender, EventArgs e)
     {
         StartupTrace.Mark("opened");
+        Profile.Mark("opened");
         _services.Benchmark.MarkWindowShown();
 
         if (_services.Settings.WindowMaximized)
@@ -143,6 +146,7 @@ public sealed partial class MainWindow : Window
     {
         try
         {
+            Profile.Mark("init-start");
             var options = _options;
             if (options.ShowHelp)
             {
@@ -389,17 +393,28 @@ public sealed partial class MainWindow : Window
     private void ApplySettingsToEditor()
     {
         _editor.ShowLineNumbers = _services.Settings.ShowLineNumbers;
-        _editor.WordWrap = _services.Settings.WordWrap;
+        ApplyWordWrap();
         _editor.FontSize = _services.Settings.EditorFontSize;
-        _editor.HorizontalScrollBarVisibility = _services.Settings.WordWrap
-            ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
-            : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
         if (_preeditText is not null)
         {
             _preeditText.FontSize = _services.Settings.EditorFontSize;
         }
 
         ApplyEditorTheme();
+    }
+
+    /// <summary>
+    /// Word wrap is the expensive part of laying out a big document: every line has to be
+    /// measured with the full width. Above the limit the editor keeps the vertical scrollbar
+    /// and wraps nothing, which is what the user needs to keep typing at all.
+    /// </summary>
+    private void ApplyWordWrap()
+    {
+        var wrap = _services.Settings.WordWrap && _editor.Document.TextLength <= WordWrapCharacterLimit;
+        _editor.WordWrap = wrap;
+        _editor.HorizontalScrollBarVisibility = wrap
+            ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+            : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
     }
 
     private void ApplyEditorTheme()
