@@ -16,19 +16,15 @@ jobs:
         include:
           - rid: win-x64
             os: windows-latest
-            shell: pwsh
             script: pwsh packaging/scripts/pack.ps1 -Rid win-x64
           - rid: osx-arm64
             os: macos-latest
-            shell: bash
             script: bash packaging/scripts/pack.sh osx-arm64
           - rid: osx-x64
-            os: macos-13
-            shell: bash
+            os: macos-15-intel
             script: bash packaging/scripts/pack.sh osx-x64
           - rid: linux-x64
             os: ubuntu-latest
-            shell: bash
             script: bash packaging/scripts/pack.sh linux-x64
           # arm64 hosts are not always available; the scripts support these RIDs
           # when run on a matching runner or machine.
@@ -45,8 +41,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      # No `shell:` here: GitHub rejects expressions in that field ("context matrix is
+      # not allowed here"), which refuses the whole workflow. Each job keeps the runner's
+      # default shell (pwsh on Windows, bash elsewhere) and the matrix script names the
+      # interpreter it needs.
       - name: Publish and package
-        shell: ${{ matrix.shell }}
         run: ${{ matrix.script }}
 
       - uses: actions/upload-artifact@v4
