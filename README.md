@@ -1,4 +1,4 @@
-﻿# AirMarkdown
+# AirMarkdown
 
 Open a folder, write one `.md`, save it where it was.
 
@@ -58,7 +58,7 @@ macOS, Linux and Windows arm64 builds have not been built or launched in this en
 
 ## Build
 
-Requires .NET SDK 10.0.100 or newer 10.0.x. The repo pins `10.0.100` with `rollForward: latestFeature`.
+Requires .NET SDK 10.0.404 or newer 10.0.x. The repo pins `10.0.404` with `rollForward: latestFeature`, because earlier 10.0.x SDKs resolve a NativeAOT compiler with a known vulnerability (NU1903).
 
 ```powershell
 dotnet restore
