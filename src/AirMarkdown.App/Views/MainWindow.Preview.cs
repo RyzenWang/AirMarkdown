@@ -1,0 +1,672 @@
+using System.Collections.ObjectModel;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using AirMarkdown.App.Preview;
+using AirMarkdown.App.Services;
+using AirMarkdown.Core.Documents;
+using AvaloniaEdit.Editing;
+
+namespace AirMarkdown.App.Views;
+
+public sealed partial class MainWindow
+{
+    private readonly DispatcherTimer _scrollSyncTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    private ScrollViewer? _editorScrollViewer;
+    private ScrollViewer? _previewScrollViewer;
+    private DateTime _previewProgrammaticScrollUntil;
+    private bool _previewPointerDown;
+
+    private void WireEditorEvents()
+    {
+        _editor.TextChanged += OnEditorTextChanged;
+        _editor.TextArea.Caret.PositionChanged += OnCaretPositionChanged;
+        _editor.TextArea.LostFocus += OnEditorLostFocus;
+        _editor.TextArea.TextEntered += OnTextEntered;
+        _editor.TextArea.TextView.LayoutUpdated += OnEditorLayoutUpdated;
+        _editor.AddHandler(KeyDownEvent, OnEditorKeyDown, RoutingStrategies.Tunnel);
+        _scrollSyncTimer.Tick += (_, _) =>
+        {
+            _scrollSyncTimer.Stop();
+            SyncPreviewToEditor();
+        };
+
+        _previewList.AddHandler(PointerPressedEvent, OnPreviewPointerPressed, RoutingStrategies.Tunnel);
+        _previewList.AddHandler(PointerReleasedEvent, OnPreviewPointerReleased, RoutingStrategies.Tunnel);
+        _previewList.SelectionChanged += (_, _) =>
+        {
+            // The preview is read-only; a click should not leave a selected row.
+            if (_previewList.SelectedIndex >= 0)
+            {
+                _previewList.SelectedIndex = -1;
+            }
+        };
+    }
+
+    private void AttachScrollViewers()
+    {
+        if (_editorScrollViewer is null)
+        {
+            _editorScrollViewer = _editor.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+            if (_editorScrollViewer is not null)
+            {
+                _editorScrollViewer.PropertyChanged += OnEditorScrollViewerChanged;
+            }
+        }
+
+        if (_previewScrollViewer is null)
+        {
+            _previewScrollViewer = _previewList.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+            if (_previewScrollViewer is not null)
+            {
+                _previewScrollViewer.PropertyChanged += OnPreviewScrollViewerChanged;
+            }
+        }
+    }
+
+    private void OnEditorScrollViewerChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property != ScrollViewer.OffsetProperty || _viewMode == ViewEdit)
+        {
+            return;
+        }
+
+        _scrollSyncTimer.Stop();
+        _scrollSyncTimer.Start();
+    }
+
+    private void OnPreviewScrollViewerChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property != ScrollViewer.OffsetProperty)
+        {
+            return;
+        }
+
+        if (DateTime.UtcNow < _previewProgrammaticScrollUntil)
+        {
+            return;
+        }
+
+        MarkPreviewUserScroll();
+    }
+
+    private void MarkPreviewUserScroll()
+    {
+        _previewUserScrolling = true;
+        _previewScrollUntil = DateTime.UtcNow.AddMilliseconds(1500);
+    }
+
+    private void OnPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _previewPointerDown = true;
+        MarkPreviewUserScroll();
+    }
+
+    private void OnPreviewPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _previewPointerDown = false;
+        MarkPreviewUserScroll();
+    }
+
+    internal void MarkPreviewUserScrollForTest() => MarkPreviewUserScroll();
+
+    private async Task ParseAndRenderAsync(bool immediate = false, bool benchmark = false)
+    {
+        var text = _editor.Text;
+        var generation = ++_generation;
+        _parseCancellation?.Cancel();
+        _parseCancellation?.Dispose();
+        var cancellation = new CancellationTokenSource();
+        _parseCancellation = cancellation;
+
+        BlockDocument document;
+        try
+        {
+            document = await Task.Run(() => _parser.Parse(text, cancellation.Token), cancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception exception)
+        {
+            SetStatusMessage(exception.Message, success: false);
+            return;
+        }
+
+        if (cancellation.IsCancellationRequested || generation != _generation)
+        {
+            return;
+        }
+
+        ApplyDocument(document);
+
+        if (benchmark || _pendingBenchmarkMark)
+        {
+            _pendingBenchmarkMark = false;
+            Dispatcher.UIThread.Post(
+                () => _services.Benchmark.MarkFirstScreen(document.ParseMilliseconds, document.Blocks.Count),
+                DispatcherPriority.Background);
+        }
+    }
+
+    private void ApplyDocument(BlockDocument document)
+    {
+        _previewContext = CreatePreviewContext();
+        var patch = BlockDiff.Compute(_document, document);
+        var rebuildAll = patch.PrefixCount == 0 && patch.RemovedCount == _blocks.Count;
+        if (rebuildAll)
+        {
+            _previewList.ItemsSource = null;
+            _blocks.Clear();
+            foreach (var block in document.Blocks)
+            {
+                _blocks.Add(block);
+            }
+
+            _previewList.ItemsSource = _blocks;
+        }
+        else if (!patch.IsEmpty || _blocks.Count == 0)
+        {
+            for (var i = 0; i < patch.RemovedCount; i++)
+            {
+                _blocks.RemoveAt(patch.PrefixCount);
+            }
+
+            for (var i = 0; i < patch.AddedCount; i++)
+            {
+                _blocks.Insert(patch.PrefixCount + i, document.Blocks[patch.PrefixCount + i]);
+            }
+        }
+
+        _document = document;
+        UpdateOutline();
+        UpdatePreviewEmptyState();
+        UpdateStatistics();
+        RefreshStatus();
+
+        if (_services.Benchmark.Mode is BenchmarkMode.Startup or BenchmarkMode.Render && !_pendingBenchmarkMark)
+        {
+            _pendingBenchmarkMark = true;
+        }
+    }
+
+    private void UpdatePreviewEmptyState()
+    {
+        if (_previewEmpty is null)
+        {
+            return;
+        }
+
+        _previewEmpty.IsVisible = _blocks.Count == 0;
+        if (_previewEmptyText is not null)
+        {
+            _previewEmptyText.Text = _path is null && _editor.Document.TextLength == 0
+                ? _services.Localization.T("L.NoDocument")
+                : _services.Localization.T("L.EmptyPreview");
+        }
+    }
+
+    private void UpdateOutline()
+    {
+        if (_outlineList is null)
+        {
+            return;
+        }
+
+        _suppressOutlineSelection = true;
+        _outlineList.ItemsSource = null;
+        _outline.Clear();
+        foreach (var item in _document.Outline)
+        {
+            _outline.Add(item);
+        }
+
+        _outlineList.ItemsSource = _outline;
+        _suppressOutlineSelection = false;
+        UpdateOutlineVisibility();
+    }
+
+    private void RebuildPreview()
+    {
+        if (_previewList is null)
+        {
+            return;
+        }
+
+        _previewContext = CreatePreviewContext();
+        _previewList.SelectedIndex = -1;
+        var snapshot = _blocks.ToArray();
+        _blocks.Clear();
+        foreach (var block in snapshot)
+        {
+            _blocks.Add(block);
+        }
+
+        UpdatePreviewEmptyState();
+    }
+
+    private void OnEditorTextChanged(object? sender, EventArgs e)
+    {
+        if (_suppressEditorEvents || _loadingDocument)
+        {
+            return;
+        }
+
+        if (!_dirty)
+        {
+            _dirty = true;
+            _editor.IsModified = true;
+            UpdateChrome();
+        }
+
+        UpdateEditorVisibility();
+        _previewDebounce.Stop();
+        _previewDebounce.Start();
+        _statsTimer.Stop();
+        _statsTimer.Start();
+        RefreshStatus();
+    }
+
+    private void OnCaretPositionChanged(object? sender, EventArgs e)
+    {
+        _lastCaretLine = Math.Max(1, _editor.TextArea.Caret.Line);
+        _lastCaretColumn = Math.Max(1, _editor.TextArea.Caret.Column);
+        if (_lineColText is not null)
+        {
+            _lineColText.Text = _services.Localization.Format("L.LineColumn", _lastCaretLine, _lastCaretColumn);
+        }
+
+        UpdateActiveOutline(_editor.CaretOffset);
+    }
+
+    private void UpdateActiveOutline(int offset)
+    {
+        if (_outline.Count == 0)
+        {
+            return;
+        }
+
+        var active = -1;
+        for (var i = 0; i < _outline.Count; i++)
+        {
+            if (_outline[i].Start <= offset)
+            {
+                active = i;
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        if (active >= 0 && _outlineList.SelectedIndex != active)
+        {
+            _suppressOutlineSelection = true;
+            _outlineList.SelectedIndex = active;
+            _suppressOutlineSelection = false;
+        }
+    }
+
+    private void OnEditorLayoutUpdated(object? sender, EventArgs e)
+    {
+        UpdatePreeditPosition();
+        AttachScrollViewers();
+    }
+
+    private void OnEditorLostFocus(object? sender, FocusChangedEventArgs e)
+    {
+        _preedit.Clear();
+        _preeditText.IsVisible = false;
+    }
+
+    private void OnTextEntered(object? sender, TextInputEventArgs e)
+    {
+        // The committed text is in the document now; drop the underlined preview.
+        _preeditText.IsVisible = false;
+    }
+
+    private void OnPreeditChanged(string text)
+    {
+        if (_preeditText is null)
+        {
+            return;
+        }
+
+        _preeditText.FontSize = _editor.FontSize;
+        _preeditText.Text = text;
+        _preeditText.IsVisible = text.Length > 0;
+        UpdatePreeditPosition();
+    }
+
+    private void UpdatePreeditPosition()
+    {
+        if (_preeditText is null || !_preeditText.IsVisible)
+        {
+            return;
+        }
+
+        Rect rect;
+        var client = _preedit.Client;
+        if (client is not null)
+        {
+            rect = client.BaseCursorRectangle;
+        }
+        else
+        {
+            rect = _editor.TextArea.Caret.CalculateCaretRectangle();
+        }
+
+        var origin = _editor.TextArea.TranslatePoint(new Point(0, 0), _preeditCanvas);
+        if (origin is not { } point)
+        {
+            return;
+        }
+
+        Canvas.SetLeft(_preeditText, point.X + rect.X);
+        Canvas.SetTop(_preeditText, point.Y + rect.Y);
+    }
+
+    internal void ShowPreeditForTest(string text) => OnPreeditChanged(text);
+
+    internal Button ThemeButtonForTest => _themeButton;
+
+    internal ScrollViewer? EditorScrollViewerForTest => _editorScrollViewer;
+
+    internal ScrollViewer? PreviewScrollViewerForTest => _previewScrollViewer;
+
+    private void SyncPreviewToEditor()
+    {
+        if (_viewMode == ViewEdit || _blocks.Count == 0 || _document.Blocks.Count == 0)
+        {
+            return;
+        }
+
+        if (_previewPointerDown || (_previewUserScrolling && DateTime.UtcNow < _previewScrollUntil))
+        {
+            return;
+        }
+
+        try
+        {
+            var textView = _editor.TextArea.TextView;
+            var lineNumber = textView.VisualLines.Count > 0
+                ? textView.VisualLines[0].FirstDocumentLine.LineNumber
+                : _editor.TextArea.Caret.Line;
+            lineNumber = Math.Clamp(lineNumber, 1, _editor.Document.LineCount);
+            var offset = _editor.Document.GetLineByNumber(lineNumber).Offset;
+            ScrollPreviewToOffset(offset);
+        }
+        catch
+        {
+            // Scroll sync is a nicety; a transient layout state must not throw.
+        }
+    }
+
+    private void ScrollPreviewToOffset(int offset)
+    {
+        if (_document.Blocks.Count == 0)
+        {
+            return;
+        }
+
+        var index = 0;
+        for (var i = 0; i < _document.Blocks.Count; i++)
+        {
+            if (_document.Blocks[i].Start <= offset)
+            {
+                index = i;
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        if (index < 0 || index >= _blocks.Count)
+        {
+            return;
+        }
+
+        _previewProgrammaticScrollUntil = DateTime.UtcNow.AddMilliseconds(350);
+        _previewList.ScrollIntoView(index);
+        Dispatcher.UIThread.Post(() => AlignPreviewItemTop(index), DispatcherPriority.Loaded);
+    }
+
+    private void AlignPreviewItemTop(int index)
+    {
+        if (_previewScrollViewer is null || index < 0 || index >= _blocks.Count)
+        {
+            return;
+        }
+
+        // A sync can be posted just before the user grabs the scrollbar. Do not let
+        // that queued alignment yank the preview away from them.
+        if (_previewPointerDown || (_previewUserScrolling && DateTime.UtcNow < _previewScrollUntil))
+        {
+            return;
+        }
+
+        var container = _previewList.ContainerFromIndex(index);
+        if (container is null)
+        {
+            return;
+        }
+
+        var position = container.TranslatePoint(new Point(0, 0), _previewScrollViewer);
+        if (position is null)
+        {
+            return;
+        }
+
+        var target = _previewScrollViewer.Offset.Y + position.Value.Y - 32;
+        _previewProgrammaticScrollUntil = DateTime.UtcNow.AddMilliseconds(350);
+        _previewScrollViewer.Offset = new Vector(
+            _previewScrollViewer.Offset.X,
+            Math.Max(0, target));
+    }
+
+    private void SetViewMode(int mode, bool persist = true)
+    {
+        _viewMode = Math.Clamp(mode, ViewEdit, ViewPreview);
+        ApplyViewLayout();
+        UpdateChrome();
+        if (persist)
+        {
+            _services.Settings.SplitRatio = _splitRatio;
+            _services.SaveSettings();
+        }
+
+        if (_viewMode != ViewPreview)
+        {
+            _editor.Focus();
+        }
+
+        if (_viewMode != ViewEdit)
+        {
+            AttachScrollViewers();
+            Dispatcher.UIThread.Post(SyncPreviewToEditor, DispatcherPriority.Loaded);
+        }
+    }
+
+    private void ApplyViewLayout()
+    {
+        if (_contentGrid is null)
+        {
+            return;
+        }
+
+        _editorHost.IsVisible = _viewMode != ViewPreview;
+        _previewHost.IsVisible = _viewMode != ViewEdit;
+        _splitHandle.IsVisible = _viewMode == ViewSplit && !_focusMode;
+
+        if (_focusMode)
+        {
+            _contentGrid.ColumnDefinitions[0].Width = new GridLength(0);
+            _contentGrid.ColumnDefinitions[1].Width = new GridLength(0);
+            _contentGrid.ColumnDefinitions[2].Width = new GridLength(1, GridUnitType.Star);
+            return;
+        }
+
+        switch (_viewMode)
+        {
+            case ViewEdit:
+                _contentGrid.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+                _contentGrid.ColumnDefinitions[1].Width = new GridLength(0);
+                _contentGrid.ColumnDefinitions[2].Width = new GridLength(0);
+                break;
+            case ViewPreview:
+                _contentGrid.ColumnDefinitions[0].Width = new GridLength(0);
+                _contentGrid.ColumnDefinitions[1].Width = new GridLength(0);
+                _contentGrid.ColumnDefinitions[2].Width = new GridLength(1, GridUnitType.Star);
+                break;
+            default:
+                _contentGrid.ColumnDefinitions[0].Width = new GridLength(_splitRatio, GridUnitType.Star);
+                _contentGrid.ColumnDefinitions[1].Width = new GridLength(8);
+                _contentGrid.ColumnDefinitions[2].Width = new GridLength(1 - _splitRatio, GridUnitType.Star);
+                break;
+        }
+    }
+
+    private void SetSplitRatio(double ratio)
+    {
+        _splitRatio = Math.Clamp(ratio, 0.25, 0.75);
+        _services.Settings.SplitRatio = _splitRatio;
+        if (_viewMode == ViewSplit)
+        {
+            ApplyViewLayout();
+        }
+    }
+
+    private void OnSplitPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(_splitHandle).Properties.IsLeftButtonPressed)
+        {
+            _splitDragging = true;
+            e.Pointer.Capture(_splitHandle);
+            e.Handled = true;
+        }
+    }
+
+    private void OnSplitPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_splitDragging)
+        {
+            return;
+        }
+
+        var width = _contentGrid.Bounds.Width - 8;
+        if (width <= 0)
+        {
+            return;
+        }
+
+        var x = e.GetPosition(_contentGrid).X;
+        SetSplitRatio(x / width);
+    }
+
+    private void OnSplitPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_splitDragging)
+        {
+            return;
+        }
+
+        _splitDragging = false;
+        e.Pointer.Capture(null);
+        _services.Settings.SplitRatio = _splitRatio;
+        _services.SaveSettings();
+    }
+
+    private void ToggleFocusMode()
+    {
+        if (_path is null)
+        {
+            return;
+        }
+
+        _focusMode = !_focusMode;
+        var root = (Grid)Content!;
+        _titleBar.IsVisible = !_focusMode;
+        _statusBar.IsVisible = !_focusMode;
+        _sidebar.IsVisible = !_focusMode;
+        _bodyGrid.ColumnDefinitions[0].Width = _focusMode ? new GridLength(0) : new GridLength(240);
+        root.RowDefinitions[0].Height = _focusMode ? new GridLength(0) : new GridLength(44);
+        root.RowDefinitions[2].Height = _focusMode ? new GridLength(0) : new GridLength(28);
+        _splitHandle.IsVisible = !_focusMode && _viewMode == ViewSplit;
+        ApplyViewLayout();
+        UpdateResponsiveLayout();
+        RefreshStatus();
+    }
+
+    private void ToggleTheme()
+    {
+        var next = _services.Settings.Theme switch
+        {
+            ThemeService.SystemMode => ThemeService.LightMode,
+            ThemeService.LightMode => ThemeService.DarkMode,
+            _ => ThemeService.SystemMode
+        };
+        _services.SetTheme(next);
+    }
+
+    private void UpdateThemeIcon()
+    {
+        var key = _services.Theme.IsDark ? "IconSun" : "IconMoon";
+        _themeButton.Content = CreateIcon(key, 17, "InkSecondary");
+    }
+
+    private void ToggleLanguage()
+    {
+        var next = _services.Localization.Language == LocalizationService.ChineseSimplified
+            ? LocalizationService.English
+            : LocalizationService.ChineseSimplified;
+        _services.SetLanguage(next);
+        UpdateChrome();
+        RebuildPreview();
+    }
+
+    private void RefreshShellTheme()
+    {
+        var editorBackground = ThemeResources.Brush("EditorBackground", Color.Parse("#EAE5DC"));
+        var border = ThemeResources.Brush("Border", Color.Parse("#E0D9CD"));
+        var inkSecondary = ThemeResources.Brush("InkSecondary", Color.Parse("#69645C"));
+        var inkTertiary = ThemeResources.Brush("InkTertiary", Color.Parse("#6F665A"));
+
+        _editorHost.Background = editorBackground;
+        _editorHost.BorderBrush = border;
+        _previewHost.Background = editorBackground;
+        _previewHost.BorderBrush = border;
+        _splitLine.Background = border;
+        _emptyState.Background = editorBackground;
+        _emptyHint.Foreground = inkSecondary;
+        _emptyShortcut.Foreground = inkTertiary;
+        _previewEmptyText.Foreground = inkTertiary;
+        _dirtyDot.Background = ThemeResources.Brush("Caution", Color.Parse("#B26B1F"));
+        _folderNameText.Foreground = inkSecondary;
+        _statusText.Foreground = inkSecondary;
+        _pathText.Foreground = inkTertiary;
+        _lineColText.Foreground = inkTertiary;
+        _wordsText.Foreground = inkTertiary;
+        _charsText.Foreground = inkTertiary;
+        _encodingText.Foreground = inkTertiary;
+        _newlineText.Foreground = inkTertiary;
+        _viewText.Foreground = inkTertiary;
+        _dropOverlay.BorderBrush = ThemeResources.Brush("BorderStrong", Color.Parse("#C7BEB0"));
+        _dropOverlay.Background = new SolidColorBrush(Color.FromArgb(0x14, 0xE3, 0x56, 0x3B));
+        _dropText.Foreground = ThemeResources.Brush("Ink", Color.Parse("#1D232C"));
+        UpdateSegmentStates();
+        RefreshStatus();
+    }
+
+    private void OnSettingsChanged(object? sender, EventArgs e)
+    {
+        ApplySettingsToEditor();
+        UpdateChrome();
+    }
+}

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>AirMarkdown.Core</RootNamespace>
+    <AssemblyName>AirMarkdown.Core</AssemblyName>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Description>Markdown parsing, block model, file I/O, settings and HTML export for AirMarkdown.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Markdig" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AirMarkdown.Core.Tests" />
+    <InternalsVisibleTo Include="AirMarkdown.App" />
+    <InternalsVisibleTo Include="AirMarkdown.App.Tests" />
+  </ItemGroup>
+</Project>

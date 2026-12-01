@@ -1,0 +1,83 @@
+# 架构
+
+AirMarkdown 0.1 的目标很小：打开一个文件夹，写一个 `.md`，存回原处。所有设计都为这条路径服务，而不是做一个 Markdown IDE。
+
+## 分层
+
+```text
+AirMarkdown.sln
+├─ src/AirMarkdown.Core        Markdown 解析、块模型、文件读写、设置、草稿、HTML 导出
+├─ src/AirMarkdown.App         Avalonia 窗口、编辑器、预览、图标、主题、命令
+├─ tests/AirMarkdown.Core.Tests
+└─ tests/AirMarkdown.App.Tests
+```
+
+`Core` 不引用 Avalonia，可以独立测试。`App` 只做 UI 和交互。
+
+## 文档管线
+
+1. `TextEditor.Text` 变化后，100 ms 去抖。
+2. `MarkdownParser` 用 Markdig 解析，按块拍平成 `MarkdownBlock` / `InlineRun`。
+3. `BlockDiff` 用前缀/后缀哈希找出变化的块。
+4. `ListBox` 只更新变化的块，配合 `VirtualizingStackPanel` 虚拟化。
+5. `PreviewFactory` 把块实例化为 Avalonia 控件。
+
+块模型保存 `Start` / `Length` / `Hash` / 标题层级 / 引用深度 / 列表深度 / 表格单元格等字段。预览不复制 Markdown 文本，编辑器仍是唯一数据源。
+
+## 文件保存
+
+- `DocumentFile` 检测 BOM、UTF-8 / UTF-16、CRLF / LF。
+- 保存先写同目录临时文件，再原子替换；失败时原位写入并保留 `.bak`。
+- 10 MB 以上只读打开，避免不可控卡顿。
+- `DraftStore` 每 5 秒保存未提交草稿，崩溃后可恢复。
+- 设置文件同样原子写；损坏时尝试 `.bak`。
+
+## 远程图片
+
+1. 相对路径按文档目录解析。
+2. GitHub raw / blob 地址先用 `LocalImageMirror` 找文档附近同名仓库的本地副本。
+3. 其余 `http/https` 图片由 `RemoteImageLoader` 通过 HTTPS 下载，按 URL 内存缓存。
+4. 失败保留占位符与 URL；网络请求可取消，20 秒超时，最大 24 MB。
+
+图片统一放入 380 px 高的展示舞台，异步解码只替换内容，不改变块高度，避免滚动中布局跳动。
+
+## 编辑器与预览
+
+- AvaloniaEdit 负责文本编辑、Markdown XSHD 高亮、查找替换。
+- 文件名为窗口居中，侧栏顺序固定为打开文件 / 打开文件夹 / 刷新。
+- 最近文件使用自绘 `Popup`，避免 Avalonia 12 + NativeAOT 的 `MenuFlyout` 崩溃。
+- 滚动同步只监听编辑器滚动事件；用户操作预览时暂停同步，不再抢回滚动位置。
+- 预览块按 `PreviewBlockView` 绑定上下文；主题切换时整体重建预览，规避动态资源类型问题。
+
+## 视觉与图标
+
+- App icon A · `M↓`，512 PNG + 多尺寸 ICO。
+- 图标统一 24 viewBox、1.6 stroke；标题栏动作 17 px，侧栏/视图 16 px，窗口 14 px。
+- 主题 token 在 `Styles/Tokens.axaml`；深色/浅色只换 token。
+- `InkTertiary` 浅色 `#6F665A`、深色 `#9A9288`，提高小字可读性。
+- 视觉规格见 [design/ui-v0.2-spec.md](design/ui-v0.2-spec.md)。
+
+## 平台
+
+- Windows：自定义标题栏，`WindowDecorations.BorderOnly`；文件夹选择走 shell `SHBrowseForFolder`。
+- macOS / Linux：仍走 Avalonia `StorageProvider`。
+- 字体：UI 字体优先 `Inter` / 系统 CJK；代码字体内嵌 JetBrains Mono。
+- 文件关联只由安装包声明；便携版不写注册表。
+
+## 稳定性与日志
+
+- 主题切换、ToolTip、最近文件、文件夹选择都做过 NativeAOT 实机验证。
+- 未处理异常、未观察 Task 异常、UI 线程异常写入 `%APPDATA%\AirMarkdown\error.log`，包含方法名。
+- 无遥测、无更新检查、无后台服务；远程图片是唯一网络请求。
+
+## 性能与取舍
+
+- AOT + Trim，win-x64 便携包 18.7 MiB。
+- 空状态冷启动首窗 391 ms，未达到 300 ms；1.38 MB 文档解析 98.2 ms，首屏 644 ms。
+- 没有实现完整 WYSIWYG、PDF 导出、文件监听、跨块选择；这些属于后续版本。
+
+## 测试
+
+- Core 60 个：解析、文件读写、设置/草稿、HTML 导出、远程图片镜像、自然排序。
+- App 18 个：headless 渲染、主题切换、滚动、最近文件、窄窗口、设置/帮助/关于、标题居中。
+- 共 78 个 xUnit 测试。

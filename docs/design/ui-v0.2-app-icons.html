@@ -1,0 +1,151 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1240, initial-scale=1">
+<title>AirMarkdown App Icon · 三选一</title>
+<style>
+  :root {
+    --paper: #f1eee7; --surface: #fbfaf7; --surface-alt: #f6f2eb;
+    --border: #e0d9cd; --border-strong: #c7beb0; --ink: #1d232c;
+    --ink-2: #69645c; --ink-3: #6f665a; --coral: #e3563b;
+    --ui: "Inter", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+    --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 26px 30px 34px; background: #d7d0c4; color: var(--ink); font-family: var(--ui); -webkit-font-smoothing: antialiased; }
+  .page { width: 1180px; margin: 0 auto; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; padding: 0 2px 15px; }
+  .head h1 { margin: 0; font-size: 16px; letter-spacing: .01em; }
+  .head .meta { color: #786e60; font-size: 12px; }
+  .badge { margin-left: 10px; padding: 3px 8px; border: 1px solid #bfb4a3; border-radius: 999px; font-size: 11px; color: #6e6253; background: #e9e2d7; font-weight: 500; }
+  .current {
+    display: flex; align-items: center; gap: 14px; padding: 10px 14px;
+    background: rgba(251,250,247,.7); border: 1px solid #c9bfaf; border-radius: 10px;
+    margin-bottom: 14px; color: #5d5448; font-size: 12px;
+  }
+  .current img { width: 46px; height: 46px; border-radius: 11px; }
+  .current b { color: #3f372d; }
+  .current .tag { margin-left: auto; font-size: 11px; color: #8a7d6c; }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .card {
+    background: var(--surface); border: 1px solid #c9bfaf; border-radius: 14px;
+    padding: 16px 16px 12px; min-height: 580px; display: flex; flex-direction: column;
+    box-shadow: 0 10px 30px rgba(70,54,35,.08);
+  }
+  .card.recommended { border-color: var(--coral); box-shadow: 0 0 0 1px var(--coral), 0 10px 30px rgba(70,54,35,.10); }
+  .card .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .card h2 { font-size: 14px; margin: 0; font-weight: 700; letter-spacing: .01em; }
+  .card h2 span { color: var(--ink-3); font-weight: 500; font-size: 12px; margin-left: 6px; }
+  .rec { font-size: 10px; color: #fff; background: var(--coral); padding: 3px 7px; border-radius: 999px; letter-spacing: .02em; }
+  .hero { height: 210px; display: grid; place-items: center; border-radius: 12px; background: var(--surface-alt); border: 1px solid var(--border); margin-bottom: 13px; }
+  .hero svg, .hero img { width: 176px; height: 176px; border-radius: 39px; }
+  .why { font-size: 12px; line-height: 1.65; color: var(--ink-2); min-height: 62px; margin: 0 0 12px; }
+  .why b { color: var(--ink); font-weight: 650; }
+  .sizes { display: flex; align-items: end; gap: 14px; padding: 10px 0 12px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .size { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .size span { font-family: var(--mono); font-size: 9px; color: var(--ink-3); }
+  .size svg, .size img { display: block; border-radius: 22%; }
+  .titlebar-demo {
+    margin-top: 13px; height: 44px; background: var(--paper); border: 1px solid var(--border);
+    border-radius: 9px; display: flex; align-items: center; padding: 0 12px; gap: 9px;
+  }
+  .titlebar-demo .mark { width: 24px; height: 24px; border-radius: 7px; overflow: hidden; flex: none; }
+  .titlebar-demo .mark svg, .titlebar-demo .mark img { width: 24px; height: 24px; display: block; }
+  .titlebar-demo b { font-size: 13px; font-weight: 650; letter-spacing: -.01em; }
+  .titlebar-demo .fake-actions { margin-left: auto; display: flex; gap: 10px; opacity: .6; }
+  .titlebar-demo .fake-actions i { width: 13px; height: 13px; border-radius: 3px; background: var(--ink-3); display: block; }
+  .spec { margin-top: auto; padding-top: 12px; font-size: 10.5px; color: var(--ink-3); line-height: 1.55; }
+  .spec b { color: var(--ink-2); }
+  .foot { margin-top: 16px; display: flex; align-items: center; justify-content: space-between; color: #716758; font-size: 11px; line-height: 1.6; }
+  .foot .pick { color: #4d4336; }
+  .foot .pick b { color: var(--coral); }
+  .footer-note { margin-top: 8px; color: #817565; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <h1>AirMarkdown · App icon <span class="badge">已选 A · M↓</span></h1>
+    <div class="meta">512 × 512 · 单色 mark · 2026-12-01</div>
+  </div>
+
+  <div class="current">
+    <img src="../../src/AirMarkdown.App/Assets/airmarkdown.png" alt="当前图标">
+    <div><b>现状：¶ + 竖线</b><br>能读出“文字/编辑”，但读不出 Markdown；缩小到 16 px 后更像一个抽象符号。</div>
+    <div class="tag">保留作对比，不推荐继续使用</div>
+  </div>
+
+  <div class="grid">
+    <div class="card recommended">
+      <div class="top"><h2>A · M↓ <span>经典 Markdown 记号</span></h2><span class="rec">已选</span></div>
+      <div class="hero">
+        <svg viewBox="0 0 512 512" aria-label="M 向下箭头图标">
+          <rect width="512" height="512" rx="112" fill="#E3563B"/>
+          <path d="M116 344V176l84 88 84-88v168" fill="none" stroke="#FFF8F0" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M352 176v142m-55-55 55 55 55-55" fill="none" stroke="#FFF8F0" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <p class="why"><b>语义最直接。</b>M + 下箭头就是 Markdown 的通用记号，和 Typora、Markdown 文件图标、GitHub 的 Markdown 识别一致。16 px 仍能读出 M 和箭头。</p>
+      <div class="sizes">
+        <div class="size"><svg width="96" height="96" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#E3563B"/><path d="M116 344V176l84 88 84-88v168" fill="none" stroke="#FFF8F0" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><path d="M352 176v142m-55-55 55 55 55-55" fill="none" stroke="#FFF8F0" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></svg><span>96</span></div>
+        <div class="size"><svg width="48" height="48" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#E3563B"/><path d="M116 344V176l84 88 84-88v168" fill="none" stroke="#FFF8F0" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><path d="M352 176v142m-55-55 55 55 55-55" fill="none" stroke="#FFF8F0" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></svg><span>48</span></div>
+        <div class="size"><svg width="32" height="32" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#E3563B"/><path d="M116 344V176l84 88 84-88v168" fill="none" stroke="#FFF8F0" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><path d="M352 176v142m-55-55 55 55 55-55" fill="none" stroke="#FFF8F0" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></svg><span>32</span></div>
+        <div class="size"><svg width="16" height="16" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#E3563B"/><path d="M116 344V176l84 88 84-88v168" fill="none" stroke="#FFF8F0" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><path d="M352 176v142m-55-55 55 55 55-55" fill="none" stroke="#FFF8F0" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></svg><span>16</span></div>
+      </div>
+      <div class="titlebar-demo"><span class="mark"><svg viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#E3563B"/><path d="M116 344V176l84 88 84-88v168" fill="none" stroke="#FFF8F0" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><path d="M352 176v142m-55-55 55 55 55-55" fill="none" stroke="#FFF8F0" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b>AirMarkdown</b><span class="fake-actions"><i></i><i></i><i></i><i></i></span></div>
+      <div class="spec"><b>优点：</b>识别成本最低，桌面和任务栏都清楚。<br><b>代价：</b>和通用 Markdown 编辑器图标相近，品牌感靠 coral 底色承担。</div>
+    </div>
+
+    <div class="card">
+      <div class="top"><h2>B · 文档 + M↓ <span>文件语义更强</span></h2></div>
+      <div class="hero">
+        <svg viewBox="0 0 512 512" aria-label="Markdown 文档图标">
+          <rect width="512" height="512" rx="112" fill="#E3563B"/>
+          <path d="M154 84h150l62 62v274c0 20-16 36-36 36H154c-20 0-36-16-36-36V120c0-20 16-36 36-36Z" fill="#FFF8F0"/>
+          <path d="M304 84v62h62" fill="none" stroke="#E3563B" stroke-width="14" stroke-linejoin="round"/>
+          <path d="M178 334V210l44 46 44-46v124" fill="none" stroke="#E3563B" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M320 224v86m-34-34 34 34 34-34" fill="none" stroke="#E3563B" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <p class="why"><b>“这是一份 Markdown 文件”。</b>文档轮廓给出文件感，里面的 M↓ 说明类型。适合强调“打开一个 .md，写它、存它”的产品叙事。</p>
+      <div class="sizes">
+        <div class="size"><svg width="96" height="96" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#E3563B"/><path d="M154 84h150l62 62v274c0 20-16 36-36 36H154c-20 0-36-16-36-36V120c0-20 16-36 36-36Z" fill="#FFF8F0"/><path d="M304 84v62h62" fill="none" stroke="#E3563B" stroke-width="14"/><path d="M178 334V210l44 46 44-46v124" fill="none" stroke="#E3563B" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><path d="M320 224v86m-34-34 34 34 34-34" fill="none" stroke="#E3563B" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></svg><span>96</span></div>
+        <div class="size"><svg width="48" height="48" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#E3563B"/><path d="M154 84h150l62 62v274c0 20-16 36-36 36H154c-20 0-36-16-36-36V120c0-20 16-36 36-36Z" fill="#FFF8F0"/><path d="M304 84v62h62" fill="none" stroke="#E3563B" stroke-width="14"/><path d="M178 334V210l44 46 44-46v124" fill="none" stroke="#E3563B" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><path d="M320 224v86m-34-34 34 34 34-34" fill="none" stroke="#E3563B" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></svg><span>48</span></div>
+        <div class="size"><svg width="32" height="32" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#E3563B"/><path d="M154 84h150l62 62v274c0 20-16 36-36 36H154c-20 0-36-16-36-36V120c0-20 16-36 36-36Z" fill="#FFF8F0"/><path d="M304 84v62h62" fill="none" stroke="#E3563B" stroke-width="14"/><path d="M178 334V210l44 46 44-46v124" fill="none" stroke="#E3563B" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><path d="M320 224v86m-34-34 34 34 34-34" fill="none" stroke="#E3563B" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></svg><span>32</span></div>
+        <div class="size"><svg width="16" height="16" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#E3563B"/><path d="M154 84h150l62 62v274c0 20-16 36-36 36H154c-20 0-36-16-36-36V120c0-20 16-36 36-36Z" fill="#FFF8F0"/><path d="M304 84v62h62" fill="none" stroke="#E3563B" stroke-width="14"/><path d="M178 334V210l44 46 44-46v124" fill="none" stroke="#E3563B" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><path d="M320 224v86m-34-34 34 34 34-34" fill="none" stroke="#E3563B" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></svg><span>16</span></div>
+      </div>
+      <div class="titlebar-demo"><span class="mark"><svg viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#E3563B"/><path d="M154 84h150l62 62v274c0 20-16 36-36 36H154c-20 0-36-16-36-36V120c0-20 16-36 36-36Z" fill="#FFF8F0"/><path d="M304 84v62h62" fill="none" stroke="#E3563B" stroke-width="14"/><path d="M178 334V210l44 46 44-46v124" fill="none" stroke="#E3563B" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><path d="M320 224v86m-34-34 34 34 34-34" fill="none" stroke="#E3563B" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b>AirMarkdown</b><span class="fake-actions"><i></i><i></i><i></i><i></i></span></div>
+      <div class="spec"><b>优点：</b>文件感最强，适合“.md 编辑器”。<br><b>代价：</b>16 px 内部细节变多，M↓ 会变小；和“文档类应用”的区分度低于 A。</div>
+    </div>
+
+    <div class="card">
+      <div class="top"><h2>C · #↓ <span>Markdown 语法符号</span></h2></div>
+      <div class="hero">
+        <svg viewBox="0 0 512 512" aria-label="井号向下箭头图标">
+          <rect width="512" height="512" rx="112" fill="#E3563B"/>
+          <path d="M150 120v240M250 120v240M100 200h250M100 300h250M370 120v160M325 235l45 45 45-45" fill="none" stroke="#FFF8F0" stroke-width="42" stroke-linecap="round"/>
+          
+        </svg>
+      </div>
+      <p class="why"><b>一眼是 Markdown 语法。</b># 是标题语法，箭头补足“向下写/向下输出”的动作。适合想要强烈编辑器气质、而不是通用文件图标的方向。</p>
+      <div class="sizes">
+        <div class="size"><svg width="96" height="96" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#E3563B"/><path d="M150 120v240M250 120v240M100 200h250M100 300h250M370 120v160M325 235l45 45 45-45" fill="none" stroke="#FFF8F0" stroke-width="42" stroke-linecap="round"/></svg><span>96</span></div>
+        <div class="size"><svg width="48" height="48" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#E3563B"/><path d="M150 120v240M250 120v240M100 200h250M100 300h250M370 120v160M325 235l45 45 45-45" fill="none" stroke="#FFF8F0" stroke-width="42" stroke-linecap="round"/></svg><span>48</span></div>
+        <div class="size"><svg width="32" height="32" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#E3563B"/><path d="M150 120v240M250 120v240M100 200h250M100 300h250M370 120v160M325 235l45 45 45-45" fill="none" stroke="#FFF8F0" stroke-width="42" stroke-linecap="round"/></svg><span>32</span></div>
+        <div class="size"><svg width="16" height="16" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#E3563B"/><path d="M150 120v240M250 120v240M100 200h250M100 300h250M370 120v160M325 235l45 45 45-45" fill="none" stroke="#FFF8F0" stroke-width="42" stroke-linecap="round"/></svg><span>16</span></div>
+      </div>
+      <div class="titlebar-demo"><span class="mark"><svg viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#E3563B"/><path d="M150 120v240M250 120v240M100 200h250M100 300h250M370 120v160M325 235l45 45 45-45" fill="none" stroke="#FFF8F0" stroke-width="42" stroke-linecap="round"/></svg></span><b>AirMarkdown</b><span class="fake-actions"><i></i><i></i><i></i><i></i></span></div>
+      <div class="spec"><b>优点：</b>语义最强、最像 Markdown 编辑器。<br><b>代价：</b># 容易读成“标签/话题”，缺少“向下”的层次；需要确认是否接受更抽象的方向。</div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="pick">已选：<b>A · M↓</b> &nbsp;·&nbsp; B / C 保留作记录</div>
+    <div>A 已用于标题栏、窗口图标、任务栏和安装包。</div>
+  </div>
+  <div class="footer-note">图标统一：512 × 512 画布、112 px 圆角、coral #E3563B、cream #FFF8F0；所有图形按 24 px 线宽逻辑绘制。当前图标仅作对比。</div>
+</div>
+</body>
+</html>

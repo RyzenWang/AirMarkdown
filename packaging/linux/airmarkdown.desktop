@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=AirMarkdown
+GenericName=Markdown Editor
+Comment=Open a folder, write one Markdown file, save it where it was.
+Exec=AirMarkdown %f
+Icon=airmarkdown
+Terminal=false
+Categories=Office;TextEditor;
+MimeType=text/markdown;
+StartupNotify=true

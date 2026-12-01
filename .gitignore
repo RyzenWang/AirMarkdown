@@ -1,0 +1,16 @@
+# Build output
+bin/
+obj/
+publish/
+artifacts/
+.scratch/
+*.user
+*.suo
+.vs/
+.idea/
+.DS_Store
+
+# Test and tool output
+TestResults/
+*.trx
+*.coverage

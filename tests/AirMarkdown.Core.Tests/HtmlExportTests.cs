@@ -1,0 +1,126 @@
+using AirMarkdown.Core.Documents;
+using AirMarkdown.Core.Export;
+using Xunit;
+
+namespace AirMarkdown.Core.Tests;
+
+public sealed class HtmlExportTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "AirMarkdownTests", Guid.NewGuid().ToString("N"));
+
+    public HtmlExportTests() => Directory.CreateDirectory(_root);
+
+    [Fact]
+    public void ExportUsesFirstHeadingAsTitleAndEscapesText()
+    {
+        var document = new MarkdownParser().Parse("# A < B\n\nText & more\n");
+
+        var result = Export(document);
+
+        Assert.Contains("<title>A &lt; B</title>", result.Html);
+        Assert.Contains("Text &amp; more", result.Html);
+        Assert.Contains("<html lang=\"en\">", result.Html);
+        Assert.Contains("<style>", result.Html);
+        Assert.DoesNotContain("<script", result.Html, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ExportFallsBackToFileNameWhenThereIsNoH1()
+    {
+        var document = new MarkdownParser().Parse("## only h2\n");
+        var result = Export(document, title: "notes.md");
+
+        Assert.Contains("<title>notes.md</title>", result.Html);
+    }
+
+    [Fact]
+    public void ExportEmbedsSmallLocalImagesAsBase64()
+    {
+        var imagePath = Path.Combine(_root, "pixel.png");
+        File.WriteAllBytes(imagePath, Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lK3Z3wAAAABJRU5ErkJggg=="));
+
+        var document = new MarkdownParser().Parse("![pixel](pixel.png)\n");
+        var result = Export(document);
+
+        Assert.Equal(1, result.EmbeddedImageCount);
+        Assert.Contains("src=\"data:image/png;base64,", result.Html);
+        Assert.Contains("alt=\"pixel\"", result.Html);
+    }
+
+    [Fact]
+    public void ExportNeverLoadsRemoteImages()
+    {
+        var document = new MarkdownParser().Parse("![x](https://example.com/x.png)\n");
+
+        var result = Export(document, language: "zh-CN");
+        Assert.Contains("远程图片不加载", result.Html);
+        Assert.DoesNotContain("src=\"https://example.com", result.Html);
+        Assert.Equal(1, result.PlaceholderCount);
+    }
+
+    [Fact]
+    public void ExportShowsPlaceholderForMissingLocalImages()
+    {
+        var document = new MarkdownParser().Parse("![x](missing.png)\n");
+
+        var result = Export(document, language: "zh-CN");
+
+        Assert.Contains("找不到图片", result.Html);
+        Assert.Contains("missing.png", result.Html);
+    }
+
+    [Fact]
+    public void ExportRendersTablesListsAndCode()
+    {
+        var document = new MarkdownParser().Parse(
+            "- [x] done\n\n| a | b |\n|--|--|\n| 1 | 2 |\n\n```csharp\nvar x = 1;\n```\n");
+
+        var result = Export(document);
+
+        Assert.Contains("<input type=\"checkbox\" disabled checked", result.Html);
+        Assert.Contains("<table", result.Html);
+        Assert.Contains("<th", result.Html);
+        Assert.Contains("tok-keyword", result.Html);
+        Assert.Contains("language-csharp", result.Html);
+    }
+
+    [Fact]
+    public void ExportMarksInlineHtmlAsText()
+    {
+        var document = new MarkdownParser().Parse("hello <b>bold</b>\n");
+
+        var result = Export(document, language: "zh-CN");
+
+        Assert.Contains("内联 HTML 未渲染", result.Html);
+        Assert.Contains("&lt;b&gt;", result.Html);
+        Assert.DoesNotContain("<b>bold</b>", result.Html);
+    }
+
+    [Fact]
+    public void ExportRejectsJavascriptHrefs()
+    {
+        var document = new MarkdownParser().Parse("[x](javascript:alert(1))\n");
+
+        var result = Export(document);
+
+        Assert.DoesNotContain("href=\"javascript:", result.Html, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private HtmlExportResult Export(BlockDocument document, string language = "en", string title = "doc.md") =>
+        HtmlExporter.Export(
+            document,
+            new HtmlExportOptions(title, language, _root, _root));
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch
+        {
+            // Test cleanup is best effort.
+        }
+    }
+}

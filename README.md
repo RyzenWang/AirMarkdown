@@ -1,0 +1,157 @@
+﻿# AirMarkdown
+
+Open a folder, write one `.md`, save it where it was.
+
+Source and preview sit side by side. There is no WYSIWYG. Remote images referenced by a document are downloaded over HTTPS; the app does not check for updates, phone home, or require an account.
+
+![AirMarkdown split view](docs/images/mainwindow.png)
+
+![AirMarkdown dark theme](docs/images/mainwindow-dark.png)
+
+This is 0.1, an early build for daily trial. It does not try to out-feature Typora; it tries to win on startup, package size, remote-image preview and clean Markdown source.
+
+## Run it
+
+The only published artifact so far is a Windows x64 portable zip:
+
+```text
+AirMarkdown-0.1.0-win-x64.zip
+```
+
+Unzip it and run `AirMarkdown.exe`. The portable build does not register file associations and does not take over `.md` files. Local validation packs only this zip; MSIX is built only for Microsoft Store submission (`store.yml`), not by the local pack script.
+
+The package is unsigned. Windows SmartScreen will warn on first launch; choose “More info → Run anyway” only if you trust the download.
+
+macOS, Linux and Windows arm64 builds have not been built or launched in this environment, so they are not in the 0.1 release.
+
+## What 0.1 does
+
+- Opens `.md` / `.markdown` / `.mdown` / `.mkd` from the command line, drag and drop, a file picker, and a 10-item recent list.
+- Folder sidebar: Markdown files and subfolders only, natural order (`ch2` before `ch10`), `F5` refresh.
+- Editor: Markdown highlighting, soft wrap, 4-space indent, undo/redo, find and replace, optional line numbers, font size.
+- Preview: headings, paragraphs, emphasis, strikethrough, inline code, fenced and indented code, quotes, nested lists, task lists, tables, links, local images, autolinks, rules.
+- Edit / split / preview, cycled with `Ctrl+E`; the splitter clamps to 25%–75% and double-click resets it.
+- Save: atomic write, original encoding and newline preserved, external-change prompt, unsaved prompt, a draft every 5 seconds, crash-draft recovery.
+- Single-file HTML export: inline CSS, small images as base64, no scripts, works offline.
+- Chinese and English at runtime; light / dark / follow-system.
+- A second launch forwards its file path to the running window.
+
+## Shortcuts
+
+| Key | Action |
+| --- | --- |
+| `Ctrl+O` / `Ctrl+Shift+O` | Open file / folder |
+| `Ctrl+N` | New document |
+| `Ctrl+S` / `Ctrl+Shift+S` | Save / save as |
+| `Ctrl+W` | Close document |
+| `Ctrl+F` / `Ctrl+H` | Find / replace |
+| `F3` / `Shift+F3` | Next / previous match |
+| `Ctrl+E` | Edit, split, preview |
+| `Ctrl+B` / `Ctrl+I` | Bold / italic |
+| `Ctrl+K` / `Ctrl+Shift+K` | Link / code block |
+| `Tab` / `Shift+Tab` | Indent / outdent |
+| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Editor font size |
+| `Ctrl+Shift+L` | Switch language |
+| `F5` | Refresh sidebar |
+| `F11` / `Esc` | Focus preview / leave it |
+| `F1` | Shortcut list |
+
+## Build
+
+Requires .NET SDK 10.0.100 or newer 10.0.x. The repo pins `10.0.100` with `rollForward: latestFeature`.
+
+```powershell
+dotnet restore
+dotnet build -c Release
+dotnet test -c Release
+dotnet run --project src/AirMarkdown.App/AirMarkdown.App.csproj
+```
+
+### NativeAOT
+
+On Windows, enter the x64 Visual Studio Build Tools environment, then publish:
+
+```powershell
+cmd /c "call ""C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"" && dotnet publish src/AirMarkdown.App/AirMarkdown.App.csproj -c Release -r win-x64 --self-contained true -p:PublishAot=true -p:StripSymbols=true -o artifacts/publish/win-x64"
+```
+
+Measure with:
+
+```powershell
+pwsh tools/bench.ps1 -Runs 5 -Mode startup
+pwsh tools/bench.ps1 -Runs 5 -Mode open -File path/to/large.md
+```
+
+`tools/snap.ps1` runs the headless render tests and writes screenshots to `artifacts/screenshots/`; `-Update` refreshes baselines.
+
+## Command line
+
+```text
+AirMarkdown.exe [file]
+AirMarkdown.exe --version
+AirMarkdown.exe --help
+AirMarkdown.exe --bench=startup [file]
+AirMarkdown.exe --bench=open [file]
+AirMarkdown.exe --bench=render [file]
+```
+
+`--` ends option parsing. The first existing file or folder wins; other path arguments are ignored. `--help` opens the shortcut list in a window, not the console. Benchmarks write `key=value` lines and exit 0; a failure writes `error=...` and exits 1.
+
+## Performance
+
+Windows 10 19045, Intel Xeon E5-2697 v4 (8 cores), 32 GB RAM, NativeAOT. Full method and raw runs: [docs/performance.md](docs/performance.md).
+
+| Metric | Measured | Budget | Result |
+| --- | ---: | ---: | --- |
+| Cold start to first window (empty, median of 10) | 391 ms | ≤ 300 ms | miss |
+| Open 1.38 MB document (`--bench=open`, median of 5) | 4.8 ms + 98.2 ms parse | parse ≤ 200 ms | pass |
+| 1.38 MB first screen (`--bench=startup`, median of 3) | 644 ms | ≤ 250 ms (≤ 50 blocks) | miss; this file has 6633 blocks |
+| Empty peak working set | 132.0 MB | ≤ 150 MB | pass |
+| win-x64 portable zip | 18.7 MiB | ≤ 25 MiB | pass |
+| Typing to preview P95 | not measured | ≤ 80 ms | not measured |
+| 1 MB scroll | not measured | ≥ 55 fps | not measured |
+
+These are numbers from one machine, not promises. Unmeasured cells say “not measured” instead of carrying an estimate.
+
+## Crash log
+
+Unhandled exceptions, and exceptions observed on abandoned tasks, are appended to `%APPDATA%\AirMarkdown\error.log` with a timestamp and managed stack trace. The file is never uploaded. Attach it to a bug report instead of only describing the crash.
+
+## Known limitations
+
+- No WYSIWYG. Source and preview are separate by design.
+- Inline HTML is shown as text, with one hint line per block.
+- No footnotes, definition lists, math, Mermaid or special YAML front-matter layout.
+  - Math and Mermaid fences render as ordinary code blocks.
+  - Front matter is parsed as ordinary Markdown text.
+- No tabs; one window, one document.
+- The sidebar is fixed at 240 px in 0.1; it is not draggable.
+- No PDF export, printing, cloud sync, accounts, collaboration, telemetry, crash reporting, update checks, plugins, mobile or web version.
+- Remote images are downloaded over HTTPS. A GitHub raw URL is first resolved to a local checkout when the repository sits next to the document (offline mirror); otherwise it is fetched. On failure the preview keeps the URL in a placeholder. HTML export does not fetch remote images and keeps a placeholder for them.
+- No cross-block selection; select inside a block only.
+- No file system watcher. Refresh the sidebar with `F5`; the current file's mtime is checked when the window is activated and before saving.
+- Files over 10 MB open read-only.
+- Documents over 1 MB can get slow; see the table above.
+- The IME preedit client and underline overlay are implemented; the full six-item manual IME matrix (Windows / Linux / macOS) has not been run. Please include platform, IME and steps in a report.
+- The portable Windows build is unsigned and has no file associations.
+- Local images use relative paths; absolute paths and `file://` are not loaded. `http/https` images are downloaded.
+- No separate high-contrast theme; light, dark and follow-system only.
+
+## Data and privacy
+
+- Remote images are the only network feature. There is no telemetry, no update check, no account, no background sync and no registry write. The app writes settings, drafts, exports and a local `error.log` only when a crash is caught.
+- Settings: `%APPDATA%\AirMarkdown\settings.json`
+- Drafts: `%LOCALAPPDATA%\AirMarkdown\drafts\`
+- Exports: wherever you choose.
+- `AIRMARKDOWN_SETTINGS_DIR` / `AIRMARKDOWN_DRAFTS_DIR` override the folders for tests and portable runs.
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Markdown support](docs/markdown-support.md)
+- [Performance](docs/performance.md)
+- [Packaging and shipping](docs/shipping.md)
+
+## License
+
+MIT. Third-party components and fonts: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

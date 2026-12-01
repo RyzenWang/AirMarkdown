@@ -1,0 +1,285 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+
+namespace AirMarkdown.App.Services;
+
+/// <summary>
+/// Runtime English / Chinese strings. Controls built in code bind to keys with
+/// <see cref="Bind"/>, which uses a DynamicResource so switching the merged dictionary
+/// updates every window without a restart.
+/// </summary>
+public sealed class LocalizationService : IDisposable
+{
+    public const string English = "en";
+    public const string ChineseSimplified = "zh-CN";
+
+    private static readonly IReadOnlyDictionary<string, (string En, string Zh)> Catalog =
+        new Dictionary<string, (string En, string Zh)>(StringComparer.Ordinal)
+        {
+            ["L.AppName"] = ("AirMarkdown", "AirMarkdown"),
+            ["L.WindowTitleFormat"] = ("{0} — AirMarkdown", "{0} — AirMarkdown"),
+            ["L.Untitled"] = ("Untitled", "未命名"),
+
+            ["L.EmptyTitle"] = ("Drop a .md file, or press Ctrl+O.", "把 .md 拖进来，或者按 Ctrl+O。"),
+            ["L.EmptyHint"] = ("Open a file, or open a folder to start writing.", "打开一个文件，或打开一个文件夹开始写作。"),
+            ["L.OpenFile"] = ("Open file", "打开文件"),
+            ["L.OpenFolder"] = ("Open folder", "打开文件夹"),
+            ["L.NewDocument"] = ("New", "新建"),
+            ["L.DropHint"] = ("Drop to open", "松开以打开"),
+            ["L.NoDocument"] = ("No document open", "还没有打开文档"),
+
+            ["L.Save"] = ("Save", "保存"),
+            ["L.SaveAs"] = ("Save as", "另存为"),
+            ["L.ExportHtml"] = ("Export HTML", "导出 HTML"),
+            ["L.Settings"] = ("Settings", "设置"),
+            ["L.About"] = ("About", "关于"),
+            ["L.Shortcuts"] = ("Keyboard shortcuts", "快捷键"),
+            ["L.Close"] = ("Close", "关闭"),
+            ["L.Minimize"] = ("Minimize", "最小化"),
+            ["L.Maximize"] = ("Maximize", "最大化"),
+            ["L.RestoreWindow"] = ("Restore", "还原"),
+            ["L.Menu"] = ("Menu", "菜单"),
+
+            ["L.Theme"] = ("Theme", "主题"),
+            ["L.ThemeSystem"] = ("Follow system", "跟随系统"),
+            ["L.ThemeLight"] = ("Light", "浅色"),
+            ["L.ThemeDark"] = ("Dark", "深色"),
+            ["L.Language"] = ("Language", "语言"),
+            ["L.SwitchLanguage"] = ("Switch language (Ctrl+Shift+L)", "切换语言（Ctrl+Shift+L）"),
+
+            ["L.Folder"] = ("Folder", "文件夹"),
+            ["L.NoFolder"] = ("No folder open", "未打开文件夹"),
+            ["L.NoFile"] = ("No file open", "未打开文件"),
+            ["L.RecentFiles"] = ("Recent files", "最近文件"),
+            ["L.NoRecent"] = ("No recent files", "没有最近打开的文件"),
+            ["L.Refresh"] = ("Refresh (F5)", "刷新（F5）"),
+            ["L.FolderEmpty"] = ("No .md files in this folder.", "这个文件夹里没有 .md 文件。"),
+            ["L.FolderError"] = ("Could not read this folder.", "无法读取这个文件夹。"),
+
+            ["L.Edit"] = ("Edit", "编辑"),
+            ["L.Split"] = ("Split", "双栏"),
+            ["L.Preview"] = ("Preview", "预览"),
+            ["L.CycleView"] = ("Cycle view (Ctrl+E)", "切换视图（Ctrl+E）"),
+            ["L.FocusMode"] = ("Focus mode (F11)", "专注模式（F11）"),
+            ["L.ExitFocus"] = ("Exit focus (Esc)", "退出专注（Esc）"),
+            ["L.Find"] = ("Find", "查找"),
+            ["L.Replace"] = ("Replace", "替换"),
+            ["L.Outline"] = ("Outline", "大纲"),
+            ["L.NoOutline"] = ("No headings yet", "还没有标题"),
+            ["L.EmptyPreview"] = ("The preview appears here.", "预览会显示在这里。"),
+            ["L.Files"] = ("Files", "文件"),
+            ["L.OutlineTab"] = ("Outline", "大纲"),
+
+            ["L.Saved"] = ("Saved", "已保存"),
+            ["L.Unsaved"] = ("Unsaved", "未保存"),
+            ["L.ReadOnly"] = ("Read-only", "只读"),
+            ["L.Ready"] = ("Ready", "就绪"),
+            ["L.LineColumn"] = ("Ln {0}, Col {1}", "行 {0}，列 {1}"),
+            ["L.Words"] = ("{0} words", "{0} 词"),
+            ["L.Characters"] = ("{0} characters", "{0} 字符"),
+            ["L.Encoding"] = ("Encoding", "编码"),
+            ["L.LineEnding"] = ("Line endings", "换行"),
+            ["L.View"] = ("View", "视图"),
+            ["L.PlainText"] = ("Plain text", "纯文本"),
+
+            ["L.UnsavedTitle"] = ("There are unsaved changes.", "还有没保存的修改。"),
+            ["L.UnsavedBody"] = ("Save them before continuing?", "先保存再继续吗？"),
+            ["L.SaveBeforeClose"] = ("Save before closing?", "关闭前保存吗？"),
+            ["L.Discard"] = ("Discard", "丢弃"),
+            ["L.Cancel"] = ("Cancel", "取消"),
+            ["L.Reload"] = ("Reload", "重新加载"),
+            ["L.Overwrite"] = ("Overwrite", "覆盖"),
+            ["L.ExternalTitle"] = ("The file changed outside the app.", "文件在应用外被改过。"),
+            ["L.ExternalBody"] = ("Reload it, overwrite it, or save your copy somewhere else.", "选择重新加载、覆盖，或另存为。"),
+            ["L.DraftTitle"] = ("An unsaved draft was found.", "发现未保存的草稿。"),
+            ["L.DraftBody"] = ("AirMarkdown closed before this text was saved.", "上次退出前有一份没有保存的内容。"),
+            ["L.RestoreDraft"] = ("Restore draft", "恢复草稿"),
+            ["L.DiscardDraft"] = ("Discard draft", "丢弃草稿"),
+            ["L.DraftSavedAt"] = ("Saved {0}", "保存于 {0}"),
+            ["L.DraftNote"] = ("Drafts are written every 5 seconds to your local app data folder.", "草稿每 5 秒写入本地应用数据目录。"),
+
+            ["L.OpenFailed"] = ("Could not open the file.", "无法打开这个文件。"),
+            ["L.SaveFailed"] = ("Could not save the file.", "无法保存这个文件。"),
+            ["L.ExportFailed"] = ("Could not export HTML.", "无法导出 HTML。"),
+            ["L.FileTooLarge"] = ("This file is larger than 10 MB, so it is open read-only.", "文件超过 10 MB，已按只读打开。"),
+            ["L.FileReadOnly"] = ("This file is read-only. Saving will ask for another name.", "这个文件是只读的。保存时会改为另存为。"),
+            ["L.FileMissing"] = ("File not found: {0}", "文件不存在：{0}"),
+            ["L.RecentMissing"] = ("That file no longer exists; it was removed from the list.", "文件不存在，已从最近列表移除。"),
+
+            ["L.ImageMissing"] = ("Image not found: {0}.", "找不到图片：{0}。"),
+            ["L.RemoteImage"] = ("Remote images are not loaded: {0}", "远程图片不加载：{0}"),
+            ["L.InlineHtml"] = ("Inline HTML is shown as text, not rendered.", "内联 HTML 未渲染，按文本显示。"),
+            ["L.CopyCode"] = ("Copy code", "复制代码"),
+            ["L.Copied"] = ("Copied", "已复制"),
+
+            ["L.ExportDone"] = ("Exported to {0}.", "已导出到 {0}。"),
+            ["L.ExportRelativeImages"] = ("Images total more than 5 MB; the HTML references them by relative path.", "图片总大小超过 5 MB，改用相对路径。"),
+            ["L.OpenFolderLocation"] = ("Open containing folder", "打开所在文件夹"),
+            ["L.ExportTitle"] = ("Export HTML", "导出 HTML"),
+            ["L.HtmlFileType"] = ("HTML file", "HTML 文件"),
+
+            ["L.AboutBody"] = ("A small offline Markdown editor. Open a folder, write a .md, save it where it was.", "一个离线的 Markdown 编辑器。打开一个文件夹，写一个 .md，存回原处。"),
+            ["L.AboutPrivacy"] = ("No network, no telemetry, no registry writes.", "不联网、不收集数据、不写注册表。"),
+            ["L.License"] = ("MIT license", "MIT 许可证"),
+            ["L.ThirdParty"] = ("Third-party notices", "第三方组件"),
+            ["L.GitHub"] = ("GitHub", "GitHub"),
+            ["L.Version"] = ("Version {0}", "版本 {0}"),
+            ["L.AboutTitle"] = ("About AirMarkdown", "关于 AirMarkdown"),
+            ["L.HelpTitle"] = ("Keyboard shortcuts", "快捷键"),
+            ["L.Error"] = ("Error", "错误"),
+            ["L.Ok"] = ("OK", "好的"),
+            ["L.SettingsTitle"] = ("Settings", "设置"),
+            ["L.Appearance"] = ("Appearance", "外观"),
+            ["L.Editor"] = ("Editor", "编辑器"),
+            ["L.Behavior"] = ("Behavior", "行为"),
+            ["L.WordWrap"] = ("Word wrap", "自动换行"),
+            ["L.LineNumbers"] = ("Line numbers", "行号"),
+            ["L.FontSize"] = ("Font size", "字号"),
+            ["L.RestoreLastFile"] = ("Restore the last file on startup", "启动时恢复上次文件"),
+            ["L.CloseSettings"] = ("Done", "完成"),
+
+            ["L.HelpKeyboard"] = ("Keys", "按键"),
+            ["L.HelpAction"] = ("Action", "动作"),
+            ["L.ShortcutOpen"] = ("Open file / folder", "打开文件 / 文件夹"),
+            ["L.ShortcutSave"] = ("Save / save as", "保存 / 另存为"),
+            ["L.ShortcutFind"] = ("Find / replace", "查找 / 替换"),
+            ["L.ShortcutView"] = ("Edit, split, preview", "编辑、双栏、预览"),
+            ["L.ShortcutFormat"] = ("Bold / italic / link / code block", "粗体 / 斜体 / 链接 / 代码块"),
+            ["L.ShortcutLanguage"] = ("Switch language", "切换语言"),
+            ["L.ShortcutRefresh"] = ("Refresh sidebar", "刷新侧栏"),
+            ["L.ShortcutFocus"] = ("Focus mode / exit", "专注模式 / 退出"),
+            ["L.ShortcutClose"] = ("Close document", "关闭文档"),
+            ["L.ShortcutShortcuts"] = ("This list", "这个列表"),
+            ["L.ShortcutZoom"] = ("Editor font size", "编辑器字号"),
+            ["L.ShortcutNew"] = ("New document", "新建文档"),
+            ["L.ShortcutTab"] = ("Indent / outdent", "缩进 / 反缩进")
+        };
+
+    private ResourceDictionary? _current;
+    private string _language = English;
+    private static readonly List<BindingEntry> Bindings = [];
+
+    public static LocalizationService? CurrentInstance { get; private set; }
+
+    public LocalizationService()
+    {
+        CurrentInstance = this;
+    }
+
+    public string Language => _language;
+
+    public event EventHandler? LanguageChanged;
+
+    public void Apply(string? language)
+    {
+        var normalized = Normalize(language);
+        if (normalized == _language && _current is not null)
+        {
+            return;
+        }
+
+        _language = normalized;
+        var dictionary = new ResourceDictionary();
+        foreach (var (key, value) in Catalog)
+        {
+            dictionary[key] = normalized == ChineseSimplified ? value.Zh : value.En;
+        }
+
+        if (Application.Current is { } application)
+        {
+            if (_current is not null)
+            {
+                application.Resources.MergedDictionaries.Remove(_current);
+            }
+
+            application.Resources.MergedDictionaries.Add(dictionary);
+        }
+
+        _current = dictionary;
+        RefreshBindings();
+        LanguageChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void RefreshBindings()
+    {
+        for (var index = Bindings.Count - 1; index >= 0; index--)
+        {
+            var entry = Bindings[index];
+            if (!entry.Target.TryGetTarget(out var target))
+            {
+                Bindings.RemoveAt(index);
+                continue;
+            }
+
+            target.SetValue(entry.Property, T(entry.Key));
+        }
+    }
+
+    public string T(string key)
+    {
+        if (Catalog.TryGetValue(key, out var value))
+        {
+            return _language == ChineseSimplified ? value.Zh : value.En;
+        }
+
+        return key;
+    }
+
+    public string Format(string key, params object?[] arguments) =>
+        string.Format(CultureInfo.CurrentCulture, T(key), arguments);
+
+    public static string Normalize(string? language) =>
+        !string.IsNullOrWhiteSpace(language) &&
+        (language.Equals(ChineseSimplified, StringComparison.OrdinalIgnoreCase) ||
+         language.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+            ? ChineseSimplified
+            : English;
+
+    public static void Bind(AvaloniaObject target, AvaloniaProperty property, string key)
+    {
+        Bindings.Add(new BindingEntry(target, property, key));
+        var text = CurrentInstance?.T(key) ?? key;
+        target.SetValue(property, text);
+    }
+
+    public static void BindText(TextBlock target, string key) =>
+        Bind(target, TextBlock.TextProperty, key);
+
+    public static void BindContent(ContentControl target, string key) =>
+        Bind(target, ContentControl.ContentProperty, key);
+
+    public void Dispose()
+    {
+        if (_current is not null && Application.Current is { } application)
+        {
+            application.Resources.MergedDictionaries.Remove(_current);
+        }
+
+        _current = null;
+        Bindings.Clear();
+        if (ReferenceEquals(CurrentInstance, this))
+        {
+            CurrentInstance = null;
+        }
+    }
+
+    private sealed class BindingEntry
+    {
+        private readonly WeakReference<AvaloniaObject> _target;
+
+        public BindingEntry(AvaloniaObject target, AvaloniaProperty property, string key)
+        {
+            _target = new WeakReference<AvaloniaObject>(target);
+            Property = property;
+            Key = key;
+        }
+
+        public WeakReference<AvaloniaObject> Target => _target;
+
+        public AvaloniaProperty Property { get; }
+
+        public string Key { get; }
+    }
+}

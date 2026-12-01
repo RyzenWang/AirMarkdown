@@ -1,0 +1,607 @@
+using System.Collections.ObjectModel;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using AirMarkdown.App.Editing;
+using AirMarkdown.App.Preview;
+using AirMarkdown.App.Services;
+using AirMarkdown.Core.Documents;
+using AirMarkdown.Core.Files;
+using AvaloniaEdit;
+
+namespace AirMarkdown.App.Views;
+
+/// <summary>
+/// The shell: title bar, sidebar, editor, preview and status bar. State lives in this
+/// class; the view is built in code so no binding reflection is needed at runtime.
+/// </summary>
+public sealed partial class MainWindow : Window
+{
+    private readonly AppServices _services;
+    private readonly CommandLineOptions _options;
+    private readonly MarkdownParser _parser;
+    private readonly ObservableCollection<MarkdownBlock> _blocks = [];
+    private readonly ObservableCollection<FolderEntry> _folderEntries = [];
+    private readonly ObservableCollection<OutlineItem> _outline = [];
+
+    private readonly DispatcherTimer _previewDebounce;
+    private readonly DispatcherTimer _draftTimer;
+    private readonly DispatcherTimer _statusTimer;
+    private readonly DispatcherTimer _statsTimer;
+
+    private CancellationTokenSource? _parseCancellation;
+    private CancellationTokenSource? _folderCancellation;
+    private int _generation;
+    private BlockDocument _document = BlockDocument.Empty;
+    private string? _path;
+    private string? _folder;
+    private TextEncodingKind _encoding = TextEncodingKind.Utf8;
+    private string _newline = NewlineText.Lf;
+    private DateTime _lastWriteUtc;
+    private long _fileLength;
+    private bool _dirty;
+    private bool _readOnly;
+    private bool _tooLarge;
+    private bool _loadingDocument;
+    private bool _allowClose;
+    private bool _isClosing;
+    private bool _closePromptOpen;
+    private bool _externalPromptOpen;
+    private bool _draftSaving;
+    private bool _suppressFileSelection;
+    private bool _suppressEditorEvents;
+    private bool _previewUserScrolling;
+    private DateTime _previewScrollUntil;
+    private DateTime _ignoredExternalWrite;
+    private long _ignoredExternalLength = -1;
+    private int _viewMode = ViewSplit;
+    private double _splitRatio = 0.5;
+    private bool _focusMode;
+    private int _sidebarMode;
+    private DraftRecord? _lastDraft;
+    private bool _startupCompleted;
+    private int _lastCaretLine = 1;
+    private int _lastCaretColumn = 1;
+    private string _statusMessage = string.Empty;
+    private DateTime _statusMessageUntil;
+
+    private const int ViewEdit = 0;
+    private const int ViewSplit = 1;
+    private const int ViewPreview = 2;
+
+    public MainWindow(AppServices services, CommandLineOptions options)
+    {
+        _services = services;
+        _options = options;
+        _parser = services.Parser;
+        _splitRatio = Math.Clamp(services.Settings.SplitRatio, 0.25, 0.75);
+
+        _previewDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+        _previewDebounce.Tick += OnPreviewDebounceTick;
+        _draftTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _draftTimer.Tick += OnDraftTimerTick;
+        _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.4) };
+        _statusTimer.Tick += OnStatusTimerTick;
+        _statsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
+        _statsTimer.Tick += OnStatsTimerTick;
+
+        StartupTrace.Mark("window-ctor");
+        ConfigureWindowChrome();
+        SetWindowIcon();
+        Width = services.Settings.WindowWidth;
+        Height = services.Settings.WindowHeight;
+        MinWidth = 720;
+        MinHeight = 480;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        Title = "AirMarkdown";
+        Classes.Add("shell");
+
+        BuildUi();
+        WireEditorEvents();
+        ApplySettingsToEditor();
+        SetSidebarMode(0);
+        SetViewMode(ViewSplit, persist: false);
+        UpdateChrome();
+        UpdateThemeIcon();
+        UpdateEditorVisibility();
+
+        Opened += OnOpened;
+        Closing += OnClosing;
+        Activated += OnActivated;
+        _services.Localization.LanguageChanged += OnLanguageChanged;
+        _services.Theme.Changed += OnThemeChanged;
+        _services.ForwardPathsRequested += OnForwardPathsRequested;
+        _services.SettingsChanged += OnSettingsChanged;
+        ConfigureDragAndDrop();
+        SizeChanged += (_, _) => UpdateResponsiveLayout();
+        UpdateResponsiveLayout();
+
+        _previewDebounce.Start();
+        _draftTimer.Start();
+        _statsTimer.Start();
+    }
+
+    private void OnOpened(object? sender, EventArgs e)
+    {
+        StartupTrace.Mark("opened");
+        _services.Benchmark.MarkWindowShown();
+
+        if (_services.Settings.WindowMaximized)
+        {
+            WindowState = WindowState.Maximized;
+        }
+
+        _ = InitializeAsync();
+    }
+
+    private async Task InitializeAsync()
+    {
+        try
+        {
+            var options = _options;
+            if (options.ShowHelp)
+            {
+                await HelpWindow.ShowAsync(this, _services);
+            }
+
+            if (options.TargetPath is { } target)
+            {
+                if (Directory.Exists(target))
+                {
+                    await OpenFolderAsync(target);
+                }
+                else if (File.Exists(target))
+                {
+                    await OpenFileAsync(target, checkUnsaved: false);
+                }
+                else
+                {
+                    await ShowMessageAsync("L.OpenFailed", _services.Localization.Format("L.FileMissing", target));
+                }
+            }
+            else if (_services.Settings.RestoreLastFile &&
+                     _services.Settings.LastFile is { } lastFile &&
+                     File.Exists(lastFile))
+            {
+                await OpenFileAsync(lastFile, checkUnsaved: false);
+            }
+            else if (_services.Settings.LastFolder is { } lastFolder && Directory.Exists(lastFolder))
+            {
+                await OpenFolderAsync(lastFolder);
+            }
+
+            await OfferDraftRecoveryAsync();
+
+            _startupCompleted = true;
+
+            if (_services.Benchmark.Mode == BenchmarkMode.Startup && _path is null)
+            {
+                Dispatcher.UIThread.Post(
+                    () => _services.Benchmark.MarkFirstScreen(0, 0),
+                    DispatcherPriority.Background);
+            }
+
+            if (_path is not null)
+            {
+                _editor.Focus();
+            }
+        }
+        catch (Exception exception)
+        {
+            await ShowMessageAsync("L.OpenFailed", exception.Message);
+        }
+    }
+
+    private void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        _isClosing = true;
+        PersistWindowSettings();
+        if (_allowClose || !_dirty)
+        {
+            if (!_dirty)
+            {
+                DeleteCurrentDraft();
+            }
+
+            return;
+        }
+
+        e.Cancel = true;
+        if (_closePromptOpen)
+        {
+            return;
+        }
+
+        _closePromptOpen = true;
+        _ = HandleCloseRequestAsync();
+    }
+
+    private async Task HandleCloseRequestAsync()
+    {
+        try
+        {
+            var choice = await UnsavedChangesDialog.ShowAsync(this, _services, closeMode: true);
+            switch (choice)
+            {
+                case UnsavedChoice.Save:
+                    if (await SaveAsync(saveAs: false))
+                    {
+                        _allowClose = true;
+                        Close();
+                    }
+
+                    break;
+                case UnsavedChoice.Discard:
+                    DeleteCurrentDraft();
+                    _allowClose = true;
+                    Close();
+                    break;
+                case UnsavedChoice.Cancel:
+                    break;
+            }
+        }
+        finally
+        {
+            _closePromptOpen = false;
+            if (!_allowClose)
+            {
+                _isClosing = false;
+            }
+        }
+    }
+
+    private async void OnActivated(object? sender, EventArgs e)
+    {
+        if (_isClosing || !_startupCompleted || _path is null || _loadingDocument || _externalPromptOpen || _dirty)
+        {
+            return;
+        }
+
+        if (!HasFileChangedOnDisk())
+        {
+            return;
+        }
+
+        if (_lastWriteUtc == _ignoredExternalWrite && _fileLength == _ignoredExternalLength)
+        {
+            return;
+        }
+
+        await HandleExternalChangeAsync();
+    }
+
+    private bool HasFileChangedOnDisk()
+    {
+        if (_path is null || _tooLarge)
+        {
+            return false;
+        }
+
+        try
+        {
+            var info = new FileInfo(_path);
+            return !info.Exists || info.Length != _fileLength || info.LastWriteTimeUtc != _lastWriteUtc;
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
+    private void PersistWindowSettings()
+    {
+        _services.Settings.WindowMaximized = WindowState == WindowState.Maximized;
+        if (WindowState == WindowState.Normal)
+        {
+            _services.Settings.WindowWidth = Width;
+            _services.Settings.WindowHeight = Height;
+        }
+
+        _services.Settings.SplitRatio = _splitRatio;
+        _services.SaveSettings();
+    }
+
+    private void OnForwardPathsRequested(object? sender, IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0)
+        {
+            Activate();
+            return;
+        }
+
+        var path = paths[0];
+        if (Directory.Exists(path))
+        {
+            _ = OpenFolderAsync(path);
+        }
+        else
+        {
+            _ = OpenPathWithPromptAsync(path);
+        }
+
+        Activate();
+    }
+
+    public void ForwardPaths(IReadOnlyList<string> paths) => OnForwardPathsRequested(this, paths);
+
+    public void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        UpdateChrome();
+        RefreshStatus();
+        RebuildPreview();
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        // Theme changes come from a button click or a platform color notification.
+        // Rebuilding the preview and replacing brushes inside that event can re-enter
+        // Avalonia's layout/resource update; do it after the current input turn.
+        Dispatcher.UIThread.Post(ApplyThemeChange, DispatcherPriority.Background);
+    }
+
+    private void ApplyThemeChange()
+    {
+        try
+        {
+            RefreshShellTheme();
+            ApplyEditorTheme();
+            UpdateThemeIcon();
+            RebuildPreview();
+        }
+        catch (Exception exception)
+        {
+            CrashLog.Write("theme-change", exception);
+        }
+    }
+
+    private void OnPreviewDebounceTick(object? sender, EventArgs e)
+    {
+        _previewDebounce.Stop();
+        _ = ParseAndRenderAsync();
+    }
+
+    private void OnDraftTimerTick(object? sender, EventArgs e)
+    {
+        if (_dirty && !_tooLarge && !_loadingDocument && !_draftSaving)
+        {
+            _ = SaveDraftAsync();
+        }
+    }
+
+    private void OnStatusTimerTick(object? sender, EventArgs e)
+    {
+        _statusTimer.Stop();
+        _statusMessage = string.Empty;
+        UpdateStatusMessage();
+    }
+
+    private void OnStatsTimerTick(object? sender, EventArgs e)
+    {
+        _statsTimer.Stop();
+        UpdateStatistics();
+    }
+
+    private void ApplySettingsToEditor()
+    {
+        _editor.ShowLineNumbers = _services.Settings.ShowLineNumbers;
+        _editor.WordWrap = _services.Settings.WordWrap;
+        _editor.FontSize = _services.Settings.EditorFontSize;
+        _editor.HorizontalScrollBarVisibility = _services.Settings.WordWrap
+            ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+            : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
+        if (_preeditText is not null)
+        {
+            _preeditText.FontSize = _services.Settings.EditorFontSize;
+        }
+
+        ApplyEditorTheme();
+    }
+
+    private void ApplyEditorTheme()
+    {
+        MarkdownHighlighting.Apply(_editor, _services.Theme.IsDark);
+        var ink = ThemeResources.Brush("Ink", Color.Parse("#1D232C"));
+        _editor.Foreground = ink;
+        _editor.TextArea.Foreground = ink;
+        _editor.TextArea.CaretBrush = ink;
+        _editor.TextArea.SelectionBrush = ThemeResources.Brush("Selection", Color.FromArgb(0x44, 0xE3, 0x56, 0x3B));
+        _editor.TextArea.SelectionForeground = null;
+        _preeditText.Foreground = ink;
+        _preeditText.Background = ThemeResources.Brush("EditorBackground", Color.Parse("#EAE5DC"));
+    }
+
+    private void UpdateChrome()
+    {
+        var localization = _services.Localization;
+        var name = _path is null ? localization.T("L.Untitled") : Path.GetFileName(_path);
+        var dirtyMark = _dirty ? " •" : string.Empty;
+        Title = $"{name}{dirtyMark} — AirMarkdown";
+        _fileNameText.Text = name;
+        _fileNameText.FontWeight = _dirty ? FontWeight.SemiBold : FontWeight.Medium;
+        _dirtyDot.IsVisible = _dirty;
+        ToolTip.SetTip(_fileNameText, _path ?? localization.T("L.Untitled"));
+
+        _folderNameText.Text = _folder is null
+            ? localization.T("L.NoFolder")
+            : Path.GetFileName(_folder) is { Length: > 0 } folderName ? folderName : _folder;
+        ToolTip.SetTip(_folderNameText, _folder ?? localization.T("L.NoFolder"));
+
+        _languageButton.Content = localization.Language == LocalizationService.ChineseSimplified ? "EN" : "中";
+
+        UpdateSegmentStates();
+
+        _viewText.Text = _viewMode switch
+        {
+            ViewEdit => localization.T("L.Edit"),
+            ViewPreview => localization.T("L.Preview"),
+            _ => localization.T("L.Split")
+        };
+
+        UpdateEmptyState();
+        UpdateStatusMessage();
+        RefreshStatus();
+        UpdateOutline();
+    }
+
+    private void UpdateEmptyState()
+    {
+        var hasDocument = _path is not null || _editor.Document.TextLength > 0;
+        _emptyState.IsVisible = !hasDocument;
+        _editor.IsVisible = hasDocument;
+        _previewEmpty.IsVisible = !hasDocument || _blocks.Count == 0;
+    }
+
+    private void UpdateEditorVisibility()
+    {
+        var visible = _path is not null || _editor.Document.TextLength > 0;
+        _emptyState.IsVisible = !visible;
+        _editor.IsVisible = visible;
+        if (_fileListHost.Tag is TextBlock folderHint)
+        {
+            folderHint.Text = _services.Localization.T("L.FolderEmpty");
+            folderHint.IsVisible = _folder is not null && _folderEntries.Count == 0;
+        }
+    }
+
+    private void UpdateResponsiveLayout()
+    {
+        if (_bodyGrid is null)
+        {
+            return;
+        }
+
+        var width = Bounds.Width > 0 ? Bounds.Width : Width;
+        var narrow = width < 980;
+        var compact = width < 820;
+        if (!_focusMode)
+        {
+            var sidebarWidth = compact ? 200 : narrow ? 220 : 240;
+            _sidebar.Width = sidebarWidth;
+            _bodyGrid.ColumnDefinitions[0].Width = new GridLength(sidebarWidth);
+        }
+
+        _titleCenter.IsVisible = width >= 1080;
+        _fileNameText.MaxWidth = Math.Clamp(width - 960, 120, 380);
+        _pathText.MaxWidth = width < 820 ? 180 : 460;
+        _wordsText.IsVisible = !compact;
+        _charsText.IsVisible = !compact;
+        _encodingText.IsVisible = !compact;
+        _newlineText.IsVisible = !compact;
+        _githubButton.IsVisible = width >= 840;
+        _aboutButton.IsVisible = width >= 980;
+        _exportButton.IsVisible = width >= 780;
+    }
+
+    private void ConfigureDragAndDrop()
+    {
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragEnterEvent, OnDragEnter, RoutingStrategies.Tunnel);
+        AddHandler(DragDrop.DragOverEvent, OnDragOver, RoutingStrategies.Tunnel);
+        AddHandler(DragDrop.DragLeaveEvent, OnDragLeave, RoutingStrategies.Tunnel);
+        AddHandler(DragDrop.DropEvent, OnDrop, RoutingStrategies.Tunnel);
+    }
+
+    private void OnDragEnter(object? sender, DragEventArgs e) => OnDragOver(sender, e);
+
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        if (e.DataTransfer.Contains(DataFormat.File))
+        {
+            e.DragEffects = DragDropEffects.Copy;
+            _dropOverlay.IsVisible = true;
+        }
+        else
+        {
+            e.DragEffects = DragDropEffects.None;
+            _dropOverlay.IsVisible = false;
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnDragLeave(object? sender, DragEventArgs e)
+    {
+        _dropOverlay.IsVisible = false;
+        e.Handled = true;
+    }
+
+    private async void OnDrop(object? sender, DragEventArgs e)
+    {
+        _dropOverlay.IsVisible = false;
+        e.Handled = true;
+
+        if (!e.DataTransfer.Contains(DataFormat.File))
+        {
+            return;
+        }
+
+        var files = e.DataTransfer.TryGetFiles();
+        if (files is null)
+        {
+            return;
+        }
+
+        foreach (var item in files)
+        {
+            var path = item.TryGetLocalPath();
+            if (string.IsNullOrEmpty(path))
+            {
+                continue;
+            }
+
+            if (Directory.Exists(path))
+            {
+                await OpenFolderAsync(path);
+                return;
+            }
+
+            if (File.Exists(path))
+            {
+                await OpenPathWithPromptAsync(path);
+                return;
+            }
+        }
+    }
+
+    private void ConfigureWindowChrome()
+    {
+        if (OperatingSystem.IsWindows() &&
+            Environment.GetEnvironmentVariable("AIRMARKDOWN_NATIVE_TITLEBAR") != "1")
+        {
+            WindowDecorations = Avalonia.Controls.WindowDecorations.BorderOnly;
+            ExtendClientAreaToDecorationsHint = true;
+            ExtendClientAreaTitleBarHeightHint = 44;
+        }
+        else
+        {
+            WindowDecorations = Avalonia.Controls.WindowDecorations.Full;
+        }
+    }
+
+    private void SetWindowIcon()
+    {
+        try
+        {
+            using var stream = Avalonia.Platform.AssetLoader.Open(
+                new Uri("avares://AirMarkdown/Assets/airmarkdown.png"));
+            Icon = new WindowIcon(stream);
+        }
+        catch
+        {
+            // The icon is cosmetic; a missing asset must not stop the editor.
+        }
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty)
+        {
+            UpdateMaximizeIcon();
+        }
+    }
+}

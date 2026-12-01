@@ -1,0 +1,152 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Input;
+using Avalonia.Media;
+using AirMarkdown.Core.Documents;
+
+namespace AirMarkdown.App.Preview;
+
+/// <summary>
+/// Selectable text with links. Avalonia 12 no longer ships a Hyperlink inline, so link
+/// ranges are recorded while building the inline collection and hit-tested on click.
+/// </summary>
+public sealed class LinkedTextBlock : SelectableTextBlock
+{
+    private static readonly Cursor HandCursor = new(StandardCursorType.Hand);
+    private readonly List<LinkRange> _links = [];
+    private readonly Action<string> _onLink;
+    private Point _pressedPoint;
+    private int _textOffset;
+
+    public LinkedTextBlock(PreviewPalette palette, IReadOnlyList<InlineRun> runs, Action<string> onLink)
+    {
+        _onLink = onLink;
+        TextWrapping = TextWrapping.Wrap;
+        Build(palette, runs);
+
+        PointerMoved += OnPointerMoved;
+        PointerPressed += OnPointerPressed;
+        PointerReleased += OnPointerReleased;
+    }
+
+    private void Build(PreviewPalette palette, IReadOnlyList<InlineRun> runs)
+    {
+        foreach (var run in runs)
+        {
+            if (run.Kind == InlineKind.LineBreak)
+            {
+                Inlines!.Add(new LineBreak());
+                _textOffset++;
+                continue;
+            }
+
+            var text = run.Kind switch
+            {
+                InlineKind.TaskCheckbox => run.Checked ? "☑ " : "☐ ",
+                InlineKind.Image => string.IsNullOrWhiteSpace(run.Text) ? "▧" : "▧ " + run.Text,
+                InlineKind.Html => run.Text,
+                _ => run.Text
+            };
+
+            if (text.Length == 0)
+            {
+                continue;
+            }
+
+            var lineStart = _textOffset;
+            if (!string.IsNullOrWhiteSpace(run.Url) && run.Kind is InlineKind.Text or InlineKind.Link)
+            {
+                _links.Add(new LinkRange(lineStart, text.Length, run.Url!));
+            }
+
+            var inline = new Run(text)
+            {
+                FontWeight = run.Bold ? FontWeight.SemiBold : FontWeight.Normal,
+                FontStyle = run.Italic ? FontStyle.Italic : FontStyle.Normal
+            };
+
+            if (run.Kind == InlineKind.Code)
+            {
+                inline.FontFamily = palette.MonoFont;
+                inline.FontSize = 13;
+                inline.Foreground = palette.Teal;
+                inline.Background = palette.SurfaceAlt;
+            }
+            else if (run.Kind == InlineKind.Html)
+            {
+                inline.Foreground = palette.InkTertiary;
+            }
+            else if (!string.IsNullOrWhiteSpace(run.Url))
+            {
+                inline.Foreground = palette.Coral;
+                inline.TextDecorations = Avalonia.Media.TextDecorations.Underline;
+            }
+
+            if (run.Strikethrough)
+            {
+                inline.TextDecorations = Avalonia.Media.TextDecorations.Strikethrough;
+            }
+
+            Inlines!.Add(inline);
+            _textOffset += text.Length;
+        }
+    }
+
+    private void OnPointerMoved(object? sender, PointerEventArgs e)
+    {
+        var link = HitTestLink(e.GetPosition(this));
+        Cursor = link is null ? Cursor.Default : HandCursor;
+    }
+
+    private void OnPointerPressed(object? sender, PointerPressedEventArgs e) =>
+        _pressedPoint = e.GetPosition(this);
+
+    private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton != MouseButton.Left)
+        {
+            return;
+        }
+
+        var point = e.GetPosition(this);
+        if (Math.Abs(point.X - _pressedPoint.X) + Math.Abs(point.Y - _pressedPoint.Y) > 4)
+        {
+            return;
+        }
+
+        if (SelectionStart != SelectionEnd)
+        {
+            return;
+        }
+
+        var link = HitTestLink(point);
+        if (link is not null)
+        {
+            _onLink(link.Value.Url);
+        }
+    }
+
+    private LinkRange? HitTestLink(Point point)
+    {
+        var layout = TextLayout;
+        if (layout is null || _links.Count == 0)
+        {
+            return null;
+        }
+
+        var hit = layout.HitTestPoint(in point);
+        var position = hit.TextPosition;
+        foreach (var link in _links)
+        {
+            if (position >= link.Start && position < link.Start + link.Length)
+            {
+                return link;
+            }
+        }
+
+        return null;
+    }
+
+    private readonly record struct LinkRange(int Start, int Length, string Url);
+}

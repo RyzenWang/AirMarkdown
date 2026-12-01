@@ -1,0 +1,723 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using AirMarkdown.Core.Documents;
+using AirMarkdown.Core.Files;
+
+namespace AirMarkdown.App.Preview;
+
+/// <summary>Turns one immutable block into one Avalonia control tree.</summary>
+public static class PreviewFactory
+{
+    private const double TextWidth = 720;
+    private static readonly Thickness PreviewBlockMargin = new(0, 0, 0, 14);
+
+    public static Control Create(MarkdownBlock block, PreviewContext context) => block.Kind switch
+    {
+        BlockKind.Heading => CreateHeading(block, context),
+        BlockKind.Paragraph => CreateParagraph(block, context),
+        BlockKind.ListItem => CreateListItem(block, context),
+        BlockKind.CodeBlock => CreateCodeBlock(block, context),
+        BlockKind.Table => CreateTable(block, context),
+        BlockKind.ThematicBreak => CreateRule(block, context),
+        BlockKind.HtmlBlock => CreateHtmlBlock(block, context),
+        BlockKind.Image => CreateImage(block, context),
+        _ => CreateParagraph(block, context)
+    };
+
+    private static Control CreateParagraph(MarkdownBlock block, PreviewContext context)
+    {
+        var text = NewText(block.Inlines, context, fontSize: 16, lineHeight: 28);
+        text.Foreground = block.QuoteDepth > 0 ? context.Palette.InkSecondary : context.Palette.Ink;
+        text.Margin = block.QuoteDepth > 0 ? new Thickness(0, 0, 0, 8) : new Thickness(0);
+
+        var panel = new StackPanel { Spacing = 0 };
+        panel.Children.Add(text);
+        if (block.HasInlineHtml)
+        {
+            panel.Children.Add(Hint(context.HtmlHint, context));
+        }
+
+        var content = new Border
+        {
+            Child = panel,
+            MaxWidth = TextWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = block.QuoteDepth > 0 ? default : PreviewBlockMargin
+        };
+        return ApplyContext(content, block, context);
+    }
+
+    private static Control CreateHeading(MarkdownBlock block, PreviewContext context)
+    {
+        var size = block.Level switch
+        {
+            1 => 30d,
+            2 => 24d,
+            3 => 20d,
+            4 => 17.5d,
+            5 => 15.5d,
+            _ => 14.5d
+        };
+
+        var text = NewText(block.Inlines, context, size, size * 1.2);
+        text.FontWeight = FontWeight.Bold;
+        text.FontFamily = context.Palette.UiFont;
+        text.LetterSpacing = -0.6;
+        text.Foreground = context.Palette.Ink;
+        text.Margin = new Thickness(0, block.Level == 1 ? 10 : 18, 0, 10);
+
+        var content = new Border
+        {
+            Child = text,
+            MaxWidth = TextWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 0, 0, 2)
+        };
+        return ApplyContext(content, block, context);
+    }
+
+    private static Control CreateListItem(MarkdownBlock block, PreviewContext context)
+    {
+        var text = NewText(block.Inlines, context, 16, 28);
+        text.Foreground = block.QuoteDepth > 0 ? context.Palette.InkSecondary : context.Palette.Ink;
+
+        var grid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("26,*")
+        };
+
+        Control marker;
+        if (block.IsTask)
+        {
+            marker = new CheckBox
+            {
+                IsChecked = block.TaskChecked,
+                IsEnabled = false,
+                IsHitTestVisible = false,
+                Margin = new Thickness(0, 3, 0, 0),
+                VerticalAlignment = VerticalAlignment.Top,
+                HorizontalAlignment = HorizontalAlignment.Left
+            };
+        }
+        else
+        {
+            marker = new TextBlock
+            {
+                Text = block.Marker ?? string.Empty,
+                FontFamily = context.Palette.MonoFont,
+                FontSize = 13,
+                Foreground = context.Palette.InkTertiary,
+                Margin = new Thickness(0, 5, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top
+            };
+        }
+
+        grid.Children.Add(marker);
+        Grid.SetColumn(text, 1);
+        grid.Children.Add(text);
+
+        var content = new Border
+        {
+            Child = grid,
+            MaxWidth = TextWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 0, 0, block.IsLoose ? 8 : 3)
+        };
+
+        if (block.ListDepth > 1)
+        {
+            content = new Border
+            {
+                Child = content,
+                Padding = new Thickness((block.ListDepth - 1) * 24, 0, 0, 0)
+            };
+        }
+
+        return ApplyContext(content, block, context);
+    }
+
+    private static Control CreateCodeBlock(MarkdownBlock block, PreviewContext context)
+    {
+        var palette = context.Palette;
+        var codeText = new SelectableTextBlock
+        {
+            FontFamily = palette.MonoFont,
+            FontSize = 13,
+            LineHeight = 21,
+            Foreground = palette.Ink,
+            TextWrapping = TextWrapping.NoWrap
+        };
+
+        var lines = block.Text.ReplaceLineEndings("\n").Split('\n');
+        for (var lineIndex = 0; lineIndex < lines.Length; lineIndex++)
+        {
+            var tokens = CodeHighlighter.Highlight(lines[lineIndex], block.Info);
+            foreach (var token in tokens)
+            {
+                var run = new Run(token.Text)
+                {
+                    Foreground = TokenBrush(token.Kind, palette)
+                };
+                if (token.Kind == CodeTokenKind.Comment)
+                {
+                    run.FontStyle = FontStyle.Italic;
+                }
+                else if (token.Kind is CodeTokenKind.Keyword or CodeTokenKind.Tag)
+                {
+                    run.FontWeight = FontWeight.SemiBold;
+                }
+
+                codeText.Inlines!.Add(run);
+            }
+
+            if (lineIndex < lines.Length - 1)
+            {
+                codeText.Inlines!.Add(new LineBreak());
+            }
+        }
+
+        if (codeText.Inlines is null || codeText.Inlines.Count == 0)
+        {
+            codeText.Text = " ";
+        }
+
+        var language = string.IsNullOrWhiteSpace(block.Info) ? string.Empty : block.Info.ToUpperInvariant();
+        var headerText = new TextBlock
+        {
+            Text = language,
+            FontFamily = palette.MonoFont,
+            FontSize = 11,
+            Foreground = palette.InkTertiary,
+            LetterSpacing = 1.0,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        var copyIcon = new global::Avalonia.Controls.Shapes.Path
+        {
+            Data = Services.ThemeResources.Geometry("IconCopy"),
+            Stroke = palette.InkSecondary,
+            StrokeThickness = 1.7,
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round,
+            Width = 14,
+            Height = 14,
+            Stretch = Stretch.Uniform
+        };
+
+        var copyButton = new Button
+        {
+            Content = copyIcon,
+            Width = 26,
+            Height = 26,
+            Padding = new Thickness(0),
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(6),
+            Opacity = 0,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        ToolTip.SetTip(copyButton, context.Language == "zh-CN" ? "复制代码" : "Copy code");
+        copyButton.Click += (_, _) => context.OnCopy(block.Text);
+
+        var header = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            Height = 28,
+            Margin = new Thickness(14, 6, 8, 0)
+        };
+        header.Children.Add(headerText);
+        Grid.SetColumn(copyButton, 1);
+        header.Children.Add(copyButton);
+
+        var scroll = new ScrollViewer
+        {
+            Content = codeText,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Padding = new Thickness(14, 2, 14, 12)
+        };
+
+        var grid = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,Auto")
+        };
+        grid.Children.Add(header);
+        Grid.SetRow(scroll, 1);
+        grid.Children.Add(scroll);
+
+        var border = new Border
+        {
+            Child = grid,
+            Background = palette.CodeBackground,
+            BorderBrush = palette.Border,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            ClipToBounds = true,
+            MaxWidth = TextWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 0, 0, 18)
+        };
+
+        border.PointerEntered += (_, _) => copyButton.Opacity = 1;
+        border.PointerExited += (_, _) => copyButton.Opacity = 0;
+
+        return ApplyContext(border, block, context);
+    }
+
+    private static Control CreateTable(MarkdownBlock block, PreviewContext context)
+    {
+        var palette = context.Palette;
+        var columns = Math.Max(1, block.Rows.Count == 0 ? 1 : block.Rows.Max(row => row.Cells.Count));
+        var grid = new Grid();
+        for (var column = 0; column < columns; column++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto) { MinWidth = 80 });
+        }
+
+        for (var rowIndex = 0; rowIndex < block.Rows.Count; rowIndex++)
+        {
+            var row = block.Rows[rowIndex];
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            for (var column = 0; column < columns; column++)
+            {
+                var cellModel = column < row.Cells.Count
+                    ? row.Cells[column]
+                    : new TableCellModel(string.Empty, [], TableColumnAlignment.None);
+
+                var cellText = NewText(cellModel.Inlines, context, 14, 22);
+                cellText.FontWeight = row.IsHeader ? FontWeight.SemiBold : FontWeight.Normal;
+                cellText.HorizontalAlignment = Alignment(cellModel.Alignment);
+                cellText.TextAlignment = cellModel.Alignment switch
+                {
+                    TableColumnAlignment.Center => TextAlignment.Center,
+                    TableColumnAlignment.Right => TextAlignment.Right,
+                    _ => TextAlignment.Left
+                };
+
+                var cell = new Border
+                {
+                    Child = cellText,
+                    Padding = new Thickness(10, 7),
+                    Background = row.IsHeader ? palette.SurfaceAlt : Brushes.Transparent,
+                    BorderBrush = palette.Border,
+                    BorderThickness = new Thickness(0, 0, column == columns - 1 ? 0 : 1, 1)
+                };
+                Grid.SetColumn(cell, column);
+                Grid.SetRow(cell, rowIndex);
+                grid.Children.Add(cell);
+            }
+        }
+
+        var tableBorder = new Border
+        {
+            Child = grid,
+            BorderBrush = palette.Border,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            ClipToBounds = true
+        };
+
+        var scroll = new ScrollViewer
+        {
+            Content = tableBorder,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            MaxWidth = TextWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 0, 0, 18)
+        };
+
+        return ApplyContext(scroll, block, context);
+    }
+
+    private static Control CreateRule(MarkdownBlock block, PreviewContext context)
+    {
+        var rule = new Border
+        {
+            Height = 1,
+            Background = context.Palette.Border,
+            MaxWidth = TextWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 18, 0, 22)
+        };
+        return ApplyContext(rule, block, context);
+    }
+
+    private static Control CreateHtmlBlock(MarkdownBlock block, PreviewContext context)
+    {
+        var text = new SelectableTextBlock
+        {
+            Text = block.Text,
+            FontFamily = context.Palette.MonoFont,
+            FontSize = 13,
+            LineHeight = 20,
+            Foreground = context.Palette.InkSecondary,
+            TextWrapping = TextWrapping.Wrap
+        };
+
+        var panel = new StackPanel { Spacing = 4 };
+        panel.Children.Add(text);
+        panel.Children.Add(Hint(context.HtmlHint, context));
+
+        var content = new Border
+        {
+            Child = panel,
+            Background = context.Palette.SurfaceAlt,
+            BorderBrush = context.Palette.Border,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(14, 10),
+            MaxWidth = TextWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 0, 0, 18)
+        };
+        return ApplyContext(content, block, context);
+    }
+
+    private const double ImageStageHeight = 380;
+
+    private static Control CreateImage(MarkdownBlock block, PreviewContext context)
+    {
+        var url = block.ImageUrl;
+        var alt = string.IsNullOrWhiteSpace(block.ImageAlt) ? "image" : block.ImageAlt;
+        var palette = context.Palette;
+
+        var mirrored = LocalImageMirror.TryResolve(url, context.DocumentDirectory);
+        if (mirrored is null && IsRemote(url))
+        {
+            return CreateRemoteImage(block, context);
+        }
+
+        var path = mirrored ?? ResolveImagePath(url, context.DocumentDirectory);
+        if (path is null || !File.Exists(path))
+        {
+            return ApplyContext(
+                Placeholder(context.MissingImageHint, url ?? string.Empty, palette),
+                block,
+                context);
+        }
+
+        var image = new Image
+        {
+            Stretch = Stretch.Uniform,
+            MaxWidth = TextWidth,
+            Height = ImageStageHeight,
+            MaxHeight = ImageStageHeight,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Opacity = 0
+        };
+
+        var loading = Placeholder(string.Empty, alt, palette);
+        loading.Height = ImageStageHeight;
+        var host = new Grid { Height = ImageStageHeight };
+        host.Children.Add(loading);
+        host.Children.Add(image);
+
+        _ = Task.Run(() =>
+        {
+            Bitmap? bitmap = null;
+            try
+            {
+                using var stream = File.OpenRead(path);
+                bitmap = new Bitmap(stream);
+            }
+            catch
+            {
+                // The placeholder stays.
+            }
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (bitmap is not null)
+                {
+                    image.Source = bitmap;
+                    image.Opacity = 1;
+                    loading.IsVisible = false;
+                }
+            });
+        });
+
+        var panel = new StackPanel { Spacing = 6 };
+        panel.Children.Add(host);
+        if (!string.IsNullOrWhiteSpace(block.ImageAlt))
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = alt,
+                FontSize = 12,
+                Foreground = palette.InkTertiary,
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
+
+        var content = new Border
+        {
+            Child = panel,
+            MaxWidth = TextWidth,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 20)
+        };
+        return ApplyContext(content, block, context);
+    }
+
+    private static Control CreateRemoteImage(MarkdownBlock block, PreviewContext context)
+    {
+        var url = block.ImageUrl ?? string.Empty;
+        if (!context.RemoteImages.Enabled)
+        {
+            return ApplyContext(
+                Placeholder(context.RemoteImageHint, url, context.Palette),
+                block,
+                context);
+        }
+
+        var palette = context.Palette;
+        var placeholder = CreatePlaceholder(
+            context.LoadingRemoteImageHint,
+            url,
+            palette,
+            out var placeholderTitle);
+        placeholder.Height = ImageStageHeight;
+        var image = new Image
+        {
+            Stretch = Stretch.Uniform,
+            MaxWidth = TextWidth,
+            Height = ImageStageHeight,
+            MaxHeight = ImageStageHeight,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Opacity = 0
+        };
+
+        var host = new Grid { Height = ImageStageHeight };
+        host.Children.Add(placeholder);
+        host.Children.Add(image);
+
+        var panel = new StackPanel { Spacing = 6 };
+        panel.Children.Add(host);
+        if (!string.IsNullOrWhiteSpace(block.ImageAlt))
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = block.ImageAlt,
+                FontSize = 12,
+                Foreground = palette.InkTertiary,
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
+
+        var content = new Border
+        {
+            Child = panel,
+            MaxWidth = TextWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 0, 0, 20)
+        };
+
+        _ = LoadRemoteImageAsync(context, url, image, placeholder, placeholderTitle);
+        return ApplyContext(content, block, context);
+    }
+
+    private static async Task LoadRemoteImageAsync(
+        PreviewContext context,
+        string url,
+        Image image,
+        Control placeholder,
+        TextBlock placeholderTitle)
+    {
+        var bitmap = await context.RemoteImages.LoadAsync(url).ConfigureAwait(false);
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (bitmap is null)
+            {
+                placeholderTitle.Text = context.RemoteImageFailedHint;
+                return;
+            }
+
+            image.Source = bitmap;
+            image.Opacity = 1;
+            placeholder.IsVisible = false;
+        });
+    }
+
+    private static Control Placeholder(string title, string detail, PreviewPalette palette) =>
+        CreatePlaceholder(title, detail, palette, out _);
+
+    private static Border CreatePlaceholder(
+        string title,
+        string detail,
+        PreviewPalette palette,
+        out TextBlock titleText)
+    {
+        var stack = new StackPanel
+        {
+            Spacing = 4,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        stack.Children.Add(new TextBlock
+        {
+            Text = "▧",
+            FontSize = 22,
+            Foreground = palette.InkTertiary,
+            HorizontalAlignment = HorizontalAlignment.Center
+        });
+
+        titleText = new TextBlock
+        {
+            Text = title,
+            FontSize = 13,
+            FontWeight = FontWeight.SemiBold,
+            Foreground = palette.InkSecondary,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        if (!string.IsNullOrWhiteSpace(title))
+        {
+            stack.Children.Add(titleText);
+        }
+
+        if (!string.IsNullOrWhiteSpace(detail))
+        {
+            stack.Children.Add(new TextBlock
+            {
+                Text = detail,
+                FontSize = 12,
+                Foreground = palette.InkTertiary,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = 560,
+                TextAlignment = TextAlignment.Center
+            });
+        }
+
+        return new Border
+        {
+            Child = stack,
+            MinHeight = 110,
+            Padding = new Thickness(20, 18),
+            Background = palette.SurfaceAlt,
+            BorderBrush = palette.BorderStrong,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12)
+        };
+    }
+
+    private static Control ApplyContext(Control content, MarkdownBlock block, PreviewContext context)
+    {
+        if (block.QuoteDepth > 0)
+        {
+            for (var depth = 0; depth < Math.Min(block.QuoteDepth, 6); depth++)
+            {
+                content = new Border
+                {
+                    Child = content,
+                    BorderBrush = context.Palette.BorderStrong,
+                    BorderThickness = new Thickness(2, 0, 0, 0),
+                    Padding = new Thickness(16, 0, 0, 0),
+                    Margin = new Thickness(0, 0, 0, 0)
+                };
+            }
+        }
+
+        if (block.ListDepth > 0 && block.Kind != BlockKind.ListItem)
+        {
+            content = new Border
+            {
+                Child = content,
+                Padding = new Thickness(block.ListDepth * 24, 0, 0, 0)
+            };
+        }
+
+        return content;
+    }
+
+    private static LinkedTextBlock NewText(
+        IReadOnlyList<InlineRun> runs,
+        PreviewContext context,
+        double fontSize,
+        double lineHeight)
+    {
+        var text = new LinkedTextBlock(context.Palette, runs, context.OnLink)
+        {
+            FontFamily = context.Palette.UiFont,
+            FontSize = fontSize,
+            LineHeight = lineHeight,
+            Foreground = context.Palette.Ink,
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = TextWidth
+        };
+        return text;
+    }
+
+    private static TextBlock Hint(string text, PreviewContext context) => new()
+    {
+        Text = text,
+        FontSize = 12,
+        Foreground = context.Palette.InkTertiary,
+        TextWrapping = TextWrapping.Wrap,
+        Margin = new Thickness(0, 4, 0, 0)
+    };
+
+    private static HorizontalAlignment Alignment(TableColumnAlignment alignment) => alignment switch
+    {
+        TableColumnAlignment.Right => HorizontalAlignment.Right,
+        TableColumnAlignment.Center => HorizontalAlignment.Center,
+        _ => HorizontalAlignment.Left
+    };
+
+    private static IBrush TokenBrush(CodeTokenKind kind, PreviewPalette palette) => kind switch
+    {
+        CodeTokenKind.Keyword or CodeTokenKind.Tag => palette.Coral,
+        CodeTokenKind.String or CodeTokenKind.Code => palette.Teal,
+        CodeTokenKind.Number or CodeTokenKind.Attribute => palette.Caution,
+        CodeTokenKind.Comment => palette.InkTertiary,
+        CodeTokenKind.Operator or CodeTokenKind.Punctuation => palette.InkSecondary,
+        CodeTokenKind.Heading => palette.Ink,
+        CodeTokenKind.Link => palette.Coral,
+        CodeTokenKind.Emphasis => palette.InkSecondary,
+        _ => palette.Ink
+    };
+
+    private static bool IsRemote(string? url) =>
+        string.IsNullOrWhiteSpace(url) ||
+        url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+        url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+        url.StartsWith("//", StringComparison.Ordinal) ||
+        url.StartsWith('/') ||
+        url.Contains("://", StringComparison.Ordinal);
+
+    private static string? ResolveImagePath(string? url, string? documentDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(documentDirectory))
+        {
+            return null;
+        }
+
+        try
+        {
+            var decoded = Uri.UnescapeDataString(url.Replace('\\', '/'));
+            return Path.GetFullPath(Path.Combine(documentDirectory, decoded));
+        }
+        catch
+        {
+            return null;
+        }
+    }
+}
+
+/// <summary>The ListBox item wrapper; one block, one control tree.</summary>
+public sealed class PreviewBlockView : ContentControl
+{
+    public PreviewBlockView(MarkdownBlock block, PreviewContext context)
+    {
+        Content = PreviewFactory.Create(block, context);
+        HorizontalContentAlignment = HorizontalAlignment.Stretch;
+    }
+}

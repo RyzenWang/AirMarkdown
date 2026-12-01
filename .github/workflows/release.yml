@@ -1,0 +1,87 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            os: windows-latest
+            shell: pwsh
+            script: pwsh packaging/scripts/pack.ps1 -Rid win-x64
+          - rid: osx-arm64
+            os: macos-latest
+            shell: bash
+            script: bash packaging/scripts/pack.sh osx-arm64
+          - rid: osx-x64
+            os: macos-13
+            shell: bash
+            script: bash packaging/scripts/pack.sh osx-x64
+          - rid: linux-x64
+            os: ubuntu-latest
+            shell: bash
+            script: bash packaging/scripts/pack.sh linux-x64
+          # arm64 hosts are not always available; the scripts support these RIDs
+          # when run on a matching runner or machine.
+          # - rid: win-arm64
+          #   os: windows-11-arm
+          # - rid: linux-arm64
+          #   os: ubuntu-24.04-arm
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish and package
+        shell: ${{ matrix.shell }}
+        run: ${{ matrix.script }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AirMarkdown-${{ matrix.rid }}
+          path: |
+            artifacts/AirMarkdown-*.zip
+            artifacts/AirMarkdown-*.tar.gz
+            artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Gather assets
+        shell: bash
+        run: |
+          find artifacts -type f \( -name 'AirMarkdown-*.zip' -o -name 'AirMarkdown-*.tar.gz' \) -exec cp {} . \;
+          sha256sum AirMarkdown-*.zip AirMarkdown-*.tar.gz > SHA256SUMS.txt
+          ls -l AirMarkdown-* SHA256SUMS.txt
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            AirMarkdown-*.zip
+            AirMarkdown-*.tar.gz
+            SHA256SUMS.txt
+          generate_release_notes: true
