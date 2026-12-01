@@ -5,20 +5,29 @@ namespace AirMarkdown.Core.Tests;
 
 public sealed class PastedImageTests
 {
+    private static string TempPath(params string[] parts) =>
+        Path.Combine([Path.GetTempPath(), .. parts]);
+
     [Fact]
     public void AssetsGoNextToTheDocument()
     {
-        var folder = PastedImage.AssetsFolderFor(@"F:\notes\daily.md", @"F:\elsewhere");
+        var documentDirectory = TempPath("notes");
+        var document = Path.Combine(documentDirectory, "daily.md");
+        var elsewhere = TempPath("elsewhere");
 
-        Assert.Equal(Path.Combine(@"F:\notes", PastedImage.AssetsFolderName), folder);
+        var folder = PastedImage.AssetsFolderFor(document, elsewhere);
+
+        Assert.Equal(Path.Combine(documentDirectory, PastedImage.AssetsFolderName), folder);
     }
 
     [Fact]
     public void UntitledDocumentFallsBackToTheOpenFolder()
     {
-        var folder = PastedImage.AssetsFolderFor(null, @"F:\notes");
+        var folder = TempPath("notes");
 
-        Assert.Equal(Path.Combine(@"F:\notes", PastedImage.AssetsFolderName), folder);
+        var assets = PastedImage.AssetsFolderFor(null, folder);
+
+        Assert.Equal(Path.Combine(folder, PastedImage.AssetsFolderName), assets);
     }
 
     [Fact]
@@ -40,7 +49,7 @@ public sealed class PastedImageTests
     [Fact]
     public void DestinationIsRelativeWithForwardSlashes()
     {
-        var documentDirectory = Path.Combine(Path.GetTempPath(), "notes");
+        var documentDirectory = TempPath("notes");
         var image = Path.Combine(documentDirectory, "assets", "pasted-1.png");
 
         Assert.Equal("assets/pasted-1.png", PastedImage.ToMarkdownDestination(documentDirectory, image));
@@ -49,7 +58,7 @@ public sealed class PastedImageTests
     [Fact]
     public void DestinationWithSpacesIsAngleBracketed()
     {
-        var documentDirectory = Path.Combine(Path.GetTempPath(), "my notes");
+        var documentDirectory = TempPath("my notes");
         var image = Path.Combine(documentDirectory, "assets", "a b.png");
 
         Assert.Equal("<assets/a b.png>", PastedImage.ToMarkdownDestination(documentDirectory, image));
