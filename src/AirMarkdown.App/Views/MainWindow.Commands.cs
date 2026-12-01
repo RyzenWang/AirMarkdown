@@ -36,7 +36,15 @@ public sealed partial class MainWindow
                     return;
                 case Key.N:
                     e.Handled = true;
-                    _ = NewDocumentAsync();
+                    _ = NewTabAsync();
+                    return;
+                case Key.T:
+                    e.Handled = true;
+                    _ = NewTabAsync();
+                    return;
+                case Key.Tab:
+                    e.Handled = true;
+                    _ = CycleTabAsync(shift ? -1 : 1);
                     return;
                 case Key.S when shift:
                     e.Handled = true;
@@ -48,7 +56,11 @@ public sealed partial class MainWindow
                     return;
                 case Key.W:
                     e.Handled = true;
-                    _ = CloseDocumentAsync();
+                    if (_activeTab is not null)
+                    {
+                        _ = CloseTabAsync(_activeTab);
+                    }
+
                     return;
                 case Key.F:
                     e.Handled = true;
@@ -348,66 +360,4 @@ public sealed partial class MainWindow
         _editor.Focus();
     }
 
-    private async Task NewDocumentAsync()
-    {
-        if (!await ConfirmUnsavedAsync())
-        {
-            return;
-        }
-
-        DeleteCurrentDraft();
-        _path = null;
-        _readOnly = false;
-        _tooLarge = false;
-        _encoding = TextEncodingKind.Utf8;
-        _newline = NewlineText.Lf;
-        _dirty = false;
-        _document = BlockDocument.Empty;
-        _blocks.Clear();
-        _statistics = DocumentStatistics.Compute(string.Empty);
-
-        _suppressEditorEvents = true;
-        _editor.Document = new TextDocument();
-        _editor.IsReadOnly = false;
-        _suppressEditorEvents = false;
-
-        UpdateChrome();
-        UpdateEditorVisibility();
-        UpdatePreviewEmptyState();
-        UpdateStatistics();
-        _editor.Focus();
-    }
-
-    private async Task CloseDocumentAsync()
-    {
-        if (_path is null && _editor.Document.TextLength == 0)
-        {
-            return;
-        }
-
-        if (!await ConfirmUnsavedAsync())
-        {
-            return;
-        }
-
-        DeleteCurrentDraft();
-        _path = null;
-        _dirty = false;
-        _readOnly = false;
-        _tooLarge = false;
-        _document = BlockDocument.Empty;
-        _blocks.Clear();
-        _statistics = DocumentStatistics.Compute(string.Empty);
-
-        _suppressEditorEvents = true;
-        _editor.Document = new TextDocument();
-        _editor.IsReadOnly = false;
-        _suppressEditorEvents = false;
-
-        UpdateChrome();
-        UpdateEditorVisibility();
-        UpdatePreviewEmptyState();
-        UpdateStatistics();
-        _editor.Focus();
-    }
 }

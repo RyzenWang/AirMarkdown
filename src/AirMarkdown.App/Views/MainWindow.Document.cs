@@ -174,12 +174,30 @@ public sealed partial class MainWindow
             return;
         }
 
+        var open = _tabs.FirstOrDefault(tab =>
+            tab.Path is not null && string.Equals(tab.Path, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase));
+        if (open is not null)
+        {
+            await ActivateTabAsync(open);
+            return;
+        }
+
+        if (!ActiveTabCanBeReused)
+        {
+            CaptureActiveTab();
+            AddTab();
+        }
+
         _loadingDocument = true;
         try
         {
             var loaded = await DocumentFile.LoadAsync(path);
             Profile.Mark("file-loaded");
             _path = loaded.Path;
+            if (_activeTab is not null)
+            {
+                _activeTab.Path = loaded.Path;
+            }
             _encoding = loaded.Encoding;
             _newline = loaded.Newline;
             _lastWriteUtc = loaded.LastWriteTimeUtc;
@@ -191,6 +209,11 @@ public sealed partial class MainWindow
 
             _suppressEditorEvents = true;
             _editor.Document = new TextDocument(loaded.Text);
+            if (_activeTab is not null)
+            {
+                _activeTab.Document = _editor.Document;
+            }
+
             Profile.Mark("editor-doc-set");
             _editor.Encoding = loaded.Encoding.ToEncoding();
             _editor.IsModified = false;
@@ -209,7 +232,10 @@ public sealed partial class MainWindow
                 }
                 else
                 {
+                    // Selecting the row must not re-enter the open path.
+                    _suppressFileSelection = true;
                     SelectFileInList();
+                    _suppressFileSelection = false;
                 }
             }
 
@@ -240,6 +266,7 @@ public sealed partial class MainWindow
 
             await ParseAndRenderAsync(immediate: true, benchmark: true);
             WatchCurrentDocument();
+            CaptureActiveTab();
         }
         catch (Exception exception)
         {
@@ -606,6 +633,7 @@ public sealed partial class MainWindow
             SetStatusMessage(_services.Localization.T("L.Saved"), success: true);
             WatchCurrentDocument();
             WatchCurrentFolder();
+            CaptureActiveTab();
             return true;
         }
         catch (Exception exception)
@@ -731,6 +759,11 @@ public sealed partial class MainWindow
 
         _suppressEditorEvents = true;
         _editor.Document = new TextDocument(draft.Text);
+        if (_activeTab is not null)
+        {
+            _activeTab.Document = _editor.Document;
+        }
+
         _editor.Encoding = draft.Encoding.ToEncoding();
         _suppressEditorEvents = false;
         _editor.IsReadOnly = false;

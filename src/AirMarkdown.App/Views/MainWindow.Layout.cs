@@ -84,11 +84,15 @@ public sealed partial class MainWindow
     {
         var root = new Grid
         {
-            RowDefinitions = new RowDefinitions("44,*,28")
+            RowDefinitions = new RowDefinitions("44,Auto,*,28")
         };
 
         _titleBar = BuildTitleBar();
         root.Children.Add(_titleBar);
+
+        var tabStrip = BuildTabStrip();
+        Grid.SetRow(tabStrip, 1);
+        root.Children.Add(tabStrip);
 
         var body = new Grid { ColumnDefinitions = new ColumnDefinitions("240,*") };
         _bodyGrid = body;
@@ -99,11 +103,11 @@ public sealed partial class MainWindow
         Grid.SetColumn(content, 1);
         body.Children.Add(content);
 
-        Grid.SetRow(body, 1);
+        Grid.SetRow(body, 2);
         root.Children.Add(body);
 
         _statusBar = BuildStatusBar();
-        Grid.SetRow(_statusBar, 2);
+        Grid.SetRow(_statusBar, 3);
         root.Children.Add(_statusBar);
 
         _dropOverlay = new Border

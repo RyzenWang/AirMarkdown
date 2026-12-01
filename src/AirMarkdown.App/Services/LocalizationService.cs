@@ -159,8 +159,12 @@ public sealed class LocalizationService : IDisposable
             ["L.ShortcutClose"] = ("Close document", "关闭文档"),
             ["L.ShortcutShortcuts"] = ("This list", "这个列表"),
             ["L.ShortcutZoom"] = ("Editor font size", "编辑器字号"),
-            ["L.ShortcutNew"] = ("New document", "新建文档"),
-            ["L.ShortcutTab"] = ("Indent / outdent", "缩进 / 反缩进")
+            ["L.ShortcutNew"] = ("New tab", "新建标签"),
+            ["L.ShortcutTab"] = ("Indent / outdent", "缩进 / 反缩进"),
+            ["L.ShortcutNextTab"] = ("Next / previous tab", "下一个 / 上一个标签"),
+            ["L.NewTab"] = ("New tab (Ctrl+T)", "新建标签（Ctrl+T）"),
+            ["L.NextTab"] = ("Next tab (Ctrl+Tab)", "下一个标签（Ctrl+Tab）"),
+            ["L.PreviousTab"] = ("Previous tab (Ctrl+Shift+Tab)", "上一个标签（Ctrl+Shift+Tab）")
         };
 
     private ResourceDictionary? _current;

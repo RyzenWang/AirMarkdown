@@ -108,6 +108,8 @@ public sealed partial class MainWindow : Window
         ApplySettingsToEditor();
         SetSidebarMode(0);
         SetViewMode(ViewSplit, persist: false);
+        AddTab();
+        UpdateTabStrip();
         UpdateChrome();
         UpdateThemeIcon();
         UpdateEditorVisibility();
@@ -204,12 +206,17 @@ public sealed partial class MainWindow : Window
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
         _isClosing = true;
+        CaptureActiveTab();
         PersistWindowSettings();
-        if (_allowClose || !_dirty)
+        if (_allowClose || !_tabs.Any(tab => tab.Dirty))
         {
-            if (!_dirty)
+            foreach (var tab in _tabs)
             {
-                DeleteCurrentDraft();
+                if (!tab.Dirty && tab.Draft is not null)
+                {
+                    _services.Drafts.Delete(tab.Draft);
+                    tab.Draft = null;
+                }
             }
 
             return;
@@ -229,25 +236,37 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            var choice = await UnsavedChangesDialog.ShowAsync(this, _services, closeMode: true);
-            switch (choice)
+            // Every tab with unsaved text gets its own chance to save.
+            foreach (var tab in _tabs.ToArray())
             {
-                case UnsavedChoice.Save:
-                    if (await SaveAsync(saveAs: false))
-                    {
-                        _allowClose = true;
-                        Close();
-                    }
+                if (!tab.Dirty)
+                {
+                    continue;
+                }
 
-                    break;
-                case UnsavedChoice.Discard:
-                    DeleteCurrentDraft();
-                    _allowClose = true;
-                    Close();
-                    break;
-                case UnsavedChoice.Cancel:
-                    break;
+                await ActivateTabAsync(tab);
+                var choice = await UnsavedChangesDialog.ShowAsync(this, _services, closeMode: true);
+                switch (choice)
+                {
+                    case UnsavedChoice.Save:
+                        if (!await SaveAsync(saveAs: false))
+                        {
+                            return;
+                        }
+
+                        break;
+                    case UnsavedChoice.Discard:
+                        DeleteCurrentDraft();
+                        tab.Dirty = false;
+                        _dirty = false;
+                        break;
+                    case UnsavedChoice.Cancel:
+                        return;
+                }
             }
+
+            _allowClose = true;
+            Close();
         }
         finally
         {
@@ -461,6 +480,7 @@ public sealed partial class MainWindow : Window
         UpdateStatusMessage();
         RefreshStatus();
         UpdateOutline();
+        UpdateTabStrip();
     }
 
     private void UpdateEmptyState()
