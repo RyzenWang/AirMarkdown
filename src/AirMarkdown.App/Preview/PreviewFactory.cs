@@ -451,8 +451,31 @@ public static class PreviewFactory
             headerText.Text = (text.IsVisible ? "▾ " : "▸ ") + context.FrontMatterSummary(lineCount);
         };
 
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        header.Children.Add(toggle);
+        if (!context.ReadOnly)
+        {
+            var edit = new Button
+            {
+                Content = new TextBlock
+                {
+                    Text = context.Language == "zh-CN" ? "编辑" : "Edit",
+                    FontSize = 11
+                },
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(6, 0),
+                Focusable = false,
+                Cursor = new Cursor(StandardCursorType.Hand),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            edit.Click += (_, _) => context.OnEditFrontMatter(block);
+            Grid.SetColumn(edit, 1);
+            header.Children.Add(edit);
+        }
+
         var panel = new StackPanel();
-        panel.Children.Add(toggle);
+        panel.Children.Add(header);
         panel.Children.Add(text);
 
         return new Border

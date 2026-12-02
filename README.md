@@ -39,7 +39,10 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 - Task list checkboxes are clickable and keyboard operable: the preview writes `[ ]` / `[x]` back into the source.
 - Images may use relative paths, absolute paths or `file://`; `{width=… height=… align=…}` sets the size (pixels or percent), and an image wrapped in a link opens that link.
 - `Ctrl+Shift+A` copies the anchor of the heading under the caret.
-- Formatting commands for headings, lists, quotes, task lists, rules, inline code, images and tables; pressing Enter in a list continues it.
+- A format bar above the editor covers bold/italic/strikethrough, inline code, links, headings, lists, quotes, tasks, tables, images and rules; pressing Enter in a list continues it.
+- The sidebar creates, renames and deletes files in the open folder; F2 and Delete work on the selection.
+- YAML front matter opens a key/value editor; a generated table of contents updates itself when headings change; an image title (`![alt](src "caption")`) becomes the visible caption.
+- Inline `<mark>`, `<sub>`, `<sup>`, `<kbd>`, `<u>` and `<s>` render in preview and export; other inline HTML still shows as source.
 - Tabs: each tab keeps its own undo history, caret and scroll position. Opening a file that is already open switches to it.
 - Edit / split / preview, cycled with `Ctrl+E`; the splitter clamps to 25%–75% and double-click resets it.
 - `Ctrl+V` with an image on the clipboard writes `assets/pasted-<timestamp>.png` beside the document and links it; dropped image files are linked the same way.
@@ -48,7 +51,7 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 - Single-file HTML export: inline CSS, small images as base64, semantic nested lists, footnotes with backlinks, definition lists, alerts, heading ids, image sizes, no scripts.
 - Code highlighting covers 26 languages, including YAML, TOML, Rust, Go, Java, Kotlin, Swift, PHP, Ruby, C/C++, PowerShell and diff.
 - Chinese and English at runtime; light / dark.
-- Preview links open on left-click: http/https/mailto go to the system browser, relative Markdown files open inside the app, and `#anchors` scroll.
+- Preview links open on left-click: http/https/mailto go to the system browser, relative Markdown files open inside the app, other relative files go to the system application, and `#anchors` scroll.
 - A second launch forwards its file path to the running window.
 
 ## Shortcuts

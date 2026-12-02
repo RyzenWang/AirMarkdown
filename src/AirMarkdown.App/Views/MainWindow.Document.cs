@@ -991,6 +991,71 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>Opens the key/value editor for a front matter block and writes it back.</summary>
+    private async Task EditFrontMatterAsync(MarkdownBlock block)
+    {
+        if (_editor.IsReadOnly ||
+            block.Start < 0 ||
+            block.Length <= 0 ||
+            block.Start + block.Length > _editor.Document.TextLength)
+        {
+            return;
+        }
+
+        var fields = ParseFrontMatterFields(block.Text);
+        if (fields is null)
+        {
+            SetStatusMessage(_services.Localization.T("L.FrontMatterUnsupported"), success: false);
+            return;
+        }
+
+        var result = await FrontMatterDialog.ShowAsync(this, _services, fields);
+        if (result is null)
+        {
+            return;
+        }
+
+        _editor.Document.Replace(block.Start, block.Length, result);
+        _editor.CaretOffset = block.Start;
+        _editor.Focus();
+    }
+
+    private static List<(string Key, string Value)>? ParseFrontMatterFields(string text)
+    {
+        var fields = new List<(string Key, string Value)>();
+        foreach (var rawLine in text.Split('\n'))
+        {
+            var line = rawLine.TrimEnd('\r');
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed.StartsWith('#'))
+            {
+                continue;
+            }
+
+            if (line.Length > 0 && char.IsWhiteSpace(line[0]))
+            {
+                return null;
+            }
+
+            var colon = trimmed.IndexOf(':');
+            if (colon <= 0)
+            {
+                return null;
+            }
+
+            var key = trimmed[..colon].Trim();
+            var value = trimmed[(colon + 1)..].Trim();
+            if (key.Length == 0)
+            {
+                return null;
+            }
+
+            fields.Add((key, value));
+        }
+
+        return fields;
+    }
+
     private void OpenLinkFromPreview(string url)
     {
         if (string.IsNullOrWhiteSpace(url))

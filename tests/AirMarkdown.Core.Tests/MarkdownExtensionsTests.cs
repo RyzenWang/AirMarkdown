@@ -197,6 +197,17 @@ public sealed class MarkdownExtensionsTests
     }
 
     [Fact]
+    public void FrontMatterSpanCoversDelimiters()
+    {
+        const string source = "---\ntitle: A\n---\n\n# H\n";
+        var document = Parse(source);
+        var frontMatter = document.Blocks[0];
+
+        Assert.Equal(BlockKind.FrontMatter, frontMatter.Kind);
+        Assert.Equal("---\ntitle: A\n---", source.Substring(frontMatter.Start, frontMatter.Length));
+    }
+
+    [Fact]
     public void FootnoteKeepsNestedList()
     {
         var document = Parse("Text[^1]\n\n[^1]: before\n\n    - one\n    - two\n");

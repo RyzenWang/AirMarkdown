@@ -2,7 +2,7 @@
 
 **English** | [中文](architecture.zh-CN.md)
 
-AirMarkdown 0.3 has a small goal: open a folder, write one `.md`, save it back where it was. Every design decision serves that path rather than building a Markdown IDE.
+AirMarkdown 0.3.1 has a small goal: open a folder, write one `.md`, save it back where it was. Every design decision serves that path rather than building a Markdown IDE.
 
 ## Layering
 
@@ -106,7 +106,7 @@ All images go into a 380 px-high display stage; asynchronous decoding only repla
 
 ## Testing
 
-- Core 155 tests: parsing; syntax extensions (front matter, footnotes, definition lists, alerts, anchors, comments, inline styles, image attributes); sample document coverage; file I/O; settings/drafts; HTML export (nested lists, footnote backlinks); remote image mirroring; natural sort; pasted image naming; file watching; code highlighting.
-- App 31 tests: headless rendering, theme switching (light/dark only), scrolling, recent files, narrow windows, settings/help/about, centered title, multiple tabs, extension block rendering, table of contents insertion/update, anchors, task checkbox write-back and keyboard focus, link click handling, list continuation and heading commands, hover tips.
-- 186 xUnit tests in total.
+- Core 160 tests: parsing; syntax extensions (front matter, footnotes, definition lists, alerts, anchors, comments, inline styles, image attributes, caption titles, inline HTML subset); sample document coverage; file I/O; settings/drafts; HTML export (nested lists, footnote backlinks); remote image mirroring; natural sort; pasted image naming; file watching; code highlighting.
+- App 34 tests: headless rendering, theme switching (light/dark only), scrolling, recent files, narrow windows, settings/help/about, centered title, multiple tabs, extension block rendering, table of contents insertion/update and auto-refresh, anchors, task checkbox write-back and keyboard focus, link click handling, front matter field parsing, list continuation and heading commands, hover tips.
+- 194 xUnit tests in total.
 - Render-test screenshots are written to `artifacts/screenshots/`; a normal `dotnet test` does not modify the workspace. To refresh `docs/images/mainwindow.png`, set `AIRMARKDOWN_UPDATE_DOCS=1` before running the App tests, then review the image before committing.

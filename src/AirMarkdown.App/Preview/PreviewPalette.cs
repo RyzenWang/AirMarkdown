@@ -43,6 +43,7 @@ public sealed record PreviewContext(
     Action<string> OnLink,
     Action<string> OnCopy,
     Action<MarkdownBlock> OnToggleTask,
+    Action<MarkdownBlock> OnEditFrontMatter,
     bool ReadOnly,
     RemoteImageLoader RemoteImages)
 {

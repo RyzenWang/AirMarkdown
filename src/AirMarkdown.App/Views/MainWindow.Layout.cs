@@ -447,6 +447,27 @@ public sealed partial class MainWindow
         refresh.VerticalAlignment = VerticalAlignment.Center;
         headerActions.Children.Add(refresh);
 
+        var newFile = CreateIconButton("IconPlus", "L.NewFile", () => _ = NewFileAsync(), size: 16);
+        newFile.Content = CreateSidebarIcon("IconPlus", 16);
+        newFile.Width = 28;
+        newFile.Height = 28;
+        newFile.VerticalAlignment = VerticalAlignment.Center;
+        headerActions.Children.Add(newFile);
+
+        var rename = CreateIconButton("IconEdit", "L.RenameFile", () => _ = RenameSelectedFileAsync(), size: 16);
+        rename.Content = CreateSidebarIcon("IconEdit", 16);
+        rename.Width = 28;
+        rename.Height = 28;
+        rename.VerticalAlignment = VerticalAlignment.Center;
+        headerActions.Children.Add(rename);
+
+        var remove = CreateIconButton("IconClose", "L.DeleteFile", () => _ = DeleteSelectedFileAsync(), size: 16);
+        remove.Content = CreateSidebarIcon("IconClose", 16);
+        remove.Width = 28;
+        remove.Height = 28;
+        remove.VerticalAlignment = VerticalAlignment.Center;
+        headerActions.Children.Add(remove);
+
         Grid.SetColumn(headerActions, 1);
         titleRow.Children.Add(headerActions);
 
@@ -494,6 +515,7 @@ public sealed partial class MainWindow
         };
         _fileList.Classes.Add("sidebar");
         _fileList.SelectionChanged += OnFileSelectionChanged;
+        _fileList.KeyDown += OnFileListKeyDown;
 
         var emptyFiles = new TextBlock
         {
@@ -1188,6 +1210,7 @@ public sealed partial class MainWindow
         OpenLinkFromPreview,
         CopyCodeToClipboard,
         ToggleTaskFromPreview,
+        block => _ = EditFrontMatterAsync(block),
         _readOnly || _editor.IsReadOnly,
         _services.RemoteImages);
 

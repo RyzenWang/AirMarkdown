@@ -25,13 +25,13 @@ Parsing uses Markdig, with these extensions enabled: `EmphasisExtras` (strikethr
 | Indented code blocks | Yes | Plain-text code blocks |
 | Tables (pipe tables) | Yes | Header row, left / center / right alignment, inline styles inside cells, `<br>` line breaks in cells; no column spans or multi-line cells |
 | Horizontal rules | Yes | `---` / `***` / `___` |
-| Images (a paragraph with only one image) | Yes | 380 px display stage; supports `{width=… height=… align=…}` (width in pixels or a percentage) and wrapping in a link |
+| Images (a paragraph with only one image) | Yes | 380 px display stage; supports `{width=… height=… align=…}` (width in pixels or a percentage), wrapping in a link, and an image title as the caption (`![alt](src "caption")`) |
 | Images (inline in a paragraph) | Yes | Inline thumbnail (max 24 px high by default, width/height can be set); falls back to the `▧ alt` placeholder when the file is not found |
 | Remote images | Yes (network) | See "Image rules" |
-| YAML front matter | Yes | A leading `---` block renders as a collapsible metadata card; ignored on export, `title:` is used as the HTML title |
+| YAML front matter | Yes | A leading `---` block renders as a collapsible metadata card with a key/value editor; ignored on export, `title:` is used as the HTML title |
 | Footnotes `[^1]` | Yes | A clickable superscript in the body, defined in the "Footnotes" section at the end of the document; definitions can contain multiple paragraphs and lists, and both preview and export add a backlink at the end of each definition |
 | Definition lists | Yes | Term in bold, definition indented; lists can be nested under a definition; exported as `<dl>` / `<dt>` / `<dd>` |
-| Inline HTML | Text | Not rendered; shown as source, with a one-line hint at the end of the block (`<br>` is the exception and is treated as a line break) |
+| Inline HTML | Subset | `<mark>`, `<sub>`, `<sup>`, `<kbd>`, `<u>` and `<s>` / `<del>` render as styles and export as the matching tags; `<br>` is a line break; other tags still show as source with the hint |
 | HTML blocks | Text | Not rendered; shown as source |
 | HTML comments `<!-- -->` | Hidden | Neither block-level nor inline comments are displayed |
 | Math / Mermaid fences | Code block | `math` / `mermaid` fences render as ordinary code blocks, without dedicated syntax highlighting |
@@ -77,13 +77,13 @@ Other languages are shown as plain text. Highlighting is a simple per-language l
 - `http://`, `https://`, `mailto:`: handed to the system shell; the app itself makes no request.
 - Left-clicking a link in preview opens http/https/mailto links in the system browser; relative Markdown files and `#anchors` keep the behavior below.
 - `#heading-anchor`: scrolls to the corresponding heading or footnote in preview and moves the editor caret to that block.
-- A relative path whose target is a Markdown file: opened inside the app (going through the unsaved-changes confirmation); other relative paths (such as PDF) are not handled.
+- A relative path whose target is a Markdown file: opened inside the app (going through the unsaved-changes confirmation); other relative paths (PDF, images, Office files) are handed to the system's default application.
 - Protocols other than http/https/mailto, such as `javascript:`: ignored entirely.
 
 ## Table of contents and anchors
 
 - Every heading gets a GitHub-style anchor: lowercased, punctuation removed, spaces turned into `-`, and duplicates suffixed with `-2`, `-3`.
-- `Ctrl+Shift+T` inserts a nested table-of-contents list at the caret; pressing it again updates an existing table of contents (a hidden `<!-- toc -->` marker is written when it is generated, for locating it). The links point to these anchors.
+- `Ctrl+Shift+T` inserts a nested table-of-contents list at the caret; a generated list carries a hidden `<!-- toc -->` marker and is rewritten automatically when headings change. Pressing `Ctrl+Shift+T` also updates it immediately. The links point to these anchors.
 - `Ctrl+Shift+A` copies the anchor (`#slug`) of the heading at the caret.
 - Exported HTML writes an `id` for every heading, so table-of-contents links work in the exported file as well.
 
@@ -118,14 +118,18 @@ Pressing Enter in a list item continues the same marker; pressing Enter on an em
 
 ## Changes in 0.3
 
-0.3 rolls all the work since v0.2 into one release: front matter, footnotes (multi-paragraph/list fidelity + backlinks), definition lists (nested blocks), GitHub alerts, heading anchors and table of contents (updatable), copying heading anchors, images inside paragraphs, absolute path / `file://` images, image size and alignment (pixels/percentage), link-wrapped images, inline superscript/subscript/highlight/insert, Emoji shortcodes, task checkbox clicking and keyboard operation, hidden HTML comments, `<br>` in table cells, semantic nested list export, editing commands, dragged images, list continuation, and 26 code-highlighting languages.
+## 0.3.1 changes
+
+0.3.1 adds the format bar, sidebar file creation/rename/delete (`F2` / `Delete`), key/value front matter editing, automatic table-of-contents refresh, image titles as captions, the inline HTML subset, automatic opening of non-Markdown relative links, and light/dark-only theme switching.
+
+0.3 rolled all the work since v0.2 into one release: front matter, footnotes (multi-paragraph/list fidelity + backlinks), definition lists (nested blocks), GitHub alerts, heading anchors and table of contents (updatable), copying heading anchors, images inside paragraphs, absolute path / `file://` images, image size and alignment (pixels/percentage), link-wrapped images, inline superscript/subscript/highlight/insert, Emoji shortcodes, task checkbox clicking and keyboard operation, hidden HTML comments, `<br>` in table cells, semantic nested list export, editing commands, dragged images, list continuation, and 26 code-highlighting languages.
 
 0.2 added tabs, image pasting, and file watching; 0.1 was the first runnable version.
 
 ## Explicitly not supported
 
 - WYSIWYG editing.
-- Inline HTML rendering, scripts (`<br>` excepted).
+- Full inline HTML rendering, scripts (`<br>` and the subset above excepted).
 - Math formulas, dedicated Mermaid layout.
 - Abbreviations, citations, figures, grid tables, multi-line table cells, column spans.
 - Cross-block selection in preview, dragging blocks to move them.
@@ -138,5 +142,5 @@ Candidates only, not commitments:
 - Math formulas (KaTeX needs scripts or bundled assets), Mermaid (needs a WebView or a local JS engine), full inline HTML rendering (Avalonia has no HTML renderer).
 - Grid tables, multi-line / spanning table cells, adding and removing table rows and columns and switching alignment.
 - Generic attributes `{#id .class}`, abbreviations, citations, figures, smart punctuation.
-- Pasting HTML converted to Markdown, structured front matter editing, image captions.
-- Printing / PDF export, table of contents updating automatically as you edit.
+- Pasting HTML converted to Markdown.
+- Printing / PDF export.
