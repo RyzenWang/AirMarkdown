@@ -187,19 +187,19 @@ public sealed partial class MainWindow
         panel.Children.Add(FormatButton("I", "L.FormatItalic", () => WrapSelection("*", "*"), italic: true));
         panel.Children.Add(FormatButton("S", "L.FormatStrikethrough", () => WrapSelection("~~", "~~")));
         panel.Children.Add(FormatButton("</>", "L.FormatCode", () => WrapSelection("`", "`")));
-        panel.Children.Add(FormatButton("↗", "L.FormatLink", InsertLink));
+        panel.Children.Add(FormatButton("A", "L.FormatLink", InsertLink));
         panel.Children.Add(Separator());
         panel.Children.Add(FormatButton("H1", "L.FormatHeading1", () => ApplyHeading(1)));
         panel.Children.Add(FormatButton("H2", "L.FormatHeading2", () => ApplyHeading(2)));
         panel.Children.Add(Separator());
-        panel.Children.Add(FormatButton("•", "L.FormatBulletList", () => ToggleLinePrefix("- ")));
+        panel.Children.Add(FormatButton("*", "L.FormatBulletList", () => ToggleLinePrefix("- ")));
         panel.Children.Add(FormatButton("1.", "L.FormatOrderedList", ToggleOrderedList));
-        panel.Children.Add(FormatButton("❝", "L.FormatQuote", () => ToggleLinePrefix("> ")));
-        panel.Children.Add(FormatButton("✓", "L.FormatTask", ToggleTaskList));
+        panel.Children.Add(FormatButton(">", "L.FormatQuote", () => ToggleLinePrefix("> ")));
+        panel.Children.Add(FormatButton("[ ]", "L.FormatTask", ToggleTaskList));
         panel.Children.Add(Separator());
-        panel.Children.Add(FormatButton("▦", "L.FormatTable", InsertTable));
+        panel.Children.Add(FormatButton("TBL", "L.FormatTable", InsertTable));
         panel.Children.Add(FormatButton("IMG", "L.FormatImage", () => _ = PickAndInsertImageAsync()));
-        panel.Children.Add(FormatButton("─", "L.FormatRule", InsertHorizontalRule));
+        panel.Children.Add(FormatButton("-", "L.FormatRule", InsertHorizontalRule));
 
         bar.Child = panel;
         return bar;
