@@ -3,57 +3,43 @@ name: release
 on:
   push:
     tags: ["v*"]
+  # Re-publish an existing tag when its release run failed for an infrastructure reason. The
+  # workflow definition comes from the dispatched ref, the checkout and the release use the
+  # tag input, so the binaries always match the tag.
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build and publish, for example v0.2.0"
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 jobs:
   publish:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - rid: win-x64
-            os: windows-latest
-            script: pwsh packaging/scripts/pack.ps1 -Rid win-x64
-          - rid: osx-arm64
-            os: macos-latest
-            script: bash packaging/scripts/pack.sh osx-arm64
-          - rid: osx-x64
-            os: macos-15-intel
-            script: bash packaging/scripts/pack.sh osx-x64
-          - rid: linux-x64
-            os: ubuntu-latest
-            script: bash packaging/scripts/pack.sh linux-x64
-          # arm64 hosts are not always available; the scripts support these RIDs
-          # when run on a matching runner or machine.
-          # - rid: win-arm64
-          #   os: windows-11-arm
-          # - rid: linux-arm64
-          #   os: ubuntu-24.04-arm
-
-    runs-on: ${{ matrix.os }}
+    name: publish (win-x64)
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
 
-      # No `shell:` here: GitHub rejects expressions in that field ("context matrix is
-      # not allowed here"), which refuses the whole workflow. Each job keeps the runner's
-      # default shell (pwsh on Windows, bash elsewhere) and the matrix script names the
-      # interpreter it needs.
+      # Only Windows x64 is shipped; macOS and Linux are built and tested by their own
+      # workflows and never gate a release.
       - name: Publish and package
-        run: ${{ matrix.script }}
+        shell: pwsh
+        run: pwsh packaging/scripts/pack.ps1 -Rid win-x64
 
       - uses: actions/upload-artifact@v4
         with:
-          name: AirMarkdown-${{ matrix.rid }}
+          name: AirMarkdown-win-x64
           path: |
             artifacts/AirMarkdown-*.zip
-            artifacts/AirMarkdown-*.tar.gz
             artifacts/SHA256SUMS.txt
           if-no-files-found: error
 
@@ -63,24 +49,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
 
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
 
-      - name: Gather assets
+      - name: Gather the Windows package
         shell: bash
         run: |
-          find artifacts -type f \( -name 'AirMarkdown-*.zip' -o -name 'AirMarkdown-*.tar.gz' \) -exec cp {} . \;
-          sha256sum AirMarkdown-*.zip AirMarkdown-*.tar.gz > SHA256SUMS.txt
+          find artifacts -type f -name 'AirMarkdown-*-win-x64.zip' -exec cp {} . \;
+          test -f AirMarkdown-*.zip || {
+            echo "The win-x64 package was not produced; refusing to publish a release without it."
+            exit 1
+          }
+          sha256sum AirMarkdown-*.zip > SHA256SUMS.txt
           ls -l AirMarkdown-* SHA256SUMS.txt
 
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
           files: |
             AirMarkdown-*.zip
-            AirMarkdown-*.tar.gz
             SHA256SUMS.txt
           generate_release_notes: true

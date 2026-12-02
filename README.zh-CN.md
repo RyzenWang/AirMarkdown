@@ -8,107 +8,159 @@
 
 ![AirMarkdown 深色界面](docs/images/mainwindow-dark.png)
 
-这是 0.1，一个可以日常试用的早期版本。它不追求替代 Typora，先把启动、体积、Markdown 源码编辑和远程图片预览做好。
+这是 0.2，一个可以日常试用的早期版本。它不追求替代 Typora，先把启动、体积、Markdown 源码编辑和远程图片预览做好。
 
 ## 下载与运行
 
 当前发布物只有 Windows x64 便携包：
 
 ```text
-AirMarkdown-0.1.0-win-x64.zip
+AirMarkdown-0.2.0-win-x64.zip
 ```
 
-解压后运行 `AirMarkdown.exe`。便携版不注册文件关联，也不会设为 `.md` 默认程序；想用「打开方式」关联，需要自己选。本地验证只打这个 zip；MSIX 只在提交 Microsoft Store 时由 `store.yml` 构建，本地打包脚本不生成。
+解压后运行 `AirMarkdown.exe`。便携版不注册文件关联，也不会抢占 `.md` 的默认程序。本地验证只打这个 zip；MSIX 只在提交 Microsoft Store 时由 `store.yml` 构建，本地打包脚本不生成。
 
 包未签名，Windows SmartScreen 首次运行会拦一次。确认来源后选「更多信息 → 仍要运行」。
 
-macOS、Linux、Windows arm64 的产物还没有在本环境构建与启动验证，因此不在 0.1 的 Release 里。
+macOS、Linux、Windows arm64 的产物没有在本地构建或启动验证，因此不在 0.2 的发布里。
 
-## 0.1 能做什么
+## 0.2 能做什么
 
 - 打开 `.md` / `.markdown` / `.mdown` / `.mkd`：命令行、拖放、文件选择器、最近 10 个文件。
-- 文件夹侧栏：只列 Markdown 文件和子文件夹，自然排序（`ch2` 排在 `ch10` 前），`F5` 刷新。
-- 侧栏新增「打开文件」按钮，可以直接选单个 Markdown 文件；「打开文件夹」仍独立。
-- AvaloniaEdit 编辑器：Markdown 高亮、软换行、Tab 缩进、查找替换、可选行号。
-- 自建预览：GFM 子集、代码高亮、表格、本地图片、任务列表、引用、嵌套列表、链接。
-- 编辑 / 双栏 / 预览三态；分隔条 25%–75%；专注模式。
-- 保存：原子写；保留 UTF-8 BOM / UTF-16 / CRLF / LF；外部修改提示；未保存确认；每 5 秒草稿；崩溃草稿恢复。
-- 单文件 HTML 导出：内联 CSS，小图片 base64，无脚本。
-- 中英即时切换；浅色 / 深色 / 跟随系统；coral 焦点环。
-- 远程图片通过 HTTPS 加载并做内存缓存；GitHub raw 地址如果指向文档附近的本机同名仓库，优先读本地副本；失败显示带 URL 的占位符。
-- 单实例路径转发；`--version`、`--help`、`--bench=startup|open|render`。
-- 未处理异常、未观察 Task 异常和 UI 线程异常写入本地 `error.log`，不上传。
+- 文件夹侧栏：只列 Markdown 文件和子文件夹，自然排序（`ch2` 排在 `ch10` 前）；文件夹变化自动刷新，`F5` 强制刷新。
+- 编辑器：Markdown 高亮、软换行、4 空格缩进、撤销 / 重做、查找替换、可选行号、字号。
+- 预览：标题、段落、强调、删除线、行内代码、围栏与缩进代码、引用、嵌套列表、任务列表、表格、链接、本地图片、自动链接、分隔线。
+- 多标签：每个标签保留自己的撤销历史、光标和滚动位置；重复打开同一文件会切到已有标签。
+- 编辑 / 双栏 / 预览，`Ctrl+E` 循环；分隔条 25%–75%，双击复位。
+- 剪贴板是图片时，`Ctrl+V` 会在文档旁写入 `assets/pasted-<时间戳>.png` 并插入链接。
+- 保存：原子写；保留原编码与换行；外部修改提示；未保存提示；每 5 秒草稿；崩溃草稿恢复。
+- 文件在编辑器外被改动且缓冲区干净时自动重载；有未保存内容时保留编辑。
+- 单文件 HTML 导出：内联 CSS，小图片 base64，无脚本，可离线打开。
+- 中英即时切换；浅色 / 深色 / 跟随系统。
+- 第二次启动会把文件路径转给已运行的窗口。
 
-## 界面
+## 快捷键
 
-0.1 的界面按 [视觉交互稿](docs/design/ui-v0.2-spec.md) 实现：
-
-- App icon：**A · M↓**（`M` + 向下箭头），标题栏、窗口图标和安装包一致。
-- 文件名以整个窗口居中，不被左侧品牌或右侧动作挤偏。
-- 侧栏顺序固定为：打开文件 / 打开文件夹 / 刷新，28 × 28 热区、16 px 图标。
-- 最近文件使用 history 图标；弹层 272 px，文件名和父目录两行。
-- 标题栏动作 34 × 34，视图胶囊 30 × 30，窗口按钮 46 × 44。
-- 深色主题只替换 token，布局不变；`InkTertiary` 提高到约 4.9:1。
-
-## 性能
-
-| 项 | 实测 | 预算 | 结果 |
-| --- | ---: | ---: | --- |
-| 冷启动首窗（空状态，10 次中位数） | 391 ms | ≤ 300 ms | 未达标 |
-| 冷启动首屏（空状态，10 次中位数） | 431 ms | — | — |
-| 空状态峰值工作集 | 132 MB | ≤ 150 MB | 达标 |
-| 1.38 MB / 6,633 块解析（5 次中位数） | 98.2 ms | ≤ 200 ms | 达标 |
-| 1.38 MB 文档首屏 | 644 ms | ≤ 250 ms（50 块内） | 未达标 |
-| win-x64 便携包（zip） | 18.7 MiB | ≤ 25 MiB | 达标 |
-
-详细原始记录见 [性能](docs/performance.md)。
-
-## 崩溃日志
-
-路径：
-
-```text
-%APPDATA%\AirMarkdown\error.log
-```
-
-日志只写本地，不上传。包含时间、上下文和带方法名的托管堆栈；NativeAOT 已开启堆栈名称生成。反馈崩溃时请直接附上这个文件。
-
-## 已知限制
-
-- 冷启动 391 ms，未达到 300 ms 目标；1.38 MB 文档首屏 644 ms，超过 50 块内 250 ms 的预算。
-- 中文输入法只完成代码路径与浮层渲染测试；Windows / Linux / macOS 的六项手工矩阵未跑完。
-- 只构建并启动验证了 Windows x64；macOS、Linux、Windows arm64 未验证。
-- MSIX 只在 Store 提交流程构建；本地验证不生成。便携版不注册文件关联。
-- Windows 便携版未签名，SmartScreen 会拦一次。
-- 没有标签页、PDF 导出、打印、云同步、账号、协作、遥测、更新检查、插件、移动端或 Web 版。
-- 不做 WYSIWYG；不渲染内联 HTML；不做脚注、定义列表、数学公式、Mermaid、YAML front matter 专门排版。
-- HTML 导出不下载远程图片，远程图片仍是占位符；预览会下载。
-- 侧栏固定 240 px，不能拖动；不能跨块选择；没有文件系统监听。
-- 超过 10 MB 的文件只读打开；1 MB 以上可能明显变慢。
-- 图片统一放在 380 px 高的展示舞台，按比例完整显示，可能留白。
+| 按键 | 动作 |
+| --- | --- |
+| `Ctrl+O` / `Ctrl+Shift+O` | 打开文件 / 文件夹 |
+| `Ctrl+T` / `Ctrl+N` | 新建标签 |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | 下一个 / 上一个标签 |
+| `Ctrl+S` / `Ctrl+Shift+S` | 保存 / 另存为 |
+| `Ctrl+W` | 关闭标签 |
+| `Ctrl+F` / `Ctrl+H` | 查找 / 替换 |
+| `F3` / `Shift+F3` | 下一个 / 上一个匹配 |
+| `Ctrl+E` | 编辑、双栏、预览 |
+| `Ctrl+B` / `Ctrl+I` | 粗体 / 斜体 |
+| `Ctrl+K` / `Ctrl+Shift+K` | 链接 / 代码块 |
+| `Tab` / `Shift+Tab` | 缩进 / 反缩进 |
+| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | 编辑器字号 |
+| `Ctrl+Shift+L` | 切换语言 |
+| `F5` | 刷新侧栏 |
+| `F11` / `Esc` | 聚焦预览 / 退出 |
+| `F1` | 快捷键列表 |
 
 ## 构建
 
-需要 .NET SDK 10 和 Avalonia 12：
+需要 .NET SDK 10.0.404 或更新的 10.0.x。仓库锁定 `10.0.404` 并设置 `rollForward: latestFeature`，因为更早的 10.0.x 会解析到带已知漏洞（NU1903）的 NativeAOT 编译器。
 
 ```powershell
+dotnet restore
 dotnet build -c Release
 dotnet test -c Release
+dotnet run --project src/AirMarkdown.App/AirMarkdown.App.csproj
 ```
 
-本地打包（只生成便携 zip）：
+### NativeAOT
+
+在 Windows 上先进入 x64 Visual Studio Build Tools 环境，再发布：
 
 ```powershell
-pwsh packaging/scripts/pack.ps1 -Rid win-x64
+cmd /c "call ""C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"" && dotnet publish src/AirMarkdown.App/AirMarkdown.App.csproj -c Release -r win-x64 --self-contained true -p:PublishAot=true -p:StripSymbols=true -o artifacts/publish/win-x64"
 ```
 
-AOT 发布需要 Visual Studio 2022 Build Tools（MSVC + Windows SDK）。详细说明见 [打包](docs/shipping.md)。
+测量：
+
+```powershell
+pwsh tools/bench.ps1 -Runs 5 -Mode startup
+pwsh tools/bench.ps1 -Runs 5 -Mode open -File path/to/large.md
+```
+
+`tools/snap.ps1` 跑 headless 渲染测试并写截图到 `artifacts/screenshots/`；`-Update` 刷新基线。
+
+## 命令行
+
+```text
+AirMarkdown.exe [file]
+AirMarkdown.exe --version
+AirMarkdown.exe --help
+AirMarkdown.exe --bench=startup [file]
+AirMarkdown.exe --bench=open [file]
+AirMarkdown.exe --bench=render [file]
+```
+
+`--` 结束选项解析。第一个存在的文件或文件夹生效，其余路径参数忽略。`--help` 在窗口里打开快捷键列表，不写控制台。基准输出 `key=value` 行并以 0 退出；失败输出 `error=...` 并以 1 退出。
+
+## 性能
+
+Windows 11 26300，AMD Ryzen 9 5900X（12 核），32 GB，NativeAOT。完整方法与原始记录见 [性能](docs/performance.md)。
+
+| 项 | 实测 | 预算 | 结果 |
+| --- | ---: | ---: | --- |
+| 冷启动首窗（空状态，5 次中位数） | 162 ms | ≤ 300 ms | 达标 |
+| 打开 1.2 MB 文档（`--bench=open`） | 解析 61 ms | 解析 ≤ 200 ms | 达标 |
+| 1.2 MB 首屏（`--bench=startup`，6600 块，5 次中位数） | 277 ms | ≤ 250 ms（≤ 50 块） | 见说明 |
+| 空状态峰值工作集 | 146 MB | ≤ 150 MB | 达标 |
+| win-x64 便携 zip | 见 [性能](docs/performance.md) | ≤ 25 MiB | 达标 |
+| 键入到预览 P95 | 未测量 | ≤ 80 ms | 未测量 |
+| 1 MB 文档滚动 | 未测量 | ≥ 55 fps | 未测量 |
+
+250 ms 的首屏预算原本只针对 50 块以内的文档；这份 6600 块的文档只报告数字，不套用该预算。0.1 的数字来自慢得多的 Xeon 虚拟机，保留在 [性能](docs/performance.md) 里作对照。
+
+这些数字来自一台机器，不是承诺。没测过的格子写「未测量」，而不是填估算值。
+
+## 崩溃日志
+
+未处理异常、被放弃的 Task 上观察到的异常，都会带时间戳和托管堆栈追加到 `%APPDATA%\AirMarkdown\error.log`。文件从不上传；反馈问题时请直接附上它，而不是只描述崩溃。
+
+## 已知限制
+
+- 不做所见即所得；源码与预览按设计分开。
+- 内联 HTML 按文本显示，每个块附一行提示。
+- 不做脚注、定义列表、数学公式、Mermaid 或 YAML front matter 专门排版。
+  - 数学公式和 Mermaid 围栏按普通代码块渲染。
+  - Front matter 按普通 Markdown 文本解析。
+- 标签是扁平列表：没有分屏、不能拖动排序、除最近文件外没有会话恢复。
+- 侧栏固定 240 px，不能拖动。
+- 没有 PDF 导出、打印、云同步、账号、协作、遥测、崩溃上报、更新检查、插件、移动端或 Web 版。
+- 远程图片通过 HTTPS 下载。GitHub raw 地址如果指向文档附近的本机同名仓库，会先读本地副本（离线镜像）；否则联网获取。失败时预览保留带 URL 的占位符。HTML 导出不下载远程图片，也保留占位符。
+- 不能跨块选择，只能在块内选择。
+- 监听只覆盖当前文档和侧栏文件夹、一层深。文件被重命名或删除后仍需手动重新打开。
+- 超过 10 MB 的文件只读打开。
+- 1 MB 以上的文档可能明显变慢；见上表。
+- 输入法预编辑客户端和下划线浮层已实现；Windows / Linux / macOS 的六项手工输入法矩阵还没跑完。反馈时请附平台、输入法和步骤。
+- Windows 便携版未签名，没有文件关联。
+- 本地图片使用相对路径；绝对路径和 `file://` 不加载。`http/https` 图片会下载。
+- 没有单独的高对比度主题，只有浅色、深色和跟随系统。
+
+## 数据与隐私
+
+- 远程图片是唯一的网络功能。没有遥测、没有更新检查、没有账号、没有后台同步，也不写注册表。应用只在捕获到崩溃时写设置、草稿、导出文件和本地 `error.log`。
+- 设置：`%APPDATA%\AirMarkdown\settings.json`
+- 草稿：`%LOCALAPPDATA%\AirMarkdown\drafts\`
+- 导出：自选位置。
+- `AIRMARKDOWN_SETTINGS_DIR` / `AIRMARKDOWN_DRAFTS_DIR` 可覆盖上述目录，供测试和便携运行使用。
+- `AIRMARKDOWN_PROFILE=1` 会把启动阶段耗时写到 `%TEMP%\airmarkdown-profile.log`。
 
 ## 文档
 
 - [架构](docs/architecture.md)
 - [Markdown 支持矩阵](docs/markdown-support.md)
 - [性能](docs/performance.md)
-- [打包与 Store](docs/shipping.md)
+- [打包与发布](docs/shipping.md)
 - [视觉交互规格](docs/design/ui-v0.2-spec.md)
 - [第三方声明](THIRD-PARTY-NOTICES.md)
+
+## 许可证
+
+MIT。第三方组件与字体见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。

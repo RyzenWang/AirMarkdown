@@ -16,7 +16,7 @@
 
 - 没有在本地生成 MSIX；MSIX 只在 `store.yml` 手动触发时构建。
 - 没有跑 WACK，也没有安装、启动或 Partner Center 提交 MSIX。
-- 没有 macOS / Linux / Windows arm64 构建与启动验证。
+- 没有在 macOS / Linux / Windows arm64 上启动验证；CI 只做编译与测试，不为这些平台打安装包。
 - 没有签名、公证；便携版是未签名二进制。
 - 没有文件关联注册（便携版不会改系统关联；MSIX 清单声明了关联，但未安装验证）。
 - 没有在真实 Store 认证机、150% / 200% 缩放、三平台输入法上跑完整验收。
@@ -24,15 +24,32 @@
 ## 产物命名
 
 ```text
-AirMarkdown-0.1.0-win-x64.zip
-AirMarkdown-0.1.0-win-arm64.zip
-AirMarkdown-0.1.0-osx-arm64.zip
-AirMarkdown-0.1.0-osx-x64.zip
-AirMarkdown-0.1.0-linux-x64.zip
-AirMarkdown-0.1.0-linux-arm64.zip
+AirMarkdown-0.2.0-win-x64.zip
+AirMarkdown-0.2.0-win-arm64.zip
+AirMarkdown-0.2.0-osx-arm64.zip
+AirMarkdown-0.2.0-osx-x64.zip
+AirMarkdown-0.2.0-linux-x64.zip
+AirMarkdown-0.2.0-linux-arm64.zip
 ```
 
 当前只发布 win-x64 portable zip。MSIX 只在 Partner Center 流程中生成，不挂 GitHub Release。
+
+## 发布流程（GitHub Actions）
+
+工作流分工：
+
+- `build.yml`：Windows + Linux 的 restore / build / test，每次 push 和 PR 都跑，是发版前的信号。
+- `macos.yml`：macOS 单独一个工作流，best effort。宿主 Apple Silicon runner 容量不足时，作业会排队约 15 分钟后被取消（没有 runner、0 个步骤、没有日志），这是 GitHub 基础设施问题，不是构建失败。它既不影响 `build`，也不影响发版；runner 可用时重跑这个工作流即可。
+- `release.yml`：`v*` 标签触发，只构建 win-x64，然后创建 GitHub Release（上传 zip 与 `SHA256SUMS.txt`）。
+- `store.yml`：手动触发，构建 MSIX（不挂 Release）。
+
+手动补发一个已经存在的标签：
+
+```powershell
+gh workflow run release.yml --ref main -f tag=v0.2.0
+```
+
+手动触发时，工作流定义取自 `main`，但 `checkout` 和 Release 都用 `tag` 输入指向的标签，所以产物和标签保持一致。Release 作业在缺少 win-x64 包时直接失败，不会发布空的或不完整的 Release。
 
 ## 本地打包（Windows x64）
 
@@ -75,7 +92,7 @@ pwsh packaging/scripts/build-msix.ps1 -Version 1.0.0.0
 ```
 
 - MSIX 版本独立于应用版本：首次 `1.0.0.0`，之后每次提交最后一段 +1。
-- 0.1 本地验证不构建 MSIX。模板按 Store 要求写，但未经 WACK、安装或认证验证；只有准备提交 Store 时才运行 `store.yml`。
+- 0.2 本地验证不构建 MSIX。模板按 Store 要求写，但未经 WACK、安装或认证验证；只有准备提交 Store 时才运行 `store.yml`。
 - 清单里的 `internetClient` 是远程图片需要的；MSIX 未安装验证。
 
 `.github/workflows/store.yml`：手动触发，Windows x64 MSIX + WACK；Partner Center 仍手动提交。
@@ -101,7 +118,7 @@ rg -n "HttpClient|WebRequest|WebClient|Socket|Dns\." src tests
 ## 已知风险
 
 - MSIX 未签名、未 WACK、未安装。
-- macOS / Linux / arm64 未构建。
+- macOS / Linux 只做编译与测试，没有启动验证，也没有打安装包；Windows arm64 没有构建。
 - Windows 便携版未签名。
 - 0.2 在本机实测：空状态首窗 162 ms、1.2 MB 文档首屏 277 ms（0.1 在旧 Xeon 机器上是 391 ms / 644 ms）。
 - 1.38 MB 文档首屏 644 ms，未达到 250 ms 目标（该目标原本只适用于 50 块内的文档）。

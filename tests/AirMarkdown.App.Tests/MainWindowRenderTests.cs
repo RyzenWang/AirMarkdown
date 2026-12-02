@@ -276,8 +276,43 @@ public sealed class MainWindowRenderTests : IDisposable
         {
             var docs = Path.Combine(repo!, "docs", "images", "mainwindow.png");
             Directory.CreateDirectory(Path.GetDirectoryName(docs)!);
-            using var docsStream = File.Create(docs);
-            frame.Save(docsStream, new PngBitmapEncoderOptions());
+            using (var docsStream = File.Create(docs))
+            {
+                frame.Save(docsStream, new PngBitmapEncoderOptions());
+            }
+
+            await SaveDarkDocsImageAsync(repo!, sample);
+        }
+
+        window.Close();
+        services.Dispose();
+    }
+
+    /// <summary>
+    /// Writes the dark theme image from the same sample so the README's two screenshots stay
+    /// in sync when the docs images are refreshed.
+    /// </summary>
+    private async Task SaveDarkDocsImageAsync(string repo, string sample)
+    {
+        var services = new AppServices(Path.Combine(_root, "settings-docs-dark"), Path.Combine(_root, "drafts-docs-dark"));
+        services.SetTheme(ThemeService.DarkMode);
+        var window = new MainWindow(services, CommandLineOptions.Parse([]))
+        {
+            Width = 1200,
+            Height = 800
+        };
+
+        window.Show();
+        await window.OpenFileForTestAsync(sample);
+        await Task.Delay(300);
+        Dispatcher.UIThread.RunJobs();
+        var frame = window.CaptureRenderedFrame();
+        Assert.NotNull(frame);
+
+        var docs = Path.Combine(repo, "docs", "images", "mainwindow-dark.png");
+        await using (var stream = File.Create(docs))
+        {
+            frame.Save(stream, new PngBitmapEncoderOptions());
         }
 
         window.Close();

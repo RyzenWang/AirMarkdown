@@ -88,6 +88,9 @@
 | 产物 | 大小 |
 | --- | ---: |
 | `AirMarkdown-0.1.0-win-x64.zip` | 18.7 MiB |
+| `AirMarkdown-0.2.0-win-x64.zip` | 18.71 MiB |
+
+0.2.0 由 SDK 10.0.404 发布（NativeAOT、Speed、StripSymbols），zip 19,619,323 字节，SHA-256 `3598882d7824d6ec825e0d25a32b8acaa222a9fe6da0e2992a4750deaf25f7a7`。
 
 zip 预算 25 MiB，达标。zip 包含 exe、SkiaSharp、HarfBuzz、ANGLE 四个文件；AOT 原始发布目录约 44 MB。
 

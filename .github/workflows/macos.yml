@@ -1,0 +1,38 @@
+name: macos
+
+# macOS runs as its own workflow on purpose. Hosted Apple Silicon runners are capacity
+# constrained: GitHub can leave a job queued for 15 minutes and then cancel it before a single
+# step runs. That is an infrastructure problem, and it must not turn the build or the release
+# red or make them wait. This workflow is best effort: re-run it when a runner is available.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore AirMarkdown.sln
+
+      - name: Build
+        run: dotnet build AirMarkdown.sln -c Release --no-restore
+
+      - name: Test
+        run: dotnet test AirMarkdown.sln -c Release --no-build --logger "trx;LogFileName=test-results.trx"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-macos-latest
+          path: "**/TestResults/*.trx"
+          if-no-files-found: ignore

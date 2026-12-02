@@ -22,7 +22,7 @@ Unzip it and run `AirMarkdown.exe`. The portable build does not register file as
 
 The package is unsigned. Windows SmartScreen will warn on first launch; choose “More info → Run anyway” only if you trust the download.
 
-macOS, Linux and Windows arm64 builds have not been built or launched in this environment, so they are not in the 0.2 release.
+macOS, Linux and Windows arm64 builds have not been built or launched locally, so they are not in the 0.2 release.
 
 ## What 0.2 does
 
@@ -31,9 +31,10 @@ macOS, Linux and Windows arm64 builds have not been built or launched in this en
 - Editor: Markdown highlighting, soft wrap, 4-space indent, undo/redo, find and replace, optional line numbers, font size.
 - Preview: headings, paragraphs, emphasis, strikethrough, inline code, fenced and indented code, quotes, nested lists, task lists, tables, links, local images, autolinks, rules.
 - Tabs: each tab keeps its own undo history, caret and scroll position. Opening a file that is already open switches to it.
-- Edit / split / preview, cycled with Ctrl+E; the splitter clamps to 25%–75% and double-click resets it.
-- Ctrl+V with an image on the clipboard writes ssets/pasted-<timestamp>.png beside the document and links it.
-- Save: atomic write, original encoding and newline preserved, external-change prompt, unsaved prompt, a draft every 5 seconds, crash-draft recovery.`r`n- A file changed outside the editor reloads itself while the buffer is clean; unsaved edits are kept.
+- Edit / split / preview, cycled with `Ctrl+E`; the splitter clamps to 25%–75% and double-click resets it.
+- `Ctrl+V` with an image on the clipboard writes `assets/pasted-<timestamp>.png` beside the document and links it.
+- Save: atomic write, original encoding and newline preserved, external-change prompt, unsaved prompt, a draft every 5 seconds, crash-draft recovery.
+- A file changed outside the editor reloads itself while the buffer is clean; unsaved edits are kept.
 - Single-file HTML export: inline CSS, small images as base64, no scripts, works offline.
 - Chinese and English at runtime; light / dark / follow-system.
 - A second launch forwards its file path to the running window.
@@ -130,7 +131,7 @@ Unhandled exceptions, and exceptions observed on abandoned tasks, are appended t
   - Math and Mermaid fences render as ordinary code blocks.
   - Front matter is parsed as ordinary Markdown text.
 - Tabs are a flat list: no split panes, no drag to reorder, no session restore beyond the last file.
-- The sidebar is fixed at 240 px in 0.1; it is not draggable.
+- The sidebar is fixed at 240 px; it is not draggable.
 - No PDF export, printing, cloud sync, accounts, collaboration, telemetry, crash reporting, update checks, plugins, mobile or web version.
 - Remote images are downloaded over HTTPS. A GitHub raw URL is first resolved to a local checkout when the repository sits next to the document (offline mirror); otherwise it is fetched. On failure the preview keeps the URL in a placeholder. HTML export does not fetch remote images and keeps a placeholder for them.
 - No cross-block selection; select inside a block only.

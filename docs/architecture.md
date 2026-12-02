@@ -1,6 +1,6 @@
 # 架构
 
-AirMarkdown 0.1 的目标很小：打开一个文件夹，写一个 `.md`，存回原处。所有设计都为这条路径服务，而不是做一个 Markdown IDE。
+AirMarkdown 0.2 的目标很小：打开一个文件夹，写一个 `.md`，存回原处。所有设计都为这条路径服务，而不是做一个 Markdown IDE。
 
 ## 分层
 
@@ -85,8 +85,8 @@ AirMarkdown.sln
 ## 性能与取舍
 
 - AOT + Trim，win-x64 便携包 18.7 MiB。
-- 空状态冷启动首窗 391 ms，未达到 300 ms；1.38 MB 文档解析 98.2 ms，首屏 644 ms。
-- 没有实现完整 WYSIWYG、PDF 导出、文件监听、跨块选择；这些属于后续版本。
+- 空状态冷启动首窗 162 ms，1.2 MB 文档首屏 277 ms（详见 [performance.md](performance.md)）。
+- 没有实现完整 WYSIWYG、PDF 导出、跨块选择；这些属于后续版本。
 
 ## 测试
 
