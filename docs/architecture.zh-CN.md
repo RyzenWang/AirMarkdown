@@ -106,7 +106,7 @@ AirMarkdown.sln
 
 ## 测试
 
-- Core 166 个：解析、语法扩展（front matter、脚注、定义列表、alerts、锚点、标题通用属性、注释、行内样式、图片属性、图注 title、内联 HTML 子集、smart punctuation、grid table）、示例文档覆盖率、文件读写、设置/草稿、HTML 导出（嵌套列表、脚注回链）、远程图片镜像、自然排序、图片粘贴命名、HTML 粘贴转换、文件监听、代码高亮。
+- Core 167 个：解析、语法扩展（front matter、脚注、定义列表、alerts、锚点、标题通用属性、缩写、注释、行内样式、图片属性、图注 title、内联 HTML 子集、smart punctuation、grid table）、示例文档覆盖率、文件读写、设置/草稿、HTML 导出（嵌套列表、脚注回链）、远程图片镜像、自然排序、图片粘贴命名、HTML 粘贴转换、文件监听、代码高亮。
 - App 35 个：headless 渲染、主题切换（仅浅色/深色）、滚动、最近文件、窄窗口、设置/帮助/关于、标题居中、多标签、扩展块渲染、目录插入/更新与自动刷新、锚点、表格编辑、任务框写回与键盘焦点、链接点击、front matter 字段解析、列表续行与标题命令、悬停提示。
-- 共 201 个 xUnit 测试。
+- 共 202 个 xUnit 测试。
 - 渲染测试的截图写入 `artifacts/screenshots/`；常规 `dotnet test` 不改工作区。要刷新 `docs/images/mainwindow.png`，先设 `AIRMARKDOWN_UPDATE_DOCS=1` 再跑 App 测试，然后 review 图片再提交。

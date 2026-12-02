@@ -910,6 +910,13 @@ public static class HtmlExporter
                 text = "<sub>" + text + "</sub>";
             }
 
+            if (run.Abbreviation)
+            {
+                text = string.IsNullOrWhiteSpace(run.Title)
+                    ? "<abbr>" + text + "</abbr>"
+                    : "<abbr title=\"" + EscapeAttribute(run.Title) + "\">" + text + "</abbr>";
+            }
+
             if (run.Keyboard)
             {
                 text = "<kbd>" + text + "</kbd>";

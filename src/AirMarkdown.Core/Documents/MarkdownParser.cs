@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using Markdig;
 using Markdig.Extensions.Alerts;
+using Markdig.Extensions.Abbreviations;
 using Markdig.Extensions.DefinitionLists;
 using Markdig.Extensions.EmphasisExtras;
 using Markdig.Extensions.Footnotes;
@@ -39,6 +40,7 @@ public sealed class MarkdownParser
             .UseAutoLinks()
             .UseEmojiAndSmiley()
             .UseSmartyPants()
+            .UseAbbreviations()
             .UseAlertBlocks()
             .UseFootnotes()
             .UseDefinitionLists()
@@ -896,6 +898,16 @@ public sealed class MarkdownParser
                         SmartyPantType.Dash3 => "—",
                         _ => string.Empty
                     }, style));
+                    break;
+
+                case AbbreviationInline abbreviation:
+                    var abbr = abbreviation.Abbreviation;
+                    var abbreviationText = abbr?.Label?.ToString() ?? string.Empty;
+                    runs.Add(NewRun(InlineKind.Text, abbreviationText, style) with
+                    {
+                        Title = abbr?.Text.ToString(),
+                        Abbreviation = true
+                    });
                     break;
 
                 case HtmlInline html:

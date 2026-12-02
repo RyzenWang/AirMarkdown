@@ -197,6 +197,17 @@ public sealed class MarkdownExtensionsTests
     }
 
     [Fact]
+    public void AbbreviationsKeepExpansion()
+    {
+        var document = Parse("*[HTML]: Hyper Text Markup Language\n\nHTML text\n");
+        var paragraph = document.Blocks.Last();
+
+        var run = Assert.Single(paragraph.Inlines, run => run.Abbreviation);
+        Assert.Equal("HTML", run.Text);
+        Assert.Equal("Hyper Text Markup Language", run.Title);
+    }
+
+    [Fact]
     public void SmartyPantsConvertsQuotesAndDashes()
     {
         var block = Assert.Single(Parse("\"Hello\" -- world...\n").Blocks);

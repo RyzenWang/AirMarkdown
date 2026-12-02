@@ -106,7 +106,7 @@ All images go into a 380 px-high display stage; asynchronous decoding only repla
 
 ## Testing
 
-- Core 166 tests: parsing; syntax extensions (front matter, footnotes, definition lists, alerts, anchors, generic heading attributes, comments, inline styles, image attributes, caption titles, inline HTML subset, smart punctuation, grid tables); sample document coverage; file I/O; settings/drafts; HTML export (nested lists, footnote backlinks); remote image mirroring; natural sort; pasted image naming; HTML paste conversion; file watching; code highlighting.
+- Core 167 tests: parsing; syntax extensions (front matter, footnotes, definition lists, alerts, anchors, generic heading attributes, abbreviations, comments, inline styles, image attributes, caption titles, inline HTML subset, smart punctuation, grid tables); sample document coverage; file I/O; settings/drafts; HTML export (nested lists, footnote backlinks); remote image mirroring; natural sort; pasted image naming; HTML paste conversion; file watching; code highlighting.
 - App 35 tests: headless rendering, theme switching (light/dark only), scrolling, recent files, narrow windows, settings/help/about, centered title, multiple tabs, extension block rendering, table of contents insertion/update and auto-refresh, anchors, table editing, task checkbox write-back and keyboard focus, link click handling, front matter field parsing, list continuation and heading commands, hover tips.
-- 201 xUnit tests in total.
+- 202 xUnit tests in total.
 - Render-test screenshots are written to `artifacts/screenshots/`; a normal `dotnet test` does not modify the workspace. To refresh `docs/images/mainwindow.png`, set `AIRMARKDOWN_UPDATE_DOCS=1` before running the App tests, then review the image before committing.

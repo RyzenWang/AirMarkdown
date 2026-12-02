@@ -51,7 +51,7 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 - Single-file HTML export: inline CSS, small images as base64 (or every image with the setting), semantic nested lists, footnotes with backlinks, definition lists, alerts, heading ids, image sizes, no scripts.
 - Grid tables with multi-line cells; `Alt+Enter` / `Alt+Backspace` add/remove rows, `Alt+Right` / `Alt+Left` add/remove columns, `Alt+A` cycles alignment.
 - Pasting HTML from a browser converts headings, emphasis, links, code blocks and lists to Markdown.
-- Heading generic attributes `{#custom-id .class}` and smart punctuation (quotes, dashes, ellipses).
+- Heading generic attributes `{#custom-id .class}`, abbreviations (`*[HTML]: ...`), smart punctuation (quotes, dashes, ellipses).
 - `Ctrl+P` opens a print/PDF view in the default browser.
 - Code highlighting covers 26 languages, including YAML, TOML, Rust, Go, Java, Kotlin, Swift, PHP, Ruby, C/C++, PowerShell and diff.
 - Chinese and English at runtime; light / dark.

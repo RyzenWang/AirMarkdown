@@ -42,7 +42,7 @@
 
 支持：
 
-- 粗体、斜体、删除线、行内代码、链接、参考式链接 `[text][id]`、图片、自动链接（`https://...` 与 `<https://...>`）、脚注引用、转义（`\*`、`\[`）、HTML 实体。
+- 粗体、斜体、删除线、行内代码、链接、参考式链接 `[text][id]`、图片、自动链接（`https://...` 与 `<https://...>`）、脚注引用、缩写定义（`*[HTML]: Hyper Text Markup Language`）、smart punctuation、转义（`\*`、`\[`）、HTML 实体。
 - 上标 `^x^`、下标 `~x~`、高亮 `==x==`、插入线 `++x++`。
 - Emoji 短代码 `:smile:`、`:rocket:` 等（转换为对应字符）。
 - 链接 title 解析并显示为悬停提示，导出写入 `<a title="…">`。
@@ -137,7 +137,7 @@
 - WYSIWYG 编辑。
 - 完整内联 HTML 渲染、脚本（`<br>` 和上面的子集除外）。
 - 数学公式、Mermaid 专门排版。
-- 缩写、citation、figure、跨列、原生 PDF 生成。
+- 缩写已支持；citation、figure、跨列和原生 PDF 生成未支持。
 - 预览内跨块选择、拖拽移动块。
 - PDF 导出、打印。
 
@@ -148,5 +148,5 @@
 - 数学公式（KaTeX 需要脚本或打包资源）、Mermaid（需要 WebView 或本地 JS 引擎）、完整内联 HTML 渲染（Avalonia 没有 HTML 渲染器）。
 - grid table、多行 / 跨列表格单元格、表格增删行列与对齐切换。
 - 通用属性 `{#id .class}`、缩写、citation、figure、smart punctuation。
-- 缩写、citation、figure（smart punctuation 已支持）。
+- citation、figure。
 - 原生 PDF 导出（`Ctrl+P` 可用浏览器打印 / 另存 PDF）。

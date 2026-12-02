@@ -42,7 +42,7 @@ Parsing uses Markdig, with these extensions enabled: `EmphasisExtras` (strikethr
 
 Supported:
 
-- Bold, italic, strikethrough, inline code, links, reference-style links `[text][id]`, images, autolinks (`https://...` and `<https://...>`), footnote references, escapes (`\*`, `\[`), HTML entities.
+- Bold, italic, strikethrough, inline code, links, reference-style links `[text][id]`, images, autolinks (`https://...` and `<https://...>`), footnote references, abbreviations (`*[HTML]: Hyper Text Markup Language`), smart punctuation, escapes (`\*`, `\[`), HTML entities.
 - Superscript `^x^`, subscript `~x~`, highlight `==x==`, insert `++x++`.
 - Emoji shortcodes such as `:smile:`, `:rocket:` (converted to the corresponding characters).
 - Link titles are parsed and shown as hover tooltips, and written to `<a title="…">` on export.
@@ -148,5 +148,5 @@ Candidates only, not commitments:
 - Math formulas (KaTeX needs scripts or bundled assets), Mermaid (needs a WebView or a local JS engine), full inline HTML rendering (Avalonia has no HTML renderer).
 - Grid tables, multi-line / spanning table cells, adding and removing table rows and columns and switching alignment.
 - Generic attributes `{#id .class}`, abbreviations, citations, figures, smart punctuation.
-- Abbreviations, citations and figures (smart punctuation is in).
+- Citations and figures.
 - Native PDF export (the browser print view is available via `Ctrl+P`).
