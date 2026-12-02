@@ -7,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using AirMarkdown.App.Services;
 using AirMarkdown.Core.Documents;
 using AirMarkdown.Core.Files;
 
@@ -126,7 +127,7 @@ public static class PreviewFactory
                 VerticalAlignment = VerticalAlignment.Top,
                 HorizontalAlignment = HorizontalAlignment.Left
             };
-            ToolTip.SetTip(checkbox, context.TaskToggleHint);
+            HoverTip.Attach(checkbox, context.TaskToggleHint);
             checkbox.Click += (_, _) => context.OnToggleTask(block);
             marker = checkbox;
         }
@@ -249,7 +250,7 @@ public static class PreviewFactory
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center
         };
-        ToolTip.SetTip(copyButton, context.Language == "zh-CN" ? "复制代码" : "Copy code");
+        HoverTip.Attach(copyButton, context.Language == "zh-CN" ? "复制代码" : "Copy code");
         copyButton.Click += (_, _) => context.OnCopy(block.Text);
 
         var header = new Grid
@@ -948,7 +949,7 @@ public static class PreviewFactory
                 context.OnLink(link);
             }
         };
-        ToolTip.SetTip(control, link);
+        HoverTip.Attach(control, link);
     }
 
     private static bool IsRemote(string? url) =>

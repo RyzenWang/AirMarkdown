@@ -123,7 +123,11 @@ public sealed partial class MainWindow : Window
         _services.SettingsChanged += OnSettingsChanged;
         ConfigureDragAndDrop();
         StartWatching();
-        SizeChanged += (_, _) => UpdateResponsiveLayout();
+        SizeChanged += (_, _) =>
+        {
+            HoverTip.Hide();
+            UpdateResponsiveLayout();
+        };
         UpdateResponsiveLayout();
 
         _draftTimer.Start();
@@ -458,12 +462,12 @@ public sealed partial class MainWindow : Window
         _fileNameText.Text = name;
         _fileNameText.FontWeight = _dirty ? FontWeight.SemiBold : FontWeight.Medium;
         _dirtyDot.IsVisible = _dirty;
-        ToolTip.SetTip(_fileNameText, _path ?? localization.T("L.Untitled"));
+        HoverTip.Attach(_fileNameText, _path ?? localization.T("L.Untitled"));
 
         _folderNameText.Text = _folder is null
             ? localization.T("L.NoFolder")
             : Path.GetFileName(_folder) is { Length: > 0 } folderName ? folderName : _folder;
-        ToolTip.SetTip(_folderNameText, _folder ?? localization.T("L.NoFolder"));
+        HoverTip.Attach(_folderNameText, _folder ?? localization.T("L.NoFolder"));
 
         _languageButton.Content = localization.Language == LocalizationService.ChineseSimplified ? "EN" : "中";
 

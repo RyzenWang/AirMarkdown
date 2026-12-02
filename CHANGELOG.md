@@ -25,9 +25,13 @@
 - 修复 alert 里嵌套引用时出现空提示块和第二个标签的问题。
 - 版本号升到 0.3.1。0.3.1 尚未打包发布。
 
+### Fixed
+
+- 悬停标签关闭按钮（以及新建标签、标题栏按钮等）时，Avalonia `ToolTip` 在 NativeAOT 下打开会抛 `InvalidCastException` 导致崩溃。所有悬停提示改为窗口内自绘气泡 `HoverTip`，不再使用 `ToolTip` / `Popup`；语言切换、窗口最大化等动态提示照常更新。
+
 ### Tests
 
-- Core 153 个、App 26 个，共 179 个 xUnit 测试。
+- Core 153 个、App 27 个，共 180 个 xUnit 测试。
 
 ## 0.3.0 - 未发布
 

@@ -455,7 +455,6 @@ public sealed partial class MainWindow
                 BorderThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(7)
             };
-            ToolTip.SetTip(item, path);
             item.Click += (_, _) =>
             {
                 _recentPopup?.Close();

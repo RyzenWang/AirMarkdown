@@ -92,6 +92,7 @@ AirMarkdown.sln
 ## 稳定性与日志
 
 - 主题切换、ToolTip、最近文件、文件夹选择都做过 NativeAOT 实机验证。
+- Avalonia `ToolTip` 在 NativeAOT 下打开 Popup 会抛 `InvalidCastException`（悬停标签关闭按钮即可复现），因此所有悬停提示改为窗口内 `Canvas` 气泡 `HoverTip`，不再调用 `ToolTip`。
 - 未处理异常、未观察 Task 异常、UI 线程异常写入 `%APPDATA%\AirMarkdown\error.log`，包含方法名。
 - 无遥测、无更新检查、无后台服务；远程图片是唯一网络请求。
 
@@ -104,6 +105,6 @@ AirMarkdown.sln
 ## 测试
 
 - Core 153 个：解析、语法扩展（front matter、脚注、定义列表、alerts、锚点、注释、行内样式、图片属性）、示例文档覆盖率、文件读写、设置/草稿、HTML 导出（嵌套列表、脚注回链）、远程图片镜像、自然排序、图片粘贴命名、文件监听、代码高亮。
-- App 26 个：headless 渲染、主题切换、滚动、最近文件、窄窗口、设置/帮助/关于、标题居中、多标签、扩展块渲染、目录插入、任务框写回、列表续行与标题命令。
-- 共 179 个 xUnit 测试。
+- App 27 个：headless 渲染、主题切换、滚动、最近文件、窄窗口、设置/帮助/关于、标题居中、多标签、扩展块渲染、目录插入、任务框写回、列表续行与标题命令、悬停提示。
+- 共 180 个 xUnit 测试。
 - 渲染测试的截图写入 `artifacts/screenshots/`；常规 `dotnet test` 不改工作区。要刷新 `docs/images/mainwindow.png`，先设 `AIRMARKDOWN_UPDATE_DOCS=1` 再跑 App 测试，然后 review 图片再提交。

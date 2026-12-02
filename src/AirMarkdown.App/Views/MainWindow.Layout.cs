@@ -39,6 +39,9 @@ public sealed partial class MainWindow
     private TextBlock _folderNameText = null!;
     private Border _dropOverlay = null!;
     private TextBlock _dropText = null!;
+    private Canvas _tipLayer = null!;
+    private Border _tipBubble = null!;
+    private TextBlock _tipText = null!;
     private TextBlock _emptyHint = null!;
     private TextBlock _emptyShortcut = null!;
     private TextBlock _statusText = null!;
@@ -130,6 +133,29 @@ public sealed partial class MainWindow
         };
         LocalizationService.BindText(_dropText, "L.DropHint");
         root.Children.Add(_dropOverlay);
+
+        // Hover hints are drawn here instead of using Avalonia ToolTip: opening a ToolTip
+        // Popup throws InvalidCastException under NativeAOT.
+        _tipLayer = new Canvas { IsHitTestVisible = false, ZIndex = 100 };
+        Grid.SetRowSpan(_tipLayer, 4);
+        _tipText = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.NoWrap };
+        ThemeResources.SetDynamic(_tipText, TextBlock.ForegroundProperty, "Ink");
+        _tipBubble = new Border
+        {
+            Child = _tipText,
+            IsVisible = false,
+            IsHitTestVisible = false,
+            Padding = new Thickness(8, 4),
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(1),
+            MaxWidth = 460
+        };
+        ThemeResources.SetDynamic(_tipBubble, Border.BackgroundProperty, "SurfaceAlt");
+        ThemeResources.SetDynamic(_tipBubble, Border.BorderBrushProperty, "Border");
+        _tipLayer.Children.Add(_tipBubble);
+        root.Children.Add(_tipLayer);
+        HoverTip.Initialize(_tipLayer, _tipBubble, _tipText);
+        root.AddHandler(PointerPressedEvent, (_, _) => HoverTip.Hide(), RoutingStrategies.Tunnel);
 
         Content = root;
     }
@@ -247,8 +273,7 @@ public sealed partial class MainWindow
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center
         };
-        ToolTip.SetTip(_languageButton, string.Empty);
-        LocalizationService.Bind(_languageButton, ToolTip.TipProperty, "L.SwitchLanguage");
+        HoverTip.Bind(_languageButton, "L.SwitchLanguage");
         LocalizationService.Bind(_languageButton, AutomationProperties.NameProperty, "L.SwitchLanguage");
         _languageButton.Click += (_, _) => ToggleLanguage();
 
@@ -856,7 +881,7 @@ public sealed partial class MainWindow
             VerticalContentAlignment = VerticalAlignment.Center
         };
         button.Classes.Add("viewSegment");
-        LocalizationService.Bind(button, ToolTip.TipProperty, tooltipKey);
+        HoverTip.Bind(button, tooltipKey);
         LocalizationService.Bind(button, AutomationProperties.NameProperty, tooltipKey);
         button.Click += (_, _) => onClick();
         return button;
@@ -869,7 +894,7 @@ public sealed partial class MainWindow
             Content = CreateIcon(iconKey, size, "InkSecondary"),
             Classes = { "icon" }
         };
-        LocalizationService.Bind(button, ToolTip.TipProperty, tooltipKey);
+        HoverTip.Bind(button, tooltipKey);
         LocalizationService.Bind(button, AutomationProperties.NameProperty, tooltipKey);
         button.Click += (_, _) => onClick();
         return button;
@@ -882,7 +907,7 @@ public sealed partial class MainWindow
             Content = CreateIcon(iconKey, 14, "InkSecondary"),
             Classes = { "windowButton" }
         };
-        LocalizationService.Bind(button, ToolTip.TipProperty, tooltipKey);
+        HoverTip.Bind(button, tooltipKey);
         LocalizationService.Bind(button, AutomationProperties.NameProperty, tooltipKey);
         button.Click += (_, _) => onClick();
         return button;
@@ -986,10 +1011,9 @@ public sealed partial class MainWindow
         var key = WindowState == WindowState.Maximized ? "IconRestore" : "IconMaximize";
         _maxIcon.Data = ThemeResources.Geometry(key);
         _maxButton.Content = _maxIcon;
-        LocalizationService.Bind(
+        HoverTip.SetText(
             _maxButton,
-            ToolTip.TipProperty,
-            WindowState == WindowState.Maximized ? "L.RestoreWindow" : "L.Maximize");
+            _services.Localization.T(WindowState == WindowState.Maximized ? "L.RestoreWindow" : "L.Maximize"));
     }
 
     private void SetSidebarMode(int mode)

@@ -303,7 +303,7 @@ public sealed partial class MainWindow
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(4, 0, 0, 0)
         };
-        ToolTip.SetTip(close, _services.Localization.T("L.Close"));
+        HoverTip.Attach(close, _services.Localization.T("L.Close"));
         close.Click += async (_, e) =>
         {
             e.Handled = true;
@@ -329,7 +329,7 @@ public sealed partial class MainWindow
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(7)
         };
-        ToolTip.SetTip(button, tab.Path ?? title);
+        HoverTip.Attach(button, tab.Path ?? title);
         button.Click += async (_, _) => await ActivateTabAsync(tab);
         return button;
     }
@@ -346,7 +346,7 @@ public sealed partial class MainWindow
             BorderThickness = new Thickness(0),
             Foreground = ThemeResources.Brush("InkSecondary", Color.Parse("#69645C"))
         };
-        ToolTip.SetTip(button, _services.Localization.T("L.NewTab"));
+        HoverTip.Attach(button, _services.Localization.T("L.NewTab"));
         button.Click += async (_, _) => await NewTabAsync();
         return button;
     }

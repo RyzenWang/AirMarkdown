@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Media;
+using AirMarkdown.App.Services;
 using AirMarkdown.Core.Documents;
 
 namespace AirMarkdown.App.Preview;
@@ -172,21 +173,31 @@ public sealed class LinkedTextBlock : SelectableTextBlock
 
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
-        var link = HitTestLink(e.GetPosition(this));
+        var point = e.GetPosition(this);
+        var link = HitTestLink(point);
         Cursor = link is null ? Cursor.Default : HandCursor;
 
         var title = link?.Title;
-        if (!string.Equals(title, _tooltip, StringComparison.Ordinal))
+        if (string.Equals(title, _tooltip, StringComparison.Ordinal))
         {
-            _tooltip = title;
-            ToolTip.SetTip(this, string.IsNullOrEmpty(title) ? null : title);
+            return;
+        }
+
+        _tooltip = title;
+        if (string.IsNullOrEmpty(title))
+        {
+            HoverTip.HideIf(this);
+        }
+        else
+        {
+            HoverTip.ShowAt(this, title, new Point(point.X + 12, point.Y + 18));
         }
     }
 
     private void OnPointerExited(object? sender, PointerEventArgs e)
     {
         _tooltip = null;
-        ToolTip.SetTip(this, null);
+        HoverTip.HideIf(this);
     }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e) =>

@@ -778,6 +778,52 @@ public sealed class MainWindowRenderTests : IDisposable
         services.Dispose();
     }
 
+    [AvaloniaFact]
+    public async Task HoverTipReplacesToolTipOnTheTabCloseButton()
+    {
+        var sample = TestSample.Create(_root);
+        var services = new AppServices(Path.Combine(_root, "settings-tip"), Path.Combine(_root, "drafts-tip"));
+        var window = new MainWindow(services, CommandLineOptions.Parse([])) { Width = 1200, Height = 800 };
+        window.Show();
+        await window.OpenFileForTestAsync(sample);
+        await Task.Delay(300);
+        Dispatcher.UIThread.RunJobs();
+
+        var stripField = typeof(MainWindow).GetField(
+            "_tabStrip",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var strip = (StackPanel)stripField.GetValue(window)!;
+        var tabButton = (Control)strip.Children[0];
+        var closeButton = tabButton.GetVisualDescendants().OfType<Button>().FirstOrDefault();
+        Assert.NotNull(closeButton);
+
+        // The native ToolTip is what crashed when the close button was hovered.
+        Assert.Null(ToolTip.GetTip(closeButton));
+        Assert.DoesNotContain(
+            window.GetVisualDescendants().OfType<Control>(),
+            control => ToolTip.GetTip(control) is not null);
+
+        var bubbleField = typeof(MainWindow).GetField(
+            "_tipBubble",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var textField = typeof(MainWindow).GetField(
+            "_tipText",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var bubble = (Border)bubbleField.GetValue(window)!;
+        var text = (TextBlock)textField.GetValue(window)!;
+
+        HoverTip.ShowAt(closeButton, "Close", new Point(4, 4));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(bubble.IsVisible);
+        Assert.Equal("Close", text.Text);
+
+        HoverTip.Hide();
+        Assert.False(bubble.IsVisible);
+
+        window.Close();
+        services.Dispose();
+    }
+
     public void Dispose()
     {
         try
