@@ -10,8 +10,8 @@ public sealed class AppSettings
 
     public string Language { get; set; } = Files.AppPaths.DefaultLanguage;
 
-    /// <summary>"System", "Light" or "Dark".</summary>
-    public string Theme { get; set; } = "System";
+    /// <summary>"Light" or "Dark". Older settings may still say "System"; Normalize maps that to Light.</summary>
+    public string Theme { get; set; } = "Light";
 
     public double EditorFontSize { get; set; } = 13;
 
@@ -46,9 +46,8 @@ public sealed class AppSettings
 
         Theme = Theme switch
         {
-            "Light" => "Light",
             "Dark" => "Dark",
-            _ => "System"
+            _ => "Light"
         };
 
         EditorFontSize = Math.Clamp(double.IsFinite(EditorFontSize) ? EditorFontSize : 13, 9, 36);

@@ -41,6 +41,7 @@ public sealed record PreviewContext(
     string? DocumentDirectory,
     string Language,
     Action<string> OnLink,
+    Action<string> OnExternalLink,
     Action<string> OnCopy,
     Action<MarkdownBlock> OnToggleTask,
     bool ReadOnly,

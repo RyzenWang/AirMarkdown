@@ -991,6 +991,28 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// Right-click on a preview link goes to the browser for absolute URLs; relative links keep
+    /// the normal in-app behavior.
+    /// </summary>
+    private void OpenLinkExternally(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return;
+        }
+
+        if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+            url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+            url.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
+        {
+            AppServices.OpenExternalUrl(url);
+            return;
+        }
+
+        OpenLinkFromPreview(url);
+    }
+
     private void OpenLinkFromPreview(string url)
     {
         if (string.IsNullOrWhiteSpace(url))

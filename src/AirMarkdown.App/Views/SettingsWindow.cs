@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -13,7 +13,6 @@ namespace AirMarkdown.App.Views;
 public sealed class SettingsWindow : Window
 {
     private readonly AppServices _services;
-    private readonly RadioButton _systemTheme;
     private readonly RadioButton _lightTheme;
     private readonly RadioButton _darkTheme;
     private readonly RadioButton _chinese;
@@ -48,10 +47,8 @@ public sealed class SettingsWindow : Window
 
         content.Children.Add(SectionLabel("L.Appearance"));
         var themeRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
-        _systemTheme = ThemeRadio("L.ThemeSystem", ThemeService.SystemMode);
         _lightTheme = ThemeRadio("L.ThemeLight", ThemeService.LightMode);
         _darkTheme = ThemeRadio("L.ThemeDark", ThemeService.DarkMode);
-        themeRow.Children.Add(_systemTheme);
         themeRow.Children.Add(_lightTheme);
         themeRow.Children.Add(_darkTheme);
         content.Children.Add(themeRow);
@@ -160,9 +157,8 @@ public sealed class SettingsWindow : Window
 
     private void UpdateChecks()
     {
-        _systemTheme.IsChecked = _services.Settings.Theme == ThemeService.SystemMode;
-        _lightTheme.IsChecked = _services.Settings.Theme == ThemeService.LightMode;
-        _darkTheme.IsChecked = _services.Settings.Theme == ThemeService.DarkMode;
+        _lightTheme.IsChecked = _services.Theme.Mode == ThemeService.LightMode;
+        _darkTheme.IsChecked = _services.Theme.Mode == ThemeService.DarkMode;
         _chinese.IsChecked = _services.Localization.Language == LocalizationService.ChineseSimplified;
         _english.IsChecked = _services.Localization.Language == LocalizationService.English;
     }

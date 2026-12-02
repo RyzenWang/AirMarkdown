@@ -43,7 +43,6 @@ public sealed class LocalizationService : IDisposable
             ["L.Menu"] = ("Menu", "菜单"),
 
             ["L.Theme"] = ("Theme", "主题"),
-            ["L.ThemeSystem"] = ("Follow system", "跟随系统"),
             ["L.ThemeLight"] = ("Light", "浅色"),
             ["L.ThemeDark"] = ("Dark", "深色"),
             ["L.Language"] = ("Language", "语言"),

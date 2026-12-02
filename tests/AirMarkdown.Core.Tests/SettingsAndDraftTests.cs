@@ -79,7 +79,7 @@ public sealed class SettingsAndDraftTests : IDisposable
 
         settings.Normalize();
 
-        Assert.Equal("System", settings.Theme);
+        Assert.Equal("Light", settings.Theme);
         Assert.Equal("zh-CN", settings.Language);
         Assert.Equal(36, settings.EditorFontSize);
         Assert.Equal(0.75, settings.SplitRatio);

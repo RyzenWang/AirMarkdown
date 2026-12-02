@@ -1,5 +1,7 @@
 # AirMarkdown
 
+[English](README.md) | **中文**
+
 打开一个文件夹，写一个 `.md`，存回原处。
 
 源码与预览分栏；不做所见即所得。文档引用的远程图片按需通过 HTTPS 加载；应用不检查更新、不上报遥测、不需要账号。
@@ -45,7 +47,8 @@ macOS、Linux、Windows arm64 的产物没有在本地构建或启动验证，�
 - 文件在编辑器外被改动且缓冲区干净时自动重载；有未保存内容时保留编辑。
 - 单文件 HTML 导出：内联 CSS，小图片 base64，语义化嵌套列表、脚注及回链、定义列表、alerts、标题 id、图片尺寸，无脚本。
 - 代码高亮覆盖 26 种语言，包括 YAML、TOML、Rust、Go、Java、Kotlin、Swift、PHP、Ruby、C/C++、PowerShell、diff。
-- 中英即时切换；浅色 / 深色 / 跟随系统。
+- 中英即时切换；浅色 / 深色。
+- 预览里的链接左键打开；右键会把 http/https/mailto 链接交给系统浏览器。
 - 第二次启动会把文件路径转给已运行的窗口。
 
 ## 快捷键
@@ -122,7 +125,7 @@ AirMarkdown.exe --bench=render [file]
 
 ## 性能
 
-Windows 11 26300，AMD Ryzen 9 5900X（12 核），32 GB，NativeAOT。完整方法与原始记录见 [性能](docs/performance.md)。
+Windows 11 26300，AMD Ryzen 9 5900X（12 核），32 GB，NativeAOT。完整方法与原始记录见 [性能](docs/performance.zh-CN.md)。
 
 | 项 | 实测 | 预算 | 结果 |
 | --- | ---: | ---: | --- |
@@ -130,11 +133,11 @@ Windows 11 26300，AMD Ryzen 9 5900X（12 核），32 GB，NativeAOT。完整方
 | 打开 1.2 MB 文档（`--bench=open`） | 解析 61 ms | 解析 ≤ 200 ms | 达标 |
 | 1.2 MB 首屏（`--bench=startup`，6600 块，5 次中位数） | 277 ms | ≤ 250 ms（≤ 50 块） | 见说明 |
 | 空状态峰值工作集 | 146 MB | ≤ 150 MB | 达标 |
-| win-x64 便携 zip | 见 [性能](docs/performance.md) | ≤ 25 MiB | 达标 |
+| win-x64 便携 zip | 见 [性能](docs/performance.zh-CN.md) | ≤ 25 MiB | 达标 |
 | 键入到预览 P95 | 未测量 | ≤ 80 ms | 未测量 |
 | 1 MB 文档滚动 | 未测量 | ≥ 55 fps | 未测量 |
 
-250 ms 的首屏预算原本只针对 50 块以内的文档；这份 6600 块的文档只报告数字，不套用该预算。0.1 的数字来自慢得多的 Xeon 虚拟机，保留在 [性能](docs/performance.md) 里作对照。
+250 ms 的首屏预算原本只针对 50 块以内的文档；这份 6600 块的文档只报告数字，不套用该预算。0.1 的数字来自慢得多的 Xeon 虚拟机，保留在 [性能](docs/performance.zh-CN.md) 里作对照。
 
 这些数字来自一台机器，不是承诺。没测过的格子写「未测量」，而不是填估算值。
 
@@ -159,7 +162,7 @@ Windows 11 26300，AMD Ryzen 9 5900X（12 核），32 GB，NativeAOT。完整方
 - 输入法预编辑客户端和下划线浮层已实现；Windows / Linux / macOS 的六项手工输入法矩阵还没跑完。反馈时请附平台、输入法和步骤。
 - Windows 便携版未签名，没有文件关联。
 - 本地图片支持相对路径、绝对路径和 `file://`；`http/https` 图片会下载。
-- 没有单独的高对比度主题，只有浅色、深色和跟随系统。
+- 没有单独的高对比度主题，只有浅色和深色。
 
 ## 数据与隐私
 
@@ -172,11 +175,11 @@ Windows 11 26300，AMD Ryzen 9 5900X（12 核），32 GB，NativeAOT。完整方
 
 ## 文档
 
-- [架构](docs/architecture.md)
-- [Markdown 支持矩阵](docs/markdown-support.md)
+- [架构](docs/architecture.zh-CN.md)
+- [Markdown 支持矩阵](docs/markdown-support.zh-CN.md)
 - [示例文档](tests/Assets/sample.md)：所有支持的 Markdown 元素都在一个文件里，可以直接打开对照
-- [性能](docs/performance.md)
-- [打包与发布](docs/shipping.md)
+- [性能](docs/performance.zh-CN.md)
+- [打包与发布](docs/shipping.zh-CN.md)
 - [视觉交互规格](docs/design/ui-v0.2-spec.md)
 - [第三方声明](THIRD-PARTY-NOTICES.md)
 

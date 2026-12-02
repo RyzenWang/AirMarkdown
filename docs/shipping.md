@@ -1,28 +1,30 @@
-# 打包与发布
+# Packaging and Shipping
 
-## 当前状态（0.2.0）
+**English** | [中文](shipping.zh-CN.md)
 
-实际做过的：
+## Current state (0.2.0)
 
-- Release 构建 0 警告。
-- `dotnet test -c Release` 通过：Core 71 个、App 22 个，共 93 个。
-- Windows x64 NativeAOT 发布成功并启动。
-- `AirMarkdown-0.2.0-win-x64.zip` 生成：本机 18.71 MiB，GitHub Release（CI 打包）19.41 MiB；解压后 `--version` 输出 `AirMarkdown 0.2.0`，带文件启动窗口标题正确。
-- GitHub Release `v0.2.0` 已发布，资产为 `AirMarkdown-0.2.0-win-x64.zip` 与 `SHA256SUMS.txt`；校验和与文件一致，下载后解压运行 `--version` 正确。
-- 本地验证只打便携 zip；MSIX 不在本地打包流程里。
-- 单实例转发、路径启动、版本输出、bench 输出手工验证。
-- Windows 上验证：主题切换、最近文件、打开文件、打开文件夹取消/重开。
+What was actually done:
 
-没有做的：
+- Release build with 0 warnings.
+- `dotnet test -c Release` passes: 71 in Core, 22 in App, 93 total.
+- Windows x64 NativeAOT publish succeeded and launched.
+- `AirMarkdown-0.2.0-win-x64.zip` produced: 18.71 MiB on this machine, 19.41 MiB on the GitHub Release (packaged by CI); after extraction `--version` outputs `AirMarkdown 0.2.0`, and launching it with a file shows the correct window title.
+- GitHub Release `v0.2.0` has been published, with assets `AirMarkdown-0.2.0-win-x64.zip` and `SHA256SUMS.txt`; the checksum matches the file, and running `--version` after downloading and extracting is correct.
+- Local verification only produces the portable zip; MSIX is not part of the local packaging flow.
+- Single-instance forwarding, path launch, version output and bench output were verified manually.
+- Verified on Windows: theme switching, recent files, opening a file, canceling and reopening the folder picker.
 
-- 没有在本地生成 MSIX；MSIX 只在 `store.yml` 手动触发时构建。
-- 没有跑 WACK，也没有安装、启动或 Partner Center 提交 MSIX。
-- 没有在 macOS / Linux / Windows arm64 上启动验证；CI 只做编译与测试，不为这些平台打安装包。
-- 没有签名、公证；便携版是未签名二进制。
-- 没有文件关联注册（便携版不会改系统关联；MSIX 清单声明了关联，但未安装验证）。
-- 没有在真实 Store 认证机、150% / 200% 缩放、三平台输入法上跑完整验收。
+What was not done:
 
-## 产物命名
+- No MSIX was generated locally; MSIX is built only when `store.yml` is triggered manually.
+- WACK was not run, and the MSIX was not installed, launched or submitted to Partner Center.
+- No launch verification on macOS / Linux / Windows arm64; CI only compiles and tests, and does not package installers for these platforms.
+- No signing or notarization; the portable build is an unsigned binary.
+- No file association registration (the portable build does not change system associations; the MSIX manifest declares associations, but this was not verified by installation).
+- No full acceptance run on real Store certification machines, at 150% / 200% scaling, or with input methods on all three platforms.
+
+## Artifact naming
 
 ```text
 AirMarkdown-0.2.0-win-x64.zip
@@ -33,93 +35,93 @@ AirMarkdown-0.2.0-linux-x64.zip
 AirMarkdown-0.2.0-linux-arm64.zip
 ```
 
-当前只发布 win-x64 portable zip。MSIX 只在 Partner Center 流程中生成，不挂 GitHub Release。
+Currently only the win-x64 portable zip is published. MSIX is generated only in the Partner Center flow and is not attached to GitHub Releases.
 
-## 发布流程（GitHub Actions）
+## Release flow (GitHub Actions)
 
-工作流分工：
+Workflow responsibilities:
 
-- `build.yml`：Windows + Linux 的 restore / build / test，每次 push 和 PR 都跑，是发版前的信号。
-- `macos.yml`：macOS 单独一个工作流，best effort。宿主 Apple Silicon runner 容量不足时，作业会排队约 15 分钟后被取消（没有 runner、0 个步骤、没有日志），这是 GitHub 基础设施问题，不是构建失败。它既不影响 `build`，也不影响发版；runner 可用时重跑这个工作流即可。
-- `release.yml`：`v*` 标签触发，只构建 win-x64，然后创建 GitHub Release（上传 zip 与 `SHA256SUMS.txt`）。
-- `store.yml`：手动触发，构建 MSIX（不挂 Release）。
+- `build.yml`: restore / build / test on Windows + Linux, runs on every push and PR; it is the pre-release signal.
+- `macos.yml`: macOS has its own workflow, best effort. When Apple Silicon host runner capacity is insufficient, the job queues for about 15 minutes and is then canceled (no runner, 0 steps, no logs); this is a GitHub infrastructure issue, not a build failure. It affects neither `build` nor releases; just rerun this workflow when a runner is available.
+- `release.yml`: triggered by `v*` tags, builds only win-x64, then creates a GitHub Release (uploading the zip and `SHA256SUMS.txt`).
+- `store.yml`: manual trigger, builds the MSIX (not attached to a Release).
 
-手动补发一个已经存在的标签：
+To manually re-run a release for an existing tag:
 
 ```powershell
 gh workflow run release.yml --ref main -f tag=v0.2.0
 ```
 
-手动触发时，工作流定义取自 `main`，但 `checkout` 和 Release 都用 `tag` 输入指向的标签，所以产物和标签保持一致。Release 作业在缺少 win-x64 包时直接失败，不会发布空的或不完整的 Release。
+When triggered manually, the workflow definition comes from `main`, but both `checkout` and the Release use the tag pointed to by the `tag` input, so artifacts and tag stay consistent. The Release job fails outright when the win-x64 package is missing, so it never publishes an empty or incomplete Release.
 
-## 本地打包（Windows x64）
+## Local packaging (Windows x64)
 
 ```powershell
 pwsh packaging/scripts/pack.ps1 -Rid win-x64
 ```
 
-脚本做三件事：
+The script does three things:
 
-1. `dotnet publish`，`PublishAot=true`、`StripSymbols=true`。
-2. 把 `artifacts\publish\win-x64` 压缩成 zip。
-3. 写 `artifacts\SHA256SUMS.txt`。
+1. `dotnet publish` with `PublishAot=true` and `StripSymbols=true`.
+2. Compresses `artifacts\publish\win-x64` into a zip.
+3. Writes `artifacts\SHA256SUMS.txt`.
 
-打包需要：
+Packaging requires:
 
-- .NET SDK 10。
-- Visual Studio 2022 Build Tools 的 MSVC 和 Windows SDK。
-- 在 `vcvars64.bat` 之后把 VC/SDK 的 bin 放进 PATH；本机脚本已验证。
+- .NET SDK 10.
+- MSVC and the Windows SDK from Visual Studio 2022 Build Tools.
+- Adding the VC/SDK bin directories to PATH after `vcvars64.bat`; verified with the local script.
 
-本地包不签名的后果：Windows SmartScreen 首次运行会拦一次。
+Consequence of not signing the local package: Windows SmartScreen blocks it once on first run.
 
-## 文件夹选择
+## Folder picker
 
-Windows 上不使用 Avalonia `StorageProvider.OpenFolderPickerAsync`，而是走 `WindowsFolderPicker`（shell `SHBrowseForFolder`）。原因是在 NativeAOT 下，取消文件夹对话框后重开曾触发 `InvalidCastException`；换成 shell 对话框后连续取消/重开已实机验证。
+On Windows, Avalonia's `StorageProvider.OpenFolderPickerAsync` is not used; `WindowsFolderPicker` (the shell's `SHBrowseForFolder`) is used instead. The reason is that under NativeAOT, canceling the folder dialog and reopening it once triggered `InvalidCastException`; after switching to the shell dialog, repeated cancel/reopen cycles have been verified on real hardware.
 
-macOS / Linux 仍走 Avalonia `StorageProvider`。
+macOS / Linux still use Avalonia's `StorageProvider`.
 
-## MSIX（仅 Store）
+## MSIX (Store only)
 
-模板在 `packaging/msix/AppxManifest.xml`：
+The template is at `packaging/msix/AppxManifest.xml`:
 
 - `runFullTrust`
-- `internetClient`：只为预览里的远程图片下载；没有遥测、更新检查或账号
-- 文件关联：`.md` / `.markdown` / `.mdown` / `.mkd`，只注册，不抢默认
+- `internetClient`: only for downloading remote images in previews; there is no telemetry, update check or account
+- File associations: `.md` / `.markdown` / `.mdown` / `.mkd`, registered only, not claiming the default
 
-命令：
+Command:
 
 ```powershell
 pwsh packaging/scripts/build-msix.ps1 -Version 1.0.0.0
 ```
 
-- MSIX 版本独立于应用版本：首次 `1.0.0.0`，之后每次提交最后一段 +1。
-- 0.2 本地验证不构建 MSIX。模板按 Store 要求写，但未经 WACK、安装或认证验证；只有准备提交 Store 时才运行 `store.yml`。
-- 清单里的 `internetClient` 是远程图片需要的；MSIX 未安装验证。
+- The MSIX version is independent of the app version: `1.0.0.0` the first time, then the last segment is incremented by 1 for each submission.
+- 0.2 local verification does not build the MSIX. The template follows Store requirements but has not been validated by WACK, installation or certification; run `store.yml` only when preparing to submit to the Store.
+- `internetClient` in the manifest is needed for remote images; the MSIX has not been verified by installation.
 
-`.github/workflows/store.yml`：手动触发，Windows x64 MSIX + WACK；Partner Center 仍手动提交。
+`.github/workflows/store.yml`: manual trigger, Windows x64 MSIX + WACK; Partner Center submission is still manual.
 
-## 网络检查
+## Network check
 
 ```powershell
 rg -n "HttpClient|WebRequest|WebClient|Socket|Dns\." src tests
 ```
 
-期望：`HttpClient` 只出现在 `RemoteImageLoader`；没有遥测、更新检查或后台同步。
+Expected: `HttpClient` appears only in `RemoteImageLoader`; there is no telemetry, update check or background sync.
 
-手工检查：打开含远程图片的文档，确认图片下载后显示；断网时显示失败占位符；导出 HTML 不静默请求图片。远程图片是唯一的网络行为。
+Manual check: open a document containing remote images and confirm the images are downloaded and displayed; with the network disconnected, a failure placeholder is shown; exporting to HTML does not silently request images. Remote images are the only network behavior.
 
-## 崩溃日志
+## Crash log
 
 ```text
 %APPDATA%\AirMarkdown\error.log
 ```
 
-记录未处理异常、未观察 Task 异常和 UI 线程异常。AOT 已打开堆栈名称生成；日志不上传。
+Records unhandled exceptions, unobserved Task exceptions and UI thread exceptions. Stack trace name generation is enabled for AOT; logs are not uploaded.
 
-## 已知风险
+## Known risks
 
-- MSIX 未签名、未 WACK、未安装。
-- macOS / Linux 只做编译与测试，没有启动验证，也没有打安装包；Windows arm64 没有构建。
-- Windows 便携版未签名。
-- 0.2 在本机实测：空状态首窗 162 ms、1.2 MB 文档首屏 277 ms（0.1 在旧 Xeon 机器上是 391 ms / 644 ms）。
-- 1.38 MB 文档首屏 644 ms，未达到 250 ms 目标（该目标原本只适用于 50 块内的文档）。
+- MSIX is unsigned, not WACK-verified and not installed.
+- macOS / Linux only compile and test, with no launch verification and no installer packages; Windows arm64 is not built.
+- The Windows portable build is unsigned.
+- Measured on this machine for 0.2: 162 ms for the first window in the empty state, 277 ms to first screen for a 1.2 MB document (0.1 was 391 ms / 644 ms on an older Xeon machine).
+- 644 ms to first screen for a 1.38 MB document, missing the 250 ms target (that target originally applied only to documents with up to 50 blocks).

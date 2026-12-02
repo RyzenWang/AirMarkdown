@@ -1,139 +1,142 @@
-# Markdown 支持矩阵（0.3）
+# Markdown Support Matrix (0.3)
 
-支持范围是“日常写作够用”，不是完整 CommonMark/GFM 实现。
+**English** | [中文](markdown-support.zh-CN.md)
 
-解析用 Markdig，开着的扩展：`EmphasisExtras`（删除线 / 上标 / 下标 / 高亮 / 插入）、`EmojiAndSmiley`、`PipeTables`、`TaskLists`、`AutoLinks`、`AlertBlocks`、`Footnotes`、`DefinitionLists`、`YamlFrontMatter`。预览和导出都消费同一套扁平块模型，所以下表的“是”指两边都实现了；“文本”指按普通文本显示、不做专门渲染。
+The supported scope is "enough for everyday writing", not a complete CommonMark/GFM implementation.
 
-`tests/Assets/sample.md` 覆盖下面列出的所有元素（还有一份测试保证它不遗漏），可以直接在应用里打开对照；改语法时建议同步更新它。
+Parsing uses Markdig, with these extensions enabled: `EmphasisExtras` (strikethrough / superscript / subscript / highlight / insert), `EmojiAndSmiley`, `PipeTables`, `TaskLists`, `AutoLinks`, `AlertBlocks`, `Footnotes`, `DefinitionLists`, `YamlFrontMatter`. Preview and export consume the same flat block model, so "Yes" in the table below means both implement it; "Text" means shown as plain text without dedicated rendering.
 
-![Markdown 扩展渲染](images/markdown-extensions.png)
+`tests/Assets/sample.md` covers every element listed below (and a test ensures none are missing), so you can open it in the app for comparison; update it when you change the syntax.
 
-## 块
+![Markdown extension rendering](images/markdown-extensions.png)
 
-| 语法 | 预览 | 说明 |
+## Blocks
+
+| Syntax | Preview | Notes |
 | --- | --- | --- |
-| ATX 标题 `#`–`######` | 是 | 1–6 级；自动生成锚点，侧栏大纲与目录使用 |
-| Setext 标题 | 是 | `===` / `---` |
-| 段落 | 是 | 软换行保留；硬换行（行尾两个空格或 `\`）在导出里是 `<br>` |
-| 引用 | 是 | 可嵌套，左侧竖线 |
-| GitHub alerts `> [!NOTE]` | 是 | 五种：NOTE / TIP / IMPORTANT / WARNING / CAUTION；预览是带颜色和标签的提示框，导出是 `<div class="alert">`；alert 里嵌引用只保留一层标签 |
-| 无序 / 有序列表 | 是 | 可嵌套；保留起始序号；紧凑 / 宽松列表有区分；Enter 自动续行 |
-| 任务列表 | 是（可点击） | 预览里点勾选框会直接改源码里的 `[ ]` / `[x]` |
-| 围栏代码块 | 是 | 语言词法高亮；悬停显示复制按钮 |
-| 缩进代码块 | 是 | 纯文本代码块 |
-| 表格（管道表） | 是 | 表头、左 / 中 / 右对齐、单元格内行内样式、单元格里的 `<br>` 换行；不支持跨列和多行单元格 |
-| 分隔线 | 是 | `---` / `***` / `___` |
-| 图片（整段只有一张图） | 是 | 380 px 展示舞台；支持 `{width=… height=… align=…}`（宽度可用像素或百分比）和链接包裹 |
-| 图片（段落内嵌） | 是 | 行内缩略图（默认最高 24 px，可设 width/height）；找不到文件时退回 `▧ alt` 占位 |
-| 远程图片 | 是（网络） | 见“图片规则” |
-| YAML front matter | 是 | 开头的 `---` 块渲染成可折叠的元信息卡片；导出时忽略，`title:` 用作 HTML 标题 |
-| 脚注 `[^1]` | 是 | 正文里是可点击的上标，定义在文末“脚注”区；定义可包含多段和列表，预览和导出定义末尾都有回链 |
-| 定义列表 | 是 | 术语加粗，定义缩进；定义下可嵌套列表；导出为 `<dl>` / `<dt>` / `<dd>` |
-| 内联 HTML | 文本 | 不渲染，按源码显示，并在块尾加一行提示（`<br>` 例外，按换行处理） |
-| HTML 块 | 文本 | 不渲染，按源码显示 |
-| HTML 注释 `<!-- -->` | 隐藏 | 块级和行内注释都不显示 |
-| 数学 / Mermaid 围栏 | 代码块 | `math` / `mermaid` 围栏按普通代码块显示，不做专门语法高亮 |
+| ATX headings `#`–`######` | Yes | Levels 1–6; anchors are generated automatically and used by the sidebar outline and table of contents |
+| Setext headings | Yes | `===` / `---` |
+| Paragraphs | Yes | Soft line breaks are preserved; hard line breaks (two trailing spaces or `\`) become `<br>` in export |
+| Blockquotes | Yes | Nestable, with a vertical bar on the left |
+| GitHub alerts `> [!NOTE]` | Yes | Five kinds: NOTE / TIP / IMPORTANT / WARNING / CAUTION; in preview they are callout boxes with colors and labels, in export they are `<div class="alert">`; a blockquote nested inside an alert keeps only one level of label |
+| Unordered / ordered lists | Yes | Nestable; start numbers are preserved; tight / loose lists are distinguished; Enter continues the list |
+| Task lists | Yes (clickable) | Clicking the checkbox in preview directly changes `[ ]` / `[x]` in the source |
+| Fenced code blocks | Yes | Language lexer highlighting; copy button on hover |
+| Indented code blocks | Yes | Plain-text code blocks |
+| Tables (pipe tables) | Yes | Header row, left / center / right alignment, inline styles inside cells, `<br>` line breaks in cells; no column spans or multi-line cells |
+| Horizontal rules | Yes | `---` / `***` / `___` |
+| Images (a paragraph with only one image) | Yes | 380 px display stage; supports `{width=… height=… align=…}` (width in pixels or a percentage) and wrapping in a link |
+| Images (inline in a paragraph) | Yes | Inline thumbnail (max 24 px high by default, width/height can be set); falls back to the `▧ alt` placeholder when the file is not found |
+| Remote images | Yes (network) | See "Image rules" |
+| YAML front matter | Yes | A leading `---` block renders as a collapsible metadata card; ignored on export, `title:` is used as the HTML title |
+| Footnotes `[^1]` | Yes | A clickable superscript in the body, defined in the "Footnotes" section at the end of the document; definitions can contain multiple paragraphs and lists, and both preview and export add a backlink at the end of each definition |
+| Definition lists | Yes | Term in bold, definition indented; lists can be nested under a definition; exported as `<dl>` / `<dt>` / `<dd>` |
+| Inline HTML | Text | Not rendered; shown as source, with a one-line hint at the end of the block (`<br>` is the exception and is treated as a line break) |
+| HTML blocks | Text | Not rendered; shown as source |
+| HTML comments `<!-- -->` | Hidden | Neither block-level nor inline comments are displayed |
+| Math / Mermaid fences | Code block | `math` / `mermaid` fences render as ordinary code blocks, without dedicated syntax highlighting |
 
-## 行内
+## Inline
 
-支持：
+Supported:
 
-- 粗体、斜体、删除线、行内代码、链接、参考式链接 `[text][id]`、图片、自动链接（`https://...` 与 `<https://...>`）、脚注引用、转义（`\*`、`\[`）、HTML 实体。
-- 上标 `^x^`、下标 `~x~`、高亮 `==x==`、插入线 `++x++`。
-- Emoji 短代码 `:smile:`、`:rocket:` 等（转换为对应字符）。
-- 链接 title 解析并显示为悬停提示，导出写入 `<a title="…">`。
-- 单个 `*` / `_` 的边界按 Markdig 规则。
-- 硬换行与软换行：预览里都换行；导出时软换行是普通换行，硬换行是 `<br>`。
+- Bold, italic, strikethrough, inline code, links, reference-style links `[text][id]`, images, autolinks (`https://...` and `<https://...>`), footnote references, escapes (`\*`, `\[`), HTML entities.
+- Superscript `^x^`, subscript `~x~`, highlight `==x==`, insert `++x++`.
+- Emoji shortcodes such as `:smile:`, `:rocket:` (converted to the corresponding characters).
+- Link titles are parsed and shown as hover tooltips, and written to `<a title="…">` on export.
+- The boundaries of a single `*` / `_` follow Markdig rules.
+- Hard and soft line breaks: both break the line in preview; on export a soft break is a plain newline and a hard break is `<br>`.
 
-不支持：
+Not supported:
 
-- 缩写、行内数学 `$...$`、citation。
+- Abbreviations, inline math `$...$`, citations.
 
-## 代码高亮
+## Code highlighting
 
-支持：
+Supported:
 
 `csharp / json / javascript / typescript / html / xml / css / bash / python / sql / markdown / yaml / toml / rust / go / java / kotlin / swift / php / ruby / c / cpp / powershell / dockerfile / ini / diff`
 
-其他语言按纯文本显示。高亮是逐语言的简单词法扫描（关键字、字符串、数字、注释、标签、属性），不是完整语法解析。`diff` 按行首 `+` / `-` / `@@` / 文件头着色。
+Other languages are shown as plain text. Highlighting is a simple per-language lexical scan (keywords, strings, numbers, comments, tags, attributes), not full syntax parsing. `diff` is colored by leading `+` / `-` / `@@` / file headers.
 
-## 图片规则
+## Image rules
 
-- 相对路径按文档目录解析；绝对路径和 `file://` URI 也可以读取（只读本地文件）。
-- 整段只有一张图时按图片块渲染；段落里的图片按行内缩略图显示。
-- `{width=240 height=120 align=center}` 写在图片后面控制尺寸和对齐；宽度可以写像素或百分比（`width=50%`），`align` 支持 left / center / right。
-- `[![alt](x.png)](https://example.com)` 点击图片打开外层链接；预览和导出都保留链接。
-- `Ctrl+V` 粘贴剪贴板图片：写入文档旁 `assets/pasted-<时间戳>.png`，插入相对链接。
-- 拖拽图片文件到窗口：按文档相对路径插入链接。
-- `http://` / `https://` 图片：先查本地镜像，没有本地副本时下载。
-- GitHub raw / blob 地址会先找本机镜像：文档目录、其父目录或附近同名仓库里的同一路径存在时，读本地文件。这是离线读取，不是网络请求。
-- 本机没有镜像的远程图片会下载；失败时显示「远程图片加载失败」占位符与 URL。
-- 单文件 HTML 导出不下载远程图片；远程图片输出为占位符。预览会下载。
+- Relative paths resolve against the document's directory; absolute paths and `file://` URIs can also be read (only local files are read).
+- An image alone in a paragraph renders as an image block; an image inside a paragraph is shown as an inline thumbnail.
+- `{width=240 height=120 align=center}` written after the image controls size and alignment; width can be pixels or a percentage (`width=50%`), and `align` accepts left / center / right.
+- `[![alt](x.png)](https://example.com)` clicking the image opens the outer link; both preview and export keep the link.
+- `Ctrl+V` pastes an image from the clipboard: it is written to `assets/pasted-<timestamp>.png` next to the document and a relative link is inserted.
+- Dragging an image file onto the window inserts a link relative to the document.
+- `http://` / `https://` images: the local mirror is checked first, and the image is downloaded when no local copy exists.
+- GitHub raw / blob URLs look for a local mirror first: if the same path exists in the document's directory, its parent directory, or a nearby repository with the same name, the local file is read. This is an offline read, not a network request.
+- Remote images with no local mirror are downloaded; on failure a "Failed to load remote image" placeholder and the URL are shown.
+- Single-file HTML export does not download remote images; remote images are output as placeholders. Preview does download them.
 
-## 链接规则
+## Link rules
 
-- `http://`、`https://`、`mailto:`：交给系统 shell，应用本身不发请求。
-- `#标题锚点`：在预览里滚动到对应标题或脚注，并把编辑器光标移到该块。
-- 相对路径且目标是 Markdown 文件：在应用内打开（会走未保存确认）；其他相对路径（例如 PDF）不处理。
-- `javascript:` 等非 http/https/mailto 协议：直接忽略。
+- `http://`, `https://`, `mailto:`: handed to the system shell; the app itself makes no request.
+- Right-clicking a link in preview opens http/https/mailto links in the system browser as well; left-click keeps the behavior below.
+- `#heading-anchor`: scrolls to the corresponding heading or footnote in preview and moves the editor caret to that block.
+- A relative path whose target is a Markdown file: opened inside the app (going through the unsaved-changes confirmation); other relative paths (such as PDF) are not handled.
+- Protocols other than http/https/mailto, such as `javascript:`: ignored entirely.
 
-## 目录与锚点
+## Table of contents and anchors
 
-- 每个标题按 GitHub 风格生成锚点：小写、去标点、空格变 `-`，重名追加 `-2`、`-3`。
-- `Ctrl+Shift+T` 在光标处插入嵌套的目录列表；再按一次会更新已有目录（生成时写入隐藏的 `<!-- toc -->` 标记用于定位）。链接指向这些锚点。
-- `Ctrl+Shift+A` 复制光标所在标题的锚点（`#slug`）。
-- 导出的 HTML 给每个标题写入 `id`，所以导出文件里的目录链接也能用。
+- Every heading gets a GitHub-style anchor: lowercased, punctuation removed, spaces turned into `-`, and duplicates suffixed with `-2`, `-3`.
+- `Ctrl+Shift+T` inserts a nested table-of-contents list at the caret; pressing it again updates an existing table of contents (a hidden `<!-- toc -->` marker is written when it is generated, for locating it). The links point to these anchors.
+- `Ctrl+Shift+A` copies the anchor (`#slug`) of the heading at the caret.
+- Exported HTML writes an `id` for every heading, so table-of-contents links work in the exported file as well.
 
-## 编辑命令
+## Editing commands
 
-| 快捷键 | 动作 |
+| Shortcut | Action |
 | --- | --- |
-| `Ctrl+1` … `Ctrl+6` | 设为一到六级标题 |
-| `Ctrl+Shift+8` / `Ctrl+Shift+7` | 无序 / 有序列表 |
-| `Ctrl+Shift+Q` | 引用 |
-| `Ctrl+Shift+X` | 任务列表 |
-| `Ctrl+Shift+H` | 分隔线 |
-| `Ctrl+Shift+C` | 行内代码 |
-| `Ctrl+Shift+I` | 插入图片（选文件） |
-| `Ctrl+Shift+M` | 插入表格 |
-| `Ctrl+Shift+T` | 插入或更新目录 |
-| `Ctrl+Shift+A` | 复制标题锚点 |
+| `Ctrl+1` … `Ctrl+6` | Set heading level 1 to 6 |
+| `Ctrl+Shift+8` / `Ctrl+Shift+7` | Unordered / ordered list |
+| `Ctrl+Shift+Q` | Blockquote |
+| `Ctrl+Shift+X` | Task list |
+| `Ctrl+Shift+H` | Horizontal rule |
+| `Ctrl+Shift+C` | Inline code |
+| `Ctrl+Shift+I` | Insert image (choose a file) |
+| `Ctrl+Shift+M` | Insert table |
+| `Ctrl+Shift+T` | Insert or update table of contents |
+| `Ctrl+Shift+A` | Copy heading anchor |
 
-列表项里按 Enter 会续上同样的标记；在空列表项上按 Enter 结束列表。
+Pressing Enter in a list item continues the same marker; pressing Enter on an empty list item ends the list.
 
-## 导出
+## Export
 
-- 单文件 HTML：内联 CSS，无外部字体、无脚本。
-- 小于 5 MB 的本地图片嵌入 base64；更大的图片保留相对路径。
-- 列表导出为语义化嵌套 `<ul>` / `<ol>`（有序列表保留 `start`），不再是 CSS 缩进。
-- 表格、代码 token、引用、任务列表按块级结构输出。
-- front matter 不进正文；`title:` 用作 `<title>`。
-- 脚注输出为文末 `<section class="footnotes">`，定义带 `id="fn1"`，文末有 `↩` 回到正文引用。
-- 定义列表输出为语义化的 `<dl>` / `<dt>` / `<dd>`，定义项里的嵌套列表也在 `<dd>` 内。
-- 行内样式输出 `<mark>` / `<sup>` / `<sub>` / `<ins>`；图片输出 `width` / `height` 和对齐 class。
-- 导出目标是“离线可读”，不是“给文档站当 HTML 模板”。
+- Single-file HTML: inline CSS, no external fonts, no scripts.
+- Local images under 5 MB are embedded as base64; larger images keep their relative path.
+- Lists are exported as semantic nested `<ul>` / `<ol>` (ordered lists keep `start`), no longer as CSS indentation.
+- Tables, code tokens, blockquotes, and task lists are output as block-level structures.
+- Front matter does not go into the body; `title:` is used as `<title>`.
+- Footnotes are output as a `<section class="footnotes">` at the end of the document, definitions carry `id="fn1"`, and a `↩` at the end links back to the reference in the body.
+- Definition lists are output as semantic `<dl>` / `<dt>` / `<dd>`, and nested lists inside a definition stay inside `<dd>` as well.
+- Inline styles are output as `<mark>` / `<sup>` / `<sub>` / `<ins>`; images output `width` / `height` and an alignment class.
+- The export target is "readable offline", not "an HTML template for a documentation site".
 
-## 0.3 的变化
+## Changes in 0.3
 
-0.3 把 v0.2 之后的所有工作合成一个版本：front matter、脚注（多段/列表保真 + 回链）、定义列表（嵌套块）、GitHub alerts、标题锚点与目录（可更新）、复制标题锚点、段落内图片、绝对路径 / `file://` 图片、图片尺寸与对齐（像素/百分比）、链接包图片、行内上下标/高亮/插入线、Emoji 短代码、任务框点击与键盘操作、隐藏 HTML 注释、表格单元格 `<br>`、语义化嵌套列表导出、编辑命令、拖拽图片、列表续行，以及 26 种代码高亮语言。
+0.3 rolls all the work since v0.2 into one release: front matter, footnotes (multi-paragraph/list fidelity + backlinks), definition lists (nested blocks), GitHub alerts, heading anchors and table of contents (updatable), copying heading anchors, images inside paragraphs, absolute path / `file://` images, image size and alignment (pixels/percentage), link-wrapped images, inline superscript/subscript/highlight/insert, Emoji shortcodes, task checkbox clicking and keyboard operation, hidden HTML comments, `<br>` in table cells, semantic nested list export, editing commands, dragged images, list continuation, and 26 code-highlighting languages.
 
-0.2 新增标签页、图片粘贴、文件监听；0.1 是首个可运行版本。
+0.2 added tabs, image pasting, and file watching; 0.1 was the first runnable version.
 
-## 明确不支持
+## Explicitly not supported
 
-- WYSIWYG 编辑。
-- 内联 HTML 渲染、脚本（`<br>` 除外）。
-- 数学公式、Mermaid 专门排版。
-- 缩写、citation、figure、grid table、多行表格单元格、跨列。
-- 预览内跨块选择、拖拽移动块。
-- PDF 导出、打印。
+- WYSIWYG editing.
+- Inline HTML rendering, scripts (`<br>` excepted).
+- Math formulas, dedicated Mermaid layout.
+- Abbreviations, citations, figures, grid tables, multi-line table cells, column spans.
+- Cross-block selection in preview, dragging blocks to move them.
+- PDF export, printing.
 
-## 后续候选（未排期）
+## Future candidates (unscheduled)
 
-只是候选，不是承诺：
+Candidates only, not commitments:
 
-- 数学公式（KaTeX 需要脚本或打包资源）、Mermaid（需要 WebView 或本地 JS 引擎）、完整内联 HTML 渲染（Avalonia 没有 HTML 渲染器）。
-- grid table、多行 / 跨列表格单元格、表格增删行列与对齐切换。
-- 通用属性 `{#id .class}`、缩写、citation、figure、smart punctuation。
-- 粘贴 HTML 转 Markdown、front matter 结构化编辑、图片 caption。
-- 打印 / PDF 导出、目录随编辑自动更新。
+- Math formulas (KaTeX needs scripts or bundled assets), Mermaid (needs a WebView or a local JS engine), full inline HTML rendering (Avalonia has no HTML renderer).
+- Grid tables, multi-line / spanning table cells, adding and removing table rows and columns and switching alignment.
+- Generic attributes `{#id .class}`, abbreviations, citations, figures, smart punctuation.
+- Pasting HTML converted to Markdown, structured front matter editing, image captions.
+- Printing / PDF export, table of contents updating automatically as you edit.

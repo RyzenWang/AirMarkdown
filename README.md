@@ -1,5 +1,7 @@
 # AirMarkdown
 
+**English** | [中文](README.zh-CN.md)
+
 Open a folder, write one `.md`, save it where it was.
 
 Source and preview sit side by side. There is no WYSIWYG. Remote images referenced by a document are downloaded over HTTPS; the app does not check for updates, phone home, or require an account.
@@ -45,7 +47,8 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 - A file changed outside the editor reloads itself while the buffer is clean; unsaved edits are kept.
 - Single-file HTML export: inline CSS, small images as base64, semantic nested lists, footnotes with backlinks, definition lists, alerts, heading ids, image sizes, no scripts.
 - Code highlighting covers 26 languages, including YAML, TOML, Rust, Go, Java, Kotlin, Swift, PHP, Ruby, C/C++, PowerShell and diff.
-- Chinese and English at runtime; light / dark / follow-system.
+- Chinese and English at runtime; light / dark.
+- Preview links open with left-click; right-click sends http/https/mailto links to the system browser.
 - A second launch forwards its file path to the running window.
 
 ## Shortcuts
@@ -159,7 +162,7 @@ Unhandled exceptions, and exceptions observed on abandoned tasks, are appended t
 - The IME preedit client and underline overlay are implemented; the full six-item manual IME matrix (Windows / Linux / macOS) has not been run. Please include platform, IME and steps in a report.
 - The portable Windows build is unsigned and has no file associations.
 - Local images may use relative paths, absolute paths or `file://`; `http/https` images are downloaded.
-- No separate high-contrast theme; light, dark and follow-system only.
+- No separate high-contrast theme; light and dark only.
 
 ## Data and privacy
 

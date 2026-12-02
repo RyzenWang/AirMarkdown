@@ -624,12 +624,7 @@ public sealed partial class MainWindow
 
     private void ToggleTheme()
     {
-        var next = _services.Settings.Theme switch
-        {
-            ThemeService.SystemMode => ThemeService.LightMode,
-            ThemeService.LightMode => ThemeService.DarkMode,
-            _ => ThemeService.SystemMode
-        };
+        var next = _services.Theme.IsDark ? ThemeService.LightMode : ThemeService.DarkMode;
         _services.SetTheme(next);
     }
 

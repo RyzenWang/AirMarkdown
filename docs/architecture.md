@@ -1,110 +1,112 @@
-# 架构
+# Architecture
 
-AirMarkdown 0.3 的目标很小：打开一个文件夹，写一个 `.md`，存回原处。所有设计都为这条路径服务，而不是做一个 Markdown IDE。
+**English** | [中文](architecture.zh-CN.md)
 
-## 分层
+AirMarkdown 0.3 has a small goal: open a folder, write one `.md`, save it back where it was. Every design decision serves that path rather than building a Markdown IDE.
+
+## Layering
 
 ```text
 AirMarkdown.sln
-├─ src/AirMarkdown.Core        Markdown 解析、块模型、文件读写、设置、草稿、HTML 导出
-├─ src/AirMarkdown.App         Avalonia 窗口、编辑器、预览、图标、主题、命令
+├─ src/AirMarkdown.Core        Markdown parsing, block model, file IO, settings, drafts, HTML export
+├─ src/AirMarkdown.App         Avalonia window, editor, preview, icons, theme, commands
 ├─ tests/AirMarkdown.Core.Tests
 └─ tests/AirMarkdown.App.Tests
 ```
 
-`Core` 不引用 Avalonia，可以独立测试。`App` 只做 UI 和交互。
+`Core` does not reference Avalonia and can be tested independently. `App` only handles UI and interaction.
 
-## 文档管线
+## Document pipeline
 
-1. `TextEditor.Text` 变化后，100 ms 去抖。
-2. `MarkdownParser` 用 Markdig 解析，按块拍平成 `MarkdownBlock` / `InlineRun`。
-3. `BlockDiff` 用前缀/后缀哈希找出变化的块。
-4. `ListBox` 只更新变化的块，配合 `VirtualizingStackPanel` 虚拟化。
-5. `PreviewFactory` 把块实例化为 Avalonia 控件。
+1. After `TextEditor.Text` changes, debounce for 100 ms.
+2. `MarkdownParser` parses with Markdig and flattens the document block by block into `MarkdownBlock` / `InlineRun`.
+3. `BlockDiff` uses prefix/suffix hashing to find the changed blocks.
+4. `ListBox` updates only the changed blocks, with `VirtualizingStackPanel` virtualization.
+5. `PreviewFactory` instantiates blocks as Avalonia controls.
 
-块模型保存 `Start` / `Length` / `Hash` / 标题层级 / 引用深度 / 列表深度 / 表格单元格等字段。预览不复制 Markdown 文本，编辑器仍是唯一数据源。
+The block model stores fields such as `Start` / `Length` / `Hash`, heading level, blockquote depth, list depth and table cells. The preview does not copy the Markdown text; the editor remains the only source of truth.
 
-### Markdown 扩展的拍平
+### Flattening Markdown extensions
 
-- front matter：Markdig 的 `YamlFrontMatterBlock` 变成一个 `FrontMatter` 块，预览画成元信息卡片，导出时跳过并用 `title:` 作为 HTML 标题。
-- 脚注：`FootnoteGroup` 里的每个 `Footnote` 变成 `FootnoteDefinition` 块（编号、正文），正文里的 `FootnoteLink` 变成 `FootnoteRef` 行内；回链忽略。
-- 定义列表：`DefinitionList` 拍平成 `DefinitionTerm` 和若干个 `DefinitionItem`，导出时再包回 `<dl>`。
-- GitHub alerts：`AlertBlock` 是带类型的引用，拍平时把 `AlertKind` 写到内部所有块上，并用 `AlertStart` / `AlertEnd` 标出首尾，预览据此只画一次标签和左边框。
-- 锚点：解析后统一把标题转成 GitHub 风格 slug，重名追加序号；`Outline` 一并保存锚点，供目录和导出使用。
-- HTML 注释：块级和行内注释直接丢弃，不进入块模型。
-- 行内扩展：上标 / 下标 / 高亮 / 插入线直接拍平成 `InlineRun` 上的布尔标记；Emoji 短代码由 Markdig 转成普通字符。
-- 图片属性：图片后面紧跟的 `{width=… height=… align=…}` 在拍平时从文本里摘出来，挂到图片 run / 块上。
-- 嵌套保真：脚注里的额外段落、列表，以及定义项下的列表，都作为 `FootnoteContinuation` / `DefinitionContinuation` 块留在原来的容器里，而不是掉到顶层。
-- 导出：`HtmlWriter` 按块顺序维护列表、定义列表、脚注、alert 的打开 / 关闭状态，输出语义化嵌套 `<ul>` / `<ol>`、跨块的 `<li>` / `<dd>` 和脚注回链。
+- front matter: Markdig's `YamlFrontMatterBlock` becomes a `FrontMatter` block; the preview draws it as a metadata card, and export skips it and uses `title:` as the HTML title.
+- Footnotes: each `Footnote` in a `FootnoteGroup` becomes a `FootnoteDefinition` block (number, body), and a `FootnoteLink` in the body becomes an inline `FootnoteRef`; backlinks are ignored.
+- Definition lists: `DefinitionList` is flattened into a `DefinitionTerm` and several `DefinitionItem` blocks, then wrapped back into `<dl>` on export.
+- GitHub alerts: `AlertBlock` is a typed blockquote; flattening writes `AlertKind` onto every block inside it and marks the first and last with `AlertStart` / `AlertEnd`, so the preview draws the label and left border only once.
+- Anchors: after parsing, headings are uniformly converted to GitHub-style slugs, with a number appended for duplicates; `Outline` stores the anchors as well, for the table of contents and export.
+- HTML comments: block-level and inline comments are dropped outright and never enter the block model.
+- Inline extensions: superscript / subscript / highlight / insert are flattened directly into boolean flags on `InlineRun`; Emoji shortcodes are converted to ordinary characters by Markdig.
+- Image attributes: a `{width=… height=… align=…}` immediately after an image is pulled out of the text during flattening and attached to the image run / block.
+- Nested fidelity: extra paragraphs and lists inside footnotes, and lists under definition items, stay in their original container as `FootnoteContinuation` / `DefinitionContinuation` blocks instead of falling to the top level.
+- Export: `HtmlWriter` maintains the open/closed state of lists, definition lists, footnotes and alerts in block order, and emits semantic nested `<ul>` / `<ol>`, cross-block `<li>` / `<dd>` and footnote backlinks.
 
-## 文件保存
+## File saving
 
-- `DocumentFile` 检测 BOM、UTF-8 / UTF-16、CRLF / LF。
-- 保存先写同目录临时文件，再原子替换；失败时原位写入并保留 `.bak`。
-- 10 MB 以上只读打开，避免不可控卡顿。
-- `DraftStore` 每 5 秒保存未提交草稿，崩溃后可恢复。
-- 设置文件同样原子写；损坏时尝试 `.bak`。
+- `DocumentFile` detects BOM, UTF-8 / UTF-16, and CRLF / LF.
+- Saving first writes a temporary file in the same directory, then replaces atomically; on failure it writes in place and keeps a `.bak`.
+- Files over 10 MB open read-only to avoid unpredictable stalls.
+- `DraftStore` saves uncommitted drafts every 5 seconds so they can be recovered after a crash.
+- Settings files use the same atomic write; if corrupted, `.bak` is tried.
 
-## 远程图片
+## Remote images
 
-1. 相对路径按文档目录解析。
-2. GitHub raw / blob 地址先用 `LocalImageMirror` 找文档附近同名仓库的本地副本。
-3. 其余 `http/https` 图片由 `RemoteImageLoader` 通过 HTTPS 下载，按 URL 内存缓存。
-4. 失败保留占位符与 URL；网络请求可取消，20 秒超时，最大 24 MB。
+1. Relative paths resolve against the document's directory.
+2. For GitHub raw / blob URLs, `LocalImageMirror` first looks for a local copy in a same-named repository near the document.
+3. Other `http/https` images are downloaded over HTTPS by `RemoteImageLoader` and cached in memory by URL.
+4. On failure the placeholder and URL are kept; requests are cancellable, with a 20-second timeout and a 24 MB maximum.
 
-图片统一放入 380 px 高的展示舞台，异步解码只替换内容，不改变块高度，避免滚动中布局跳动。
+All images go into a 380 px-high display stage; asynchronous decoding only replaces the content without changing block height, avoiding layout jumps while scrolling.
 
-## 多标签
+## Multiple tabs
 
-- 每个标签持有自己的 `TextDocument`，撤销栈、光标和滚动位置随切换保留。
-- 窗口字段（`_path`、`_dirty`、编码…）是当前标签的镜像，切换前 `CaptureActiveTab()` 写回。
-- 同一文件重复打开切到已有标签；空白未命名缓冲被新文件复用。
-- `Ctrl+T` 新建、`Ctrl+W` 关闭、`Ctrl+Tab` 轮换；关闭最后一个标签留一个空标签。
+- Each tab holds its own `TextDocument`; undo stack, caret and scroll position survive switches.
+- Window fields (`_path`, `_dirty`, encoding…) mirror the active tab; `CaptureActiveTab()` writes them back before a switch.
+- Opening the same file again switches to its existing tab; an empty unnamed buffer is reused by a new file.
+- `Ctrl+T` creates a tab, `Ctrl+W` closes one, `Ctrl+Tab` cycles; closing the last tab leaves one empty tab.
 
-## 图片粘贴与文件监听
+## Image pasting and file watching
 
-- `Ctrl+V`：剪贴板有图片时写入文档旁 `assets/pasted-<时间戳>.png`，插入相对链接；文本走原有粘贴路径。命名规则在 `Core/Files/PastedImage`，可单测。
-- `FileChangeWatcher`（Core）：`FileSystemWatcher` + 400 ms 防抖，合并原子保存产生的多次事件；窗口在缓冲干净时静默重载，有未保存内容时保留编辑；保存后 1.5 s 内忽略自身事件。
+- `Ctrl+V`: when the clipboard has an image, write it to `assets/pasted-<timestamp>.png` beside the document and insert a relative link; text follows the existing paste path. The naming rule lives in `Core/Files/PastedImage` and is unit-testable.
+- `FileChangeWatcher` (Core): `FileSystemWatcher` plus a 400 ms debounce, merging the multiple events produced by an atomic save; the window silently reloads when the buffer is clean and keeps edits when there is unsaved content; it ignores its own events for 1.5 s after a save.
 
-## 编辑器与预览
+## Editor and preview
 
-- AvaloniaEdit 负责文本编辑、Markdown XSHD 高亮、查找替换。
-- 文件名为窗口居中，侧栏顺序固定为打开文件 / 打开文件夹 / 刷新。
-- 最近文件使用自绘 `Popup`，避免 Avalonia 12 + NativeAOT 的 `MenuFlyout` 崩溃。
-- 滚动同步只监听编辑器滚动事件；用户操作预览时暂停同步，不再抢回滚动位置。
-- 预览块按 `PreviewBlockView` 绑定上下文；主题切换时整体重建预览，规避动态资源类型问题。
+- AvaloniaEdit handles text editing, Markdown XSHD highlighting, and find and replace.
+- The file name is centered in the window; the sidebar order is fixed as open file / open folder / refresh.
+- Recent files use a custom-drawn `Popup`, avoiding the Avalonia 12 + NativeAOT `MenuFlyout` crash.
+- Scroll sync listens only to editor scroll events; when the user interacts with the preview, sync pauses and no longer takes the scroll position back.
+- Preview blocks bind their context through `PreviewBlockView`; theme switches rebuild the entire preview, avoiding dynamic resource type problems.
 
-## 视觉与图标
+## Visuals and icons
 
-- App icon A · `M↓`，512 PNG + 多尺寸 ICO。
-- 图标统一 24 viewBox、1.6 stroke；标题栏动作 17 px，侧栏/视图 16 px，窗口 14 px。
-- 主题 token 在 `Styles/Tokens.axaml`；深色/浅色只换 token。
-- `InkTertiary` 浅色 `#6F665A`、深色 `#9A9288`，提高小字可读性。
-- 视觉规格见 [design/ui-v0.2-spec.md](design/ui-v0.2-spec.md)。
+- App icon A · `M↓`, 512 PNG + multi-size ICO.
+- Icons uniformly use a 24 viewBox and 1.6 stroke; title bar actions 17 px, sidebar/view 16 px, window 14 px.
+- Theme tokens are in `Styles/Tokens.axaml`; dark/light only swaps tokens.
+- `InkTertiary` is `#6F665A` in light and `#9A9288` in dark, improving small-text readability.
+- For the visual specification, see [design/ui-v0.2-spec.md (Chinese)](design/ui-v0.2-spec.md).
 
-## 平台
+## Platform
 
-- Windows：自定义标题栏，`WindowDecorations.BorderOnly`；文件夹选择走 shell `SHBrowseForFolder`。
-- macOS / Linux：仍走 Avalonia `StorageProvider`。
-- 字体：UI 字体优先 `Inter` / 系统 CJK；代码字体内嵌 JetBrains Mono。
-- 文件关联只由安装包声明；便携版不写注册表。
+- Windows: custom title bar, `WindowDecorations.BorderOnly`; folder selection goes through the shell's `SHBrowseForFolder`.
+- macOS / Linux: still use Avalonia `StorageProvider`.
+- Fonts: the UI font prefers `Inter` / system CJK; the code font embeds JetBrains Mono.
+- File associations are declared only by the installer; the portable build does not write the registry.
 
-## 稳定性与日志
+## Stability and logging
 
-- 主题切换、ToolTip、最近文件、文件夹选择都做过 NativeAOT 实机验证。
-- Avalonia `ToolTip` 在 NativeAOT 下打开 Popup 会抛 `InvalidCastException`（悬停标签关闭按钮即可复现），因此所有悬停提示改为窗口内 `Canvas` 气泡 `HoverTip`，不再调用 `ToolTip`。
-- 未处理异常、未观察 Task 异常、UI 线程异常写入 `%APPDATA%\AirMarkdown\error.log`，包含方法名。
-- 无遥测、无更新检查、无后台服务；远程图片是唯一网络请求。
+- Theme switching, ToolTip, recent files and folder selection have all been verified on real machines under NativeAOT.
+- Avalonia `ToolTip` throws `InvalidCastException` when it opens a Popup under NativeAOT (reproducible by hovering the tab close button), so all hover tips now use an in-window `Canvas` bubble, `HoverTip`, and `ToolTip` is no longer called.
+- Unhandled exceptions, unobserved Task exceptions and UI thread exceptions are written to `%APPDATA%\AirMarkdown\error.log`, including the method name.
+- No telemetry, no update checks, no background service; remote images are the only network request.
 
-## 性能与取舍
+## Performance and tradeoffs
 
-- AOT + Trim，win-x64 便携包 18.7 MiB。
-- 空状态冷启动首窗 162 ms，1.2 MB 文档首屏 277 ms（详见 [performance.md](performance.md)）。
-- 没有实现完整 WYSIWYG、PDF 导出、跨块选择；这些属于后续版本。
+- AOT + Trim; the win-x64 portable package is 18.7 MiB.
+- Cold start to the first window in the empty state is 162 ms, and the first screen of a 1.2 MB document is 277 ms (see [performance.md](performance.md) for details).
+- Full WYSIWYG, PDF export and cross-block selection are not implemented; they belong to later versions.
 
-## 测试
+## Testing
 
-- Core 155 个：解析、语法扩展（front matter、脚注、定义列表、alerts、锚点、注释、行内样式、图片属性）、示例文档覆盖率、文件读写、设置/草稿、HTML 导出（嵌套列表、脚注回链）、远程图片镜像、自然排序、图片粘贴命名、文件监听、代码高亮。
-- App 29 个：headless 渲染、主题切换、滚动、最近文件、窄窗口、设置/帮助/关于、标题居中、多标签、扩展块渲染、目录插入/更新、锚点、任务框写回与键盘焦点、列表续行与标题命令、悬停提示。
-- 共 184 个 xUnit 测试。
-- 渲染测试的截图写入 `artifacts/screenshots/`；常规 `dotnet test` 不改工作区。要刷新 `docs/images/mainwindow.png`，先设 `AIRMARKDOWN_UPDATE_DOCS=1` 再跑 App 测试，然后 review 图片再提交。
+- Core 155 tests: parsing; syntax extensions (front matter, footnotes, definition lists, alerts, anchors, comments, inline styles, image attributes); sample document coverage; file I/O; settings/drafts; HTML export (nested lists, footnote backlinks); remote image mirroring; natural sort; pasted image naming; file watching; code highlighting.
+- App 30 tests: headless rendering, theme switching (light/dark only), scrolling, recent files, narrow windows, settings/help/about, centered title, multiple tabs, extension block rendering, table of contents insertion/update, anchors, task checkbox write-back and keyboard focus, list continuation and heading commands, hover tips.
+- 185 xUnit tests in total.
+- Render-test screenshots are written to `artifacts/screenshots/`; a normal `dotnet test` does not modify the workspace. To refresh `docs/images/mainwindow.png`, set `AIRMARKDOWN_UPDATE_DOCS=1` before running the App tests, then review the image before committing.
