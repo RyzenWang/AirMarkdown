@@ -825,6 +825,46 @@ public sealed class MainWindowRenderTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task TableCommandsEditRowsAndColumns()
+    {
+        var path = Path.Combine(_root, "table.md");
+        File.WriteAllText(path, "| A | B |\n| --- | --- |\n| 1 | 2 |\n");
+
+        var services = new AppServices(Path.Combine(_root, "settings-table"), Path.Combine(_root, "drafts-table"));
+        var window = new MainWindow(services, CommandLineOptions.Parse([])) { Width = 900, Height = 700 };
+        window.Show();
+        await window.OpenFileForTestAsync(path);
+        await Task.Delay(300);
+        Dispatcher.UIThread.RunJobs();
+
+        var editor = window.EditorForTest;
+        editor.CaretOffset = editor.Text.IndexOf("| 1 |", StringComparison.Ordinal) + 2;
+
+        var addRow = typeof(MainWindow).GetMethod(
+            "AddTableRow",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var addColumn = typeof(MainWindow).GetMethod(
+            "AddTableColumn",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var cycle = typeof(MainWindow).GetMethod(
+            "CycleTableAlignment",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+
+        addRow.Invoke(window, null);
+        Assert.Contains("|  |  |", editor.Text);
+
+        editor.CaretOffset = editor.Text.IndexOf("| A |", StringComparison.Ordinal) + 2;
+        addColumn.Invoke(window, null);
+        Assert.Contains("|  | A | B |", editor.Text);
+
+        cycle.Invoke(window, null);
+        Assert.Contains("| :--- | --- | --- |", editor.Text);
+
+        window.Close();
+        services.Dispose();
+    }
+
+    [AvaloniaFact]
     public async Task TableOfContentsAutoUpdates()
     {
         var path = Path.Combine(_root, "toc-auto.md");

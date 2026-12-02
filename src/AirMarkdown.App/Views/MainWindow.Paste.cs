@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media.Imaging;
 using AirMarkdown.App.Services;
+using AirMarkdown.Core.Documents;
 using AirMarkdown.Core.Files;
 
 namespace AirMarkdown.App.Views;
@@ -38,6 +39,11 @@ public sealed partial class MainWindow
             var text = await clipboard.TryGetTextAsync();
             if (!string.IsNullOrEmpty(text))
             {
+                if (HtmlPasteConverter.LooksLikeHtml(text))
+                {
+                    text = HtmlPasteConverter.Convert(text);
+                }
+
                 InsertPastedText(text);
             }
         }

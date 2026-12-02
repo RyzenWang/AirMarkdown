@@ -197,6 +197,50 @@ public sealed class MarkdownExtensionsTests
     }
 
     [Fact]
+    public void SmartyPantsConvertsQuotesAndDashes()
+    {
+        var block = Assert.Single(Parse("\"Hello\" -- world...\n").Blocks);
+        var text = string.Concat(block.Inlines.Select(run => run.Text));
+
+        Assert.Contains("“Hello”", text);
+        Assert.Contains("–", text);
+        Assert.Contains("…", text);
+    }
+
+    [Fact]
+    public void HeadingGenericAttributesSetAnchorAndClasses()
+    {
+        var document = Parse("## Custom title {#my-id .wide .accent}\n");
+        var heading = Assert.Single(document.Blocks);
+
+        Assert.Equal(BlockKind.Heading, heading.Kind);
+        Assert.Equal("my-id", heading.Anchor);
+        Assert.Equal(["wide", "accent"], heading.CssClasses);
+        Assert.DoesNotContain("{#my-id", heading.HeadingText);
+    }
+
+    [Fact]
+    public void GridTablesParseAsTables()
+    {
+        const string source = """
+            +-------+-------+
+            | A     | B     |
+            +=======+=======+
+            | one   | two   |
+            | three | four  |
+            +-------+-------+
+            """;
+        var table = Assert.Single(Parse(source + "\n").Blocks);
+
+        Assert.Equal(BlockKind.Table, table.Kind);
+        Assert.Equal(2, table.Rows.Count);
+        Assert.Equal("A", table.Rows[0].Cells[0].Text);
+        Assert.Contains("one", table.Rows[1].Cells[0].Text);
+        Assert.Contains("three", table.Rows[1].Cells[0].Text);
+        Assert.Contains("four", table.Rows[1].Cells[1].Text);
+    }
+
+    [Fact]
     public void FrontMatterSpanCoversDelimiters()
     {
         const string source = "---\ntitle: A\n---\n\n# H\n";

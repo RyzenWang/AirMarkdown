@@ -188,6 +188,12 @@ public sealed record MarkdownBlock
     /// <summary>URL fragment of a heading, without the leading '#'.</summary>
     public string? Anchor { get; init; }
 
+    /// <summary>Explicit id from a generic attribute <c>{#custom-id}</c>; wins over the slug.</summary>
+    public string? CustomAnchor { get; init; }
+
+    /// <summary>Classes from generic attributes <c>{.class}</c>.</summary>
+    public IReadOnlyList<string> CssClasses { get; init; } = [];
+
     /// <summary>One-based footnote number; zero for everything else.</summary>
     public int FootnoteNumber { get; init; }
 

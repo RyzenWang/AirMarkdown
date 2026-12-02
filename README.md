@@ -48,7 +48,11 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 - `Ctrl+V` with an image on the clipboard writes `assets/pasted-<timestamp>.png` beside the document and links it; dropped image files are linked the same way.
 - Save: atomic write, original encoding and newline preserved, external-change prompt, unsaved prompt, a draft every 5 seconds, crash-draft recovery.
 - A file changed outside the editor reloads itself while the buffer is clean; unsaved edits are kept.
-- Single-file HTML export: inline CSS, small images as base64, semantic nested lists, footnotes with backlinks, definition lists, alerts, heading ids, image sizes, no scripts.
+- Single-file HTML export: inline CSS, small images as base64 (or every image with the setting), semantic nested lists, footnotes with backlinks, definition lists, alerts, heading ids, image sizes, no scripts.
+- Grid tables with multi-line cells; `Alt+Enter` / `Alt+Backspace` add/remove rows, `Alt+Right` / `Alt+Left` add/remove columns, `Alt+A` cycles alignment.
+- Pasting HTML from a browser converts headings, emphasis, links, code blocks and lists to Markdown.
+- Heading generic attributes `{#custom-id .class}` and smart punctuation (quotes, dashes, ellipses).
+- `Ctrl+P` opens a print/PDF view in the default browser.
 - Code highlighting covers 26 languages, including YAML, TOML, Rust, Go, Java, Kotlin, Swift, PHP, Ruby, C/C++, PowerShell and diff.
 - Chinese and English at runtime; light / dark.
 - Preview links open on left-click: http/https/mailto go to the system browser, relative Markdown files open inside the app, other relative files go to the system application, and `#anchors` scroll.

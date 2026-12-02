@@ -6,6 +6,7 @@ using Markdig.Extensions.Alerts;
 using Markdig.Extensions.DefinitionLists;
 using Markdig.Extensions.EmphasisExtras;
 using Markdig.Extensions.Footnotes;
+using Markdig.Extensions.SmartyPants;
 using Markdig.Extensions.Tables;
 using Markdig.Extensions.TaskLists;
 using Markdig.Extensions.Yaml;
@@ -33,9 +34,11 @@ public sealed class MarkdownParser
                 EmphasisExtraOptions.Marked |
                 EmphasisExtraOptions.Inserted)
             .UsePipeTables()
+            .UseGridTables()
             .UseTaskLists()
             .UseAutoLinks()
             .UseEmojiAndSmiley()
+            .UseSmartyPants()
             .UseAlertBlocks()
             .UseFootnotes()
             .UseDefinitionLists()
@@ -335,6 +338,7 @@ public sealed class MarkdownParser
     private static void AddHeading(HeadingBlock heading, int quoteDepth, ListContext? list, FlattenContext context)
     {
         var runs = FlattenInlines(heading.Inline);
+        var (customAnchor, cssClasses) = ExtractHeadingAttributes(runs);
         var block = new MarkdownBlock
         {
             Kind = BlockKind.Heading,
@@ -345,9 +349,61 @@ public sealed class MarkdownParser
             ListDepth = list?.Depth ?? 0,
             Inlines = runs,
             HeadingText = BlockText.ToPlainText(runs),
-            HasInlineHtml = HasInlineHtmlRuns(runs)
+            HasInlineHtml = HasInlineHtmlRuns(runs),
+            CustomAnchor = customAnchor,
+            CssClasses = cssClasses
         };
         Add(context, block);
+    }
+
+    private static (string? CustomAnchor, IReadOnlyList<string> Classes) ExtractHeadingAttributes(List<InlineRun> runs)
+    {
+        var text = string.Concat(runs.Select(run => run.Text));
+        var match = System.Text.RegularExpressions.Regex.Match(
+            text,
+            @"\s*\{([#.][^}]*)\}\s*$",
+            System.Text.RegularExpressions.RegexOptions.None,
+            TimeSpan.FromMilliseconds(100));
+        if (!match.Success)
+        {
+            return (null, []);
+        }
+
+        string? id = null;
+        var classes = new List<string>();
+        foreach (var token in match.Groups[1].Value.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (token.StartsWith('#') && token.Length > 1)
+            {
+                id = token[1..];
+            }
+            else if (token.StartsWith('.') && token.Length > 1)
+            {
+                classes.Add(token[1..]);
+            }
+        }
+
+        if (id is null && classes.Count == 0)
+        {
+            return (null, []);
+        }
+
+        var remaining = match.Length;
+        for (var i = runs.Count - 1; i >= 0 && remaining > 0; i--)
+        {
+            var run = runs[i];
+            var take = Math.Min(remaining, run.Text.Length);
+            runs[i] = run with { Text = run.Text[..^take] };
+            remaining -= take;
+        }
+
+        if (runs.Count > 0)
+        {
+            var last = runs[^1];
+            runs[^1] = last with { Text = last.Text.TrimEnd() };
+        }
+
+        return (id, classes);
     }
 
     private static void AddParagraph(
@@ -824,6 +880,24 @@ public sealed class MarkdownParser
                     });
                     break;
 
+                case SmartyPant pant:
+                    runs.Add(NewRun(InlineKind.Text, pant.Type switch
+                    {
+                        SmartyPantType.LeftDoubleQuote => "“",
+                        SmartyPantType.RightDoubleQuote => "”",
+                        SmartyPantType.DoubleQuote => "”",
+                        SmartyPantType.LeftQuote => "‘",
+                        SmartyPantType.RightQuote => "’",
+                        SmartyPantType.Quote => "’",
+                        SmartyPantType.LeftAngleQuote => "«",
+                        SmartyPantType.RightAngleQuote => "»",
+                        SmartyPantType.Ellipsis => "…",
+                        SmartyPantType.Dash2 => "–",
+                        SmartyPantType.Dash3 => "—",
+                        _ => string.Empty
+                    }, style));
+                    break;
+
                 case HtmlInline html:
                     // Comments never render in HTML; showing the source would just add noise.
                     if (html.Tag.StartsWith("<!--", StringComparison.Ordinal))
@@ -1068,7 +1142,9 @@ public sealed class MarkdownParser
                 continue;
             }
 
-            var slug = Slug(blocks[i].HeadingText);
+            var slug = !string.IsNullOrWhiteSpace(blocks[i].CustomAnchor)
+                ? blocks[i].CustomAnchor!
+                : Slug(blocks[i].HeadingText);
             if (used.TryGetValue(slug, out var count))
             {
                 used[slug] = count + 1;

@@ -500,6 +500,7 @@ public static class HtmlExporter
         var style = block.ListDepth > 0
             ? $" style=\"--list-depth:{Math.Min(block.ListDepth, 12)}\""
             : string.Empty;
+        classes.AddRange(block.CssClasses);
         var classAttribute = string.Join(' ', classes);
 
         switch (block.Kind)

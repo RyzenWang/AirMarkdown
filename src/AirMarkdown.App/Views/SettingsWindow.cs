@@ -20,6 +20,7 @@ public sealed class SettingsWindow : Window
     private readonly NumericUpDown _fontSize;
     private readonly CheckBox _lineNumbers;
     private readonly CheckBox _wordWrap;
+    private readonly CheckBox _embedExportImages;
     private readonly CheckBox _restoreLastFile;
 
     internal SettingsWindow(AppServices services)
@@ -111,6 +112,15 @@ public sealed class SettingsWindow : Window
             services.SaveSettings();
         };
         content.Children.Add(_wordWrap);
+
+        _embedExportImages = Check("L.EmbedExportImages");
+        _embedExportImages.IsChecked = services.Settings.EmbedExportImages;
+        _embedExportImages.Click += (_, _) =>
+        {
+            services.Settings.EmbedExportImages = _embedExportImages.IsChecked == true;
+            services.SaveSettings();
+        };
+        content.Children.Add(_embedExportImages);
 
         content.Children.Add(SectionLabel("L.Behavior", topMargin: 22));
         _restoreLastFile = Check("L.RestoreLastFile");

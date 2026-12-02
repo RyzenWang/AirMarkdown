@@ -838,6 +838,47 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// Exports a temporary HTML copy and hands it to the default browser, whose print dialog
+    /// can also save a PDF. This avoids bundling a PDF renderer in the AOT build.
+    /// </summary>
+    private async Task PrintAsync()
+    {
+        try
+        {
+            if (_document.Blocks.Count == 0)
+            {
+                return;
+            }
+
+            var documentDirectory = _path is not null ? Path.GetDirectoryName(_path) : _folder;
+            var target = Path.Combine(Path.GetTempPath(), "AirMarkdown-print.html");
+            var text = _editor.Text;
+            var language = _services.Localization.Language;
+            var fallback = _path is null ? "untitled" : Path.GetFileNameWithoutExtension(_path);
+            var result = await Task.Run(() =>
+            {
+                var fresh = _parser.Parse(text);
+                return HtmlExporter.Export(
+                    fresh,
+                    new HtmlExportOptions(
+                        fallback,
+                        language,
+                        documentDirectory ?? Directory.GetCurrentDirectory(),
+                        Path.GetDirectoryName(target)!,
+                        long.MaxValue));
+            });
+
+            await File.WriteAllTextAsync(target, result.Html, new System.Text.UTF8Encoding(false));
+            AppServices.OpenExternalPath(target);
+            SetStatusMessage(_services.Localization.T("L.PrintOpened"), success: true);
+        }
+        catch (Exception exception)
+        {
+            SetStatusMessage(exception.Message, success: false);
+        }
+    }
+
     private async Task ExportHtmlAsync()
     {
         try
@@ -886,7 +927,8 @@ public sealed partial class MainWindow
                         fallback,
                         language,
                         documentDirectory ?? Directory.GetCurrentDirectory(),
-                        outputDirectory));
+                        outputDirectory,
+                        _services.Settings.EmbedExportImages ? long.MaxValue : 5L * 1024 * 1024));
             });
 
             await File.WriteAllTextAsync(target, result.Html, new System.Text.UTF8Encoding(false));

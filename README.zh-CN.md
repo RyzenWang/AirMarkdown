@@ -48,7 +48,11 @@ macOS、Linux、Windows arm64 的产物没有在本地构建或启动验证，�
 - 剪贴板是图片时，`Ctrl+V` 会在文档旁写入 `assets/pasted-<时间戳>.png` 并插入链接；拖入图片文件也会按同样方式插入。
 - 保存：原子写；保留原编码与换行；外部修改提示；未保存提示；每 5 秒草稿；崩溃草稿恢复。
 - 文件在编辑器外被改动且缓冲区干净时自动重载；有未保存内容时保留编辑。
-- 单文件 HTML 导出：内联 CSS，小图片 base64，语义化嵌套列表、脚注及回链、定义列表、alerts、标题 id、图片尺寸，无脚本。
+- 单文件 HTML 导出：内联 CSS，小图片 base64（可在设置里改为内嵌全部图片），语义化嵌套列表、脚注及回链、定义列表、alerts、标题 id、图片尺寸，无脚本。
+- grid table 和多行单元格；`Alt+Enter` / `Alt+Backspace` 增删行，`Alt+Right` / `Alt+Left` 增删列，`Alt+A` 切换对齐。
+- 从浏览器粘贴 HTML 时会把标题、强调、链接、代码块和列表转换成 Markdown。
+- 标题通用属性 `{#custom-id .class}` 和 smart punctuation（引号、破折号、省略号）。
+- `Ctrl+P` 用默认浏览器打开打印 / PDF 视图。
 - 代码高亮覆盖 26 种语言，包括 YAML、TOML、Rust、Go、Java、Kotlin、Swift、PHP、Ruby、C/C++、PowerShell、diff。
 - 中英即时切换；浅色 / 深色。
 - 预览里的链接左键打开：http/https/mailto 交给系统浏览器，相对路径的 Markdown 文件在应用内打开，其他相对文件交给系统程序，`#锚点` 滚动到对应位置。

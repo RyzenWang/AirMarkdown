@@ -8,6 +8,10 @@
 - 图片 title(`![alt](src "caption")`)显示为图注,并导出到 `<figcaption>`。
 - 支持内联 `<mark>`、`<sub>`、`<sup>`、`<kbd>`、`<u>`、`<s>` / `<del>` 子集。
 - 预览里指向 PDF、图片等非 Markdown 文件的相对链接会交给系统默认程序打开。
+- 表格支持增删行列（`Alt+Enter` / `Alt+Backspace`、`Alt+Right` / `Alt+Left`）和对齐切换（`Alt+A`），并支持 grid table 与多行单元格。
+- 从浏览器粘贴 HTML 会转换成 Markdown（标题、强调、链接、代码块、列表）。
+- 标题支持通用属性 `{#id .class}`；smart punctuation 会转换引号、破折号和省略号。
+- `Ctrl+P` 在浏览器里打开打印 / PDF 视图；设置里可以选择把全部图片内嵌进 HTML 导出。
 - 修复窗口最大化后的还原图标形状。
 - 移除“跟随系统”主题，只保留浅色和深色；旧设置里的 `System` 自动归为浅色。
 - 修复预览里左键点击链接没有打开浏览器的问题（`SelectableTextBlock` 把指针事件标记为已处理后，链接回调收不到事件）。

@@ -26,6 +26,33 @@ public sealed partial class MainWindow
                    (OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Meta));
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
 
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+        {
+            switch (e.Key)
+            {
+                case Key.Enter:
+                    e.Handled = true;
+                    AddTableRow();
+                    return;
+                case Key.Back:
+                    e.Handled = true;
+                    RemoveTableRow();
+                    return;
+                case Key.Right:
+                    e.Handled = true;
+                    AddTableColumn();
+                    return;
+                case Key.Left:
+                    e.Handled = true;
+                    RemoveTableColumn();
+                    return;
+                case Key.A:
+                    e.Handled = true;
+                    CycleTableAlignment();
+                    return;
+            }
+        }
+
         if (ctrl)
         {
             switch (e.Key)
@@ -66,6 +93,10 @@ public sealed partial class MainWindow
                 case Key.S:
                     e.Handled = true;
                     _ = SaveAsync(saveAs: false);
+                    return;
+                case Key.P:
+                    e.Handled = true;
+                    _ = PrintAsync();
                     return;
                 case Key.W:
                     e.Handled = true;

@@ -23,7 +23,9 @@ Parsing uses Markdig, with these extensions enabled: `EmphasisExtras` (strikethr
 | Task lists | Yes (clickable) | Clicking the checkbox in preview directly changes `[ ]` / `[x]` in the source |
 | Fenced code blocks | Yes | Language lexer highlighting; copy button on hover |
 | Indented code blocks | Yes | Plain-text code blocks |
-| Tables (pipe tables) | Yes | Header row, left / center / right alignment, inline styles inside cells, `<br>` line breaks in cells; no column spans or multi-line cells |
+| Tables (pipe tables) | Yes | Header row, left / center / right alignment, inline styles, `<br>` in cells; `Alt+Enter` / `Alt+Backspace` add/remove rows, `Alt+Right` / `Alt+Left` add/remove columns, `Alt+A` cycles alignment |
+| Grid tables | Yes | Multi-line cells and per-column alignment; no column spans |
+| Pasting HTML | Yes | Headings, emphasis, links, code blocks and lists are converted to Markdown |
 | Horizontal rules | Yes | `---` / `***` / `___` |
 | Images (a paragraph with only one image) | Yes | 380 px display stage; supports `{width=… height=… align=…}` (width in pixels or a percentage), wrapping in a link, and an image title as the caption (`![alt](src "caption")`) |
 | Images (inline in a paragraph) | Yes | Inline thumbnail (max 24 px high by default, width/height can be set); falls back to the `▧ alt` placeholder when the file is not found |
@@ -99,6 +101,10 @@ Other languages are shown as plain text. Highlighting is a simple per-language l
 | `Ctrl+Shift+C` | Inline code |
 | `Ctrl+Shift+I` | Insert image (choose a file) |
 | `Ctrl+Shift+M` | Insert table |
+| `Alt+Enter` / `Alt+Backspace` | Add / remove table row |
+| `Alt+Right` / `Alt+Left` | Add / remove table column |
+| `Alt+A` | Cycle table alignment |
+| `Ctrl+P` | Print / PDF view in the browser |
 | `Ctrl+Shift+T` | Insert or update table of contents |
 | `Ctrl+Shift+A` | Copy heading anchor |
 
@@ -120,7 +126,7 @@ Pressing Enter in a list item continues the same marker; pressing Enter on an em
 
 ## 0.3.1 changes
 
-0.3.1 adds the format bar, sidebar file creation/rename/delete (`F2` / `Delete`), key/value front matter editing, automatic table-of-contents refresh, image titles as captions, the inline HTML subset, automatic opening of non-Markdown relative links, and light/dark-only theme switching.
+0.3.1 adds the format bar, sidebar file creation/rename/delete (`F2` / `Delete`), key/value front matter editing, automatic table-of-contents refresh, image titles as captions, the inline HTML subset, automatic opening of non-Markdown relative links, table editing and grid tables, HTML paste conversion, heading `{#id .class}`, smart punctuation, browser print/PDF and the embed-all-images export option, and light/dark-only theme switching.
 
 0.3 rolled all the work since v0.2 into one release: front matter, footnotes (multi-paragraph/list fidelity + backlinks), definition lists (nested blocks), GitHub alerts, heading anchors and table of contents (updatable), copying heading anchors, images inside paragraphs, absolute path / `file://` images, image size and alignment (pixels/percentage), link-wrapped images, inline superscript/subscript/highlight/insert, Emoji shortcodes, task checkbox clicking and keyboard operation, hidden HTML comments, `<br>` in table cells, semantic nested list export, editing commands, dragged images, list continuation, and 26 code-highlighting languages.
 
@@ -142,5 +148,5 @@ Candidates only, not commitments:
 - Math formulas (KaTeX needs scripts or bundled assets), Mermaid (needs a WebView or a local JS engine), full inline HTML rendering (Avalonia has no HTML renderer).
 - Grid tables, multi-line / spanning table cells, adding and removing table rows and columns and switching alignment.
 - Generic attributes `{#id .class}`, abbreviations, citations, figures, smart punctuation.
-- Pasting HTML converted to Markdown.
-- Printing / PDF export.
+- Abbreviations, citations and figures (smart punctuation is in).
+- Native PDF export (the browser print view is available via `Ctrl+P`).

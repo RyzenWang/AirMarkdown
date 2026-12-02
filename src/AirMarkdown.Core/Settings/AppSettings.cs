@@ -19,6 +19,9 @@ public sealed class AppSettings
 
     public bool WordWrap { get; set; } = true;
 
+    /// <summary>Embed every local image in the exported HTML, regardless of size.</summary>
+    public bool EmbedExportImages { get; set; }
+
     /// <summary>Share of the split view used by the editor, 0.25-0.75.</summary>
     public double SplitRatio { get; set; } = 0.5;
 

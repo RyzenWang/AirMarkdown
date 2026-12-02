@@ -23,7 +23,9 @@
 | 任务列表 | 是（可点击） | 预览里点勾选框会直接改源码里的 `[ ]` / `[x]` |
 | 围栏代码块 | 是 | 语言词法高亮；悬停显示复制按钮 |
 | 缩进代码块 | 是 | 纯文本代码块 |
-| 表格（管道表） | 是 | 表头、左 / 中 / 右对齐、单元格内行内样式、单元格里的 `<br>` 换行；不支持跨列和多行单元格 |
+| 表格（管道表） | 是 | 表头、左 / 中 / 右对齐、单元格内行内样式、单元格里的 `<br>` 换行；`Alt+Enter` / `Alt+Backspace` 增删行，`Alt+Right` / `Alt+Left` 增删列，`Alt+A` 切换对齐 |
+| grid table | 是 | 支持多行单元格和按列对齐；不支持跨列 |
+| 粘贴 HTML | 是 | 标题、强调、链接、代码块和列表会转换成 Markdown |
 | 分隔线 | 是 | `---` / `***` / `___` |
 | 图片（整段只有一张图） | 是 | 380 px 展示舞台；支持 `{width=… height=… align=…}`（宽度可用像素或百分比）、链接包裹，以及用图片 title 当图注（`![alt](src "图注")`） |
 | 图片（段落内嵌） | 是 | 行内缩略图（默认最高 24 px，可设 width/height）；找不到文件时退回 `▧ alt` 占位 |
@@ -99,6 +101,10 @@
 | `Ctrl+Shift+C` | 行内代码 |
 | `Ctrl+Shift+I` | 插入图片（选文件） |
 | `Ctrl+Shift+M` | 插入表格 |
+| `Alt+Enter` / `Alt+Backspace` | 增加 / 删除表格行 |
+| `Alt+Right` / `Alt+Left` | 增加 / 删除表格列 |
+| `Alt+A` | 切换表格列对齐 |
+| `Ctrl+P` | 用浏览器打开打印 / PDF 视图 |
 | `Ctrl+Shift+T` | 插入或更新目录 |
 | `Ctrl+Shift+A` | 复制标题锚点 |
 
@@ -120,7 +126,7 @@
 
 ## 0.3.1 的变化
 
-0.3.1 新增格式工具栏、侧栏新建/重命名/删除文件（`F2` / `Delete`）、front matter 键值编辑、目录随标题自动更新、图片 title 图注、内联 HTML 子集、非 Markdown 相对链接自动交给系统程序，以及只保留浅色/深色主题。
+0.3.1 新增格式工具栏、侧栏新建/重命名/删除文件（`F2` / `Delete`）、front matter 键值编辑、目录随标题自动更新、图片 title 图注、内联 HTML 子集、非 Markdown 相对链接自动交给系统程序、表格编辑与 grid table、HTML 粘贴转换、标题 `{#id .class}`、smart punctuation、浏览器打印/PDF 和导出内嵌全部图片选项，以及只保留浅色/深色主题。
 
 0.3 把 v0.2 之后的所有工作合成一个版本：front matter、脚注（多段/列表保真 + 回链）、定义列表（嵌套块）、GitHub alerts、标题锚点与目录（可更新）、复制标题锚点、段落内图片、绝对路径 / `file://` 图片、图片尺寸与对齐（像素/百分比）、链接包图片、行内上下标/高亮/插入线、Emoji 短代码、任务框点击与键盘操作、隐藏 HTML 注释、表格单元格 `<br>`、语义化嵌套列表导出、编辑命令、拖拽图片、列表续行，以及 26 种代码高亮语言。
 
@@ -131,7 +137,7 @@
 - WYSIWYG 编辑。
 - 完整内联 HTML 渲染、脚本（`<br>` 和上面的子集除外）。
 - 数学公式、Mermaid 专门排版。
-- 缩写、citation、figure、grid table、多行表格单元格、跨列。
+- 缩写、citation、figure、跨列、原生 PDF 生成。
 - 预览内跨块选择、拖拽移动块。
 - PDF 导出、打印。
 
@@ -142,5 +148,5 @@
 - 数学公式（KaTeX 需要脚本或打包资源）、Mermaid（需要 WebView 或本地 JS 引擎）、完整内联 HTML 渲染（Avalonia 没有 HTML 渲染器）。
 - grid table、多行 / 跨列表格单元格、表格增删行列与对齐切换。
 - 通用属性 `{#id .class}`、缩写、citation、figure、smart punctuation。
-- 粘贴 HTML 转 Markdown。
-- 打印 / PDF 导出。
+- 缩写、citation、figure（smart punctuation 已支持）。
+- 原生 PDF 导出（`Ctrl+P` 可用浏览器打印 / 另存 PDF）。
