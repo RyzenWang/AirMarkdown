@@ -93,7 +93,7 @@
 | `AirMarkdown-0.3.0-win-x64.zip`（本机 `pack.ps1`，未发布） | 18.75 MiB |
 | `AirMarkdown-0.3.1-win-x64.zip`（本机 `pack.ps1`，未发布） | 18.81 MiB |
 
-0.3.1 本机包由 SDK 10.0.404 的 NativeAOT 发布，19,724,618 字节，SHA-256 `6d71240d6b37e462d827dd890d982625af2a80c3f515c063fcb952e10415d98c`；解压四个文件，`--version` 输出 `AirMarkdown 0.3.1`，打开 `tests/Assets/sample.md`（104 块）首窗 381 ms、首屏 512 ms、峰值 159 MB。
+0.3.1 本机包由 SDK 10.0.404 的 NativeAOT 发布，19,724,623 字节，SHA-256 `22bc370fe9528acf48207ef86d198ccd5231363e1314e5a21c1a33bef8a1c7bc`；解压四个文件，`--version` 输出 `AirMarkdown 0.3.1`，打开 `tests/Assets/sample.md`（104 块）首窗 409 ms、首屏 539 ms、峰值 160 MB。重新打包会得到不同的 SHA（NativeAOT 产物和 zip 时间戳不是字节可复现的），大小可能相差几个字节。
 
 0.3.0 本机包由 SDK 10.0.404 的 NativeAOT 发布，19,655,963 字节，SHA-256 `b0797240bc464b11e6afc202b1705ecd420c8ee60fb243a1942d5b10dae39473`；解压四个文件，`--version` 输出 `AirMarkdown 0.3.0`。
 
