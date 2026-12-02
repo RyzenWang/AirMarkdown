@@ -25,6 +25,7 @@
 | 缩进代码块 | 是 | 纯文本代码块 |
 | 表格（管道表） | 是 | 表头、左 / 中 / 右对齐、单元格内行内样式、单元格里的 `<br>` 换行；`Alt+Enter` / `Alt+Backspace` 增删行，`Alt+Right` / `Alt+Left` 增删列，`Alt+A` 切换对齐 |
 | grid table | 是 | 支持多行单元格和按列对齐；不支持跨列 |
+| figure `^^^` | 是 | 保留图片和 caption；caption 导出为 `<figcaption>` |
 | 粘贴 HTML | 是 | 标题、强调、链接、代码块和列表会转换成 Markdown |
 | 分隔线 | 是 | `---` / `***` / `___` |
 | 图片（整段只有一张图） | 是 | 380 px 展示舞台；支持 `{width=… height=… align=…}`（宽度可用像素或百分比）、链接包裹，以及用图片 title 当图注（`![alt](src "图注")`） |
@@ -42,7 +43,7 @@
 
 支持：
 
-- 粗体、斜体、删除线、行内代码、链接、参考式链接 `[text][id]`、图片、自动链接（`https://...` 与 `<https://...>`）、脚注引用、缩写定义（`*[HTML]: Hyper Text Markup Language`）、smart punctuation、转义（`\*`、`\[`）、HTML 实体。
+- 粗体、斜体、删除线、行内代码、链接、参考式链接 `[text][id]`、图片、自动链接（`https://...` 与 `<https://...>`）、脚注引用、缩写定义（`*[HTML]: ...`）、citation（`""...""`）、smart punctuation、转义（`\*`、`\[`）、HTML 实体。
 - 上标 `^x^`、下标 `~x~`、高亮 `==x==`、插入线 `++x++`。
 - Emoji 短代码 `:smile:`、`:rocket:` 等（转换为对应字符）。
 - 链接 title 解析并显示为悬停提示，导出写入 `<a title="…">`。
@@ -51,7 +52,7 @@
 
 不支持：
 
-- 缩写、行内数学 `$...$`、citation。
+- 行内数学 `$...$`。
 
 ## 代码高亮
 
@@ -137,7 +138,7 @@
 - WYSIWYG 编辑。
 - 完整内联 HTML 渲染、脚本（`<br>` 和上面的子集除外）。
 - 数学公式、Mermaid 专门排版。
-- 缩写已支持；citation、figure、跨列和原生 PDF 生成未支持。
+- 跨列、原生 PDF 生成。
 - 预览内跨块选择、拖拽移动块。
 - PDF 导出、打印。
 
@@ -146,7 +147,4 @@
 只是候选，不是承诺：
 
 - 数学公式（KaTeX 需要脚本或打包资源）、Mermaid（需要 WebView 或本地 JS 引擎）、完整内联 HTML 渲染（Avalonia 没有 HTML 渲染器）。
-- grid table、多行 / 跨列表格单元格、表格增删行列与对齐切换。
-- 通用属性 `{#id .class}`、缩写、citation、figure、smart punctuation。
-- citation、figure。
 - 原生 PDF 导出（`Ctrl+P` 可用浏览器打印 / 另存 PDF）。

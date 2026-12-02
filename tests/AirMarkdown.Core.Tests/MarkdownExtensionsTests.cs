@@ -197,6 +197,25 @@ public sealed class MarkdownExtensionsTests
     }
 
     [Fact]
+    public void CitationTextSurvives()
+    {
+        var block = Assert.Single(Parse("A \"\"citation\"\" here\n").Blocks);
+        var text = string.Concat(block.Inlines.Select(run => run.Text));
+
+        Assert.Contains("citation", text);
+    }
+
+    [Fact]
+    public void FigureKeepsImageAndCaption()
+    {
+        var blocks = Parse("^^^\n![alt](image.png)\n^^^ A caption\n").Blocks;
+
+        var image = Assert.Single(blocks);
+        Assert.Equal(BlockKind.Image, image.Kind);
+        Assert.Equal("A caption", image.ImageTitle);
+    }
+
+    [Fact]
     public void AbbreviationsKeepExpansion()
     {
         var document = Parse("*[HTML]: Hyper Text Markup Language\n\nHTML text\n");

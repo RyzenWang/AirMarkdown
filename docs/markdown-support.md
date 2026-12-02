@@ -25,7 +25,7 @@ Parsing uses Markdig, with these extensions enabled: `EmphasisExtras` (strikethr
 | Indented code blocks | Yes | Plain-text code blocks |
 | Tables (pipe tables) | Yes | Header row, left / center / right alignment, inline styles, `<br>` in cells; `Alt+Enter` / `Alt+Backspace` add/remove rows, `Alt+Right` / `Alt+Left` add/remove columns, `Alt+A` cycles alignment |
 | Grid tables | Yes | Multi-line cells and per-column alignment; no column spans |
-| Pasting HTML | Yes | Headings, emphasis, links, code blocks and lists are converted to Markdown |
+| Figures `^^^` | Yes | The image and its caption are kept; the caption is exported as `<figcaption>` |
 | Horizontal rules | Yes | `---` / `***` / `___` |
 | Images (a paragraph with only one image) | Yes | 380 px display stage; supports `{width=… height=… align=…}` (width in pixels or a percentage), wrapping in a link, and an image title as the caption (`![alt](src "caption")`) |
 | Images (inline in a paragraph) | Yes | Inline thumbnail (max 24 px high by default, width/height can be set); falls back to the `▧ alt` placeholder when the file is not found |
@@ -42,7 +42,7 @@ Parsing uses Markdig, with these extensions enabled: `EmphasisExtras` (strikethr
 
 Supported:
 
-- Bold, italic, strikethrough, inline code, links, reference-style links `[text][id]`, images, autolinks (`https://...` and `<https://...>`), footnote references, abbreviations (`*[HTML]: Hyper Text Markup Language`), smart punctuation, escapes (`\*`, `\[`), HTML entities.
+- Bold, italic, strikethrough, inline code, links, reference-style links `[text][id]`, images, autolinks (`https://...` and `<https://...>`), footnote references, abbreviations (`*[HTML]: ...`), citations (`""...""`), smart punctuation, escapes (`\*`, `\[`), HTML entities.
 - Superscript `^x^`, subscript `~x~`, highlight `==x==`, insert `++x++`.
 - Emoji shortcodes such as `:smile:`, `:rocket:` (converted to the corresponding characters).
 - Link titles are parsed and shown as hover tooltips, and written to `<a title="…">` on export.
@@ -51,7 +51,7 @@ Supported:
 
 Not supported:
 
-- Abbreviations, inline math `$...$`, citations.
+- Inline math `$...$`.
 
 ## Code highlighting
 
@@ -137,7 +137,7 @@ Pressing Enter in a list item continues the same marker; pressing Enter on an em
 - WYSIWYG editing.
 - Full inline HTML rendering, scripts (`<br>` and the subset above excepted).
 - Math formulas, dedicated Mermaid layout.
-- Abbreviations, citations, figures, grid tables, multi-line table cells, column spans.
+- Column spans, native PDF generation.
 - Cross-block selection in preview, dragging blocks to move them.
 - PDF export, printing.
 
@@ -147,6 +147,4 @@ Candidates only, not commitments:
 
 - Math formulas (KaTeX needs scripts or bundled assets), Mermaid (needs a WebView or a local JS engine), full inline HTML rendering (Avalonia has no HTML renderer).
 - Grid tables, multi-line / spanning table cells, adding and removing table rows and columns and switching alignment.
-- Generic attributes `{#id .class}`, abbreviations, citations, figures, smart punctuation.
-- Citations and figures.
 - Native PDF export (the browser print view is available via `Ctrl+P`).

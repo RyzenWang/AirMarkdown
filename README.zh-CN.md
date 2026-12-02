@@ -51,7 +51,7 @@ macOS、Linux、Windows arm64 的产物没有在本地构建或启动验证，�
 - 单文件 HTML 导出：内联 CSS，小图片 base64（可在设置里改为内嵌全部图片），语义化嵌套列表、脚注及回链、定义列表、alerts、标题 id、图片尺寸，无脚本。
 - grid table 和多行单元格；`Alt+Enter` / `Alt+Backspace` 增删行，`Alt+Right` / `Alt+Left` 增删列，`Alt+A` 切换对齐。
 - 从浏览器粘贴 HTML 时会把标题、强调、链接、代码块和列表转换成 Markdown。
-- 标题通用属性 `{#custom-id .class}`、缩写定义（`*[HTML]: ...`）和 smart punctuation（引号、破折号、省略号）。
+- 标题通用属性 `{#custom-id .class}`、缩写定义（`*[HTML]: ...`）、citation（`""...""`）、figure（`^^^` 块）和 smart punctuation（引号、破折号、省略号）。
 - `Ctrl+P` 用默认浏览器打开打印 / PDF 视图。
 - 代码高亮覆盖 26 种语言，包括 YAML、TOML、Rust、Go、Java、Kotlin、Swift、PHP、Ruby、C/C++、PowerShell、diff。
 - 中英即时切换；浅色 / 深色。

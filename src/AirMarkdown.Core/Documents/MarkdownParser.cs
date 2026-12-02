@@ -6,6 +6,7 @@ using Markdig.Extensions.Alerts;
 using Markdig.Extensions.Abbreviations;
 using Markdig.Extensions.DefinitionLists;
 using Markdig.Extensions.EmphasisExtras;
+using Markdig.Extensions.Figures;
 using Markdig.Extensions.Footnotes;
 using Markdig.Extensions.SmartyPants;
 using Markdig.Extensions.Tables;
@@ -40,6 +41,8 @@ public sealed class MarkdownParser
             .UseAutoLinks()
             .UseEmojiAndSmiley()
             .UseSmartyPants()
+            .UseCitations()
+            .UseFigures()
             .UseAbbreviations()
             .UseAlertBlocks()
             .UseFootnotes()
@@ -84,6 +87,34 @@ public sealed class MarkdownParser
 
             case HeadingBlock heading:
                 AddHeading(heading, quoteDepth, list, context);
+                break;
+
+            case FigureCaption caption:
+                var captionRuns = FlattenInlines(caption.Inline);
+                if (captionRuns.Count == 0)
+                {
+                    break;
+                }
+
+                // A figure caption belongs to the image that preceded it; the export turns it
+                // into <figcaption> and the preview shows it under the image.
+                if (context.Blocks.Count > 0 &&
+                    context.Blocks[^1] is { Kind: BlockKind.Image, ImageTitle: null or "" } image)
+                {
+                    context.Blocks[^1] = image with { ImageTitle = BlockText.ToPlainText(captionRuns) };
+                    break;
+                }
+
+                Add(context, new MarkdownBlock
+                {
+                    Kind = BlockKind.Paragraph,
+                    Start = SpanStart(caption),
+                    Length = SpanLength(caption),
+                    QuoteDepth = quoteDepth,
+                    ListDepth = list?.Depth ?? 0,
+                    Inlines = captionRuns,
+                    HasInlineHtml = HasInlineHtmlRuns(captionRuns)
+                });
                 break;
 
             case ParagraphBlock paragraph:
