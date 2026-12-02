@@ -386,6 +386,7 @@ public sealed class MarkdownParser
                 IsLoose = list?.IsLoose ?? false,
                 ImageUrl = image.Url,
                 ImageAlt = image.Text,
+                ImageTitle = image.Title,
                 ImageLink = image.LinkUrl,
                 ImageWidth = image.ImageWidth,
                 ImageWidthPercent = image.ImageWidthPercent,
@@ -590,8 +591,67 @@ public sealed class MarkdownParser
             Flatten(container, runs, default);
         }
 
+        ApplyInlineHtmlTags(runs);
         ApplyImageAttributes(runs);
         return runs;
+    }
+
+    private static readonly HashSet<string> SupportedInlineTags =
+        new(StringComparer.OrdinalIgnoreCase) { "mark", "sub", "sup", "kbd", "u", "s", "del" };
+
+    /// <summary>
+    /// Turns paired inline HTML tags (&lt;mark&gt;, &lt;sub&gt;, &lt;sup&gt;, &lt;kbd&gt;,
+    /// &lt;u&gt;, &lt;s&gt;, &lt;del&gt;) into run styles. Unknown tags stay as text runs and
+    /// keep the "inline HTML is not rendered" hint.
+    /// </summary>
+    private static void ApplyInlineHtmlTags(List<InlineRun> runs)
+    {
+        var open = new List<string>();
+        for (var index = 0; index < runs.Count; index++)
+        {
+            var run = runs[index];
+            if (run.Kind != InlineKind.Html)
+            {
+                if (open.Count > 0)
+                {
+                    runs[index] = run with
+                    {
+                        Marked = run.Marked || open.Contains("mark"),
+                        Superscript = run.Superscript || open.Contains("sup"),
+                        Subscript = run.Subscript || open.Contains("sub"),
+                        Underline = run.Underline || open.Contains("u"),
+                        Strikethrough = run.Strikethrough || open.Contains("s") || open.Contains("del"),
+                        Keyboard = run.Keyboard || open.Contains("kbd")
+                    };
+                }
+
+                continue;
+            }
+
+            var tag = run.Text.Trim();
+            var closing = tag.StartsWith("</", StringComparison.Ordinal);
+            var name = tag.Trim('<', '>', '/').Split(' ', '\t')[0];
+            if (!SupportedInlineTags.Contains(name))
+            {
+                continue;
+            }
+
+            if (closing)
+            {
+                var last = open.LastIndexOf(name);
+                if (last >= 0)
+                {
+                    open.RemoveAt(last);
+                }
+            }
+            else if (!tag.EndsWith("/>", StringComparison.Ordinal))
+            {
+                open.Add(name);
+            }
+
+            runs.RemoveAt(index);
+            index--;
+        }
     }
 
     /// <summary>Attaches a trailing <c>{width=120 height=80 align=center}</c> to the image.</summary>
@@ -954,6 +1014,7 @@ public sealed class MarkdownParser
             .Append(block.Info).Append('|')
             .Append(block.ImageUrl).Append('|')
             .Append(block.ImageAlt).Append('|')
+            .Append(block.ImageTitle).Append('|')
             .Append(block.Text).Append('|')
             .Append(block.HeadingText).Append('|')
             .Append((int)block.Alert).Append('|')

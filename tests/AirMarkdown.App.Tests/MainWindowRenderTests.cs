@@ -825,6 +825,37 @@ public sealed class MainWindowRenderTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task TableOfContentsAutoUpdates()
+    {
+        var path = Path.Combine(_root, "toc-auto.md");
+        File.WriteAllText(path, "<!-- toc -->\n- [Old](#old)\n\n# One\n\n## Two\n");
+
+        var services = new AppServices(Path.Combine(_root, "settings-toc-auto"), Path.Combine(_root, "drafts-toc-auto"));
+        var window = new MainWindow(services, CommandLineOptions.Parse([])) { Width = 900, Height = 700 };
+        window.Show();
+        await window.OpenFileForTestAsync(path);
+        await Task.Delay(800);
+        Dispatcher.UIThread.RunJobs();
+
+        var editorField = typeof(MainWindow).GetField(
+            "_editor",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var editor = (AvaloniaEdit.TextEditor)editorField.GetValue(window)!;
+
+        Assert.DoesNotContain("[Old](#old)", editor.Text);
+        Assert.Contains("- [One](#one)", editor.Text);
+        Assert.Contains("  - [Two](#two)", editor.Text);
+
+        editor.Document.Insert(editor.Document.TextLength, "\n\n# Three\n");
+        await Task.Delay(800);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("- [Three](#three)", editor.Text);
+
+        window.Close();
+        services.Dispose();
+    }
+
+    [AvaloniaFact]
     public async Task TableOfContentsUpdatesAndHeadingAnchorIsFound()
     {
         var path = Path.Combine(_root, "toc.md");

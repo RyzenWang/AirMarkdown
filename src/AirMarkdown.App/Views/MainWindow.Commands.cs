@@ -325,6 +325,59 @@ public sealed partial class MainWindow
     /// The list is wrapped in a hidden <c>&lt;!-- toc --&gt;</c> marker so the update can find it;
     /// anchors match the ids the HTML export writes.
     /// </summary>
+    /// <summary>
+    /// Rewrites a generated table of contents after headings change, keeping the caret stable.
+    /// Runs after a parse; the follow-up parse sees an up-to-date list and stops.
+    /// </summary>
+    private void AutoUpdateTableOfContents()
+    {
+        if (_updatingTableOfContents || _editor.IsReadOnly || _document.Outline.Count == 0)
+        {
+            return;
+        }
+
+        var markerOffset = _editor.Text.IndexOf(TocMarker, StringComparison.Ordinal);
+        if (markerOffset < 0)
+        {
+            return;
+        }
+
+        var document = _editor.Document;
+        var startLine = document.GetLineByOffset(markerOffset);
+        var endLine = startLine;
+        while (endLine.NextLine is { } next &&
+               document.GetText(next).TrimStart().StartsWith("- [", StringComparison.Ordinal))
+        {
+            endLine = next;
+        }
+
+        var generated = BuildTableOfContents().TrimEnd('\n');
+        var length = endLine.EndOffset - startLine.Offset;
+        if (document.GetText(startLine.Offset, length).ReplaceLineEndings("\n") == generated)
+        {
+            return;
+        }
+
+        var caret = _editor.CaretOffset;
+        _updatingTableOfContents = true;
+        try
+        {
+            document.Replace(startLine.Offset, length, generated);
+            if (!_loadingDocument)
+            {
+                _editor.CaretOffset = caret > endLine.EndOffset
+                    ? caret + generated.Length - length
+                    : caret >= startLine.Offset
+                        ? startLine.Offset
+                        : caret;
+            }
+        }
+        finally
+        {
+            _updatingTableOfContents = false;
+        }
+    }
+
     private void InsertTableOfContents()
     {
         if (_editor.IsReadOnly)

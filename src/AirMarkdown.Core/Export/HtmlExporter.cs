@@ -549,6 +549,7 @@ public static class HtmlExporter
                     html,
                     block.ImageUrl,
                     block.ImageAlt,
+                    block.ImageTitle,
                     block.ImageLink,
                     block.ImageWidth,
                     block.ImageWidthPercent,
@@ -702,6 +703,7 @@ public static class HtmlExporter
         StringBuilder html,
         string? url,
         string? alt,
+        string? title,
         string? link,
         int width,
         int widthPercent,
@@ -741,6 +743,10 @@ public static class HtmlExporter
 
         html.Append("<img src=\"").Append(EscapeAttribute(resolved.Value)).Append("\" alt=\"")
             .Append(EscapeAttribute(altText)).Append('"');
+        if (!string.IsNullOrWhiteSpace(title))
+        {
+            html.Append(" title=\"").Append(EscapeAttribute(title)).Append('"');
+        }
         if (width > 0)
         {
             html.Append(" width=\"").Append(width).Append('"');
@@ -762,9 +768,10 @@ public static class HtmlExporter
             html.Append("</a>");
         }
 
-        if (!string.IsNullOrWhiteSpace(altText))
+        var caption = string.IsNullOrWhiteSpace(title) ? altText : title;
+        if (!string.IsNullOrWhiteSpace(caption))
         {
-            html.Append("<figcaption>").Append(Escape(altText)).Append("</figcaption>");
+            html.Append("<figcaption>").Append(Escape(caption)).Append("</figcaption>");
         }
 
         html.Append("</figure>\n");
@@ -811,6 +818,11 @@ public static class HtmlExporter
                         var image = new StringBuilder("<img class=\"inline-image\" src=\"")
                             .Append(EscapeAttribute(resolved.Value))
                             .Append("\" alt=\"").Append(EscapeAttribute(run.Text)).Append('"');
+                        if (!string.IsNullOrWhiteSpace(run.Title))
+                        {
+                            image.Append(" title=\"").Append(EscapeAttribute(run.Title)).Append('"');
+                        }
+
                         if (run.ImageWidth > 0)
                         {
                             image.Append(" width=\"").Append(run.ImageWidth).Append('"');
@@ -895,6 +907,16 @@ public static class HtmlExporter
             if (run.Subscript)
             {
                 text = "<sub>" + text + "</sub>";
+            }
+
+            if (run.Keyboard)
+            {
+                text = "<kbd>" + text + "</kbd>";
+            }
+
+            if (run.Underline)
+            {
+                text = "<u>" + text + "</u>";
             }
 
             if (run.Bold)

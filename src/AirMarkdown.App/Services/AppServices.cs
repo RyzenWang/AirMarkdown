@@ -118,6 +118,24 @@ public sealed class AppServices : IDisposable
         }
     }
 
+    /// <summary>Hands a local file or folder to the shell (PDF, image, Office document).</summary>
+    public static void OpenExternalPath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || (!File.Exists(path) && !Directory.Exists(path)))
+        {
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch
+        {
+            // Best effort, same as external URLs.
+        }
+    }
+
     public static void OpenFolderInShell(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))

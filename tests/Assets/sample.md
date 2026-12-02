@@ -243,7 +243,7 @@ HTML 块按源码显示:
 
 <div>这是一个 HTML 块</div>
 
-行内 HTML 同样按源码显示:<kbd>Ctrl</kbd>。
+行内 HTML 支持 <mark>高亮</mark>、<kbd>Ctrl</kbd>、H<sub>2</sub>O、x<sup>2</sup>、<u>下划线</u>、<s>删除</s>；未知标签 <span>raw</span> 仍按源码显示。
 
 HTML 注释不会显示:
 

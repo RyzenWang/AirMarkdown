@@ -42,6 +42,8 @@ public sealed partial class MainWindow
     private Canvas _tipLayer = null!;
     private Border _tipBubble = null!;
     private TextBlock _tipText = null!;
+    private bool _updatingTableOfContents;
+    private Border _formatBar = null!;
     private TextBlock _emptyHint = null!;
     private TextBlock _emptyShortcut = null!;
     private TextBlock _statusText = null!;
@@ -87,7 +89,7 @@ public sealed partial class MainWindow
     {
         var root = new Grid
         {
-            RowDefinitions = new RowDefinitions("44,Auto,*,28")
+            RowDefinitions = new RowDefinitions("44,Auto,Auto,*,28")
         };
 
         _titleBar = BuildTitleBar();
@@ -96,6 +98,10 @@ public sealed partial class MainWindow
         var tabStrip = BuildTabStrip();
         Grid.SetRow(tabStrip, 1);
         root.Children.Add(tabStrip);
+
+        _formatBar = BuildFormatBar();
+        Grid.SetRow(_formatBar, 2);
+        root.Children.Add(_formatBar);
 
         var body = new Grid { ColumnDefinitions = new ColumnDefinitions("240,*") };
         _bodyGrid = body;
@@ -106,11 +112,11 @@ public sealed partial class MainWindow
         Grid.SetColumn(content, 1);
         body.Children.Add(content);
 
-        Grid.SetRow(body, 2);
+        Grid.SetRow(body, 3);
         root.Children.Add(body);
 
         _statusBar = BuildStatusBar();
-        Grid.SetRow(_statusBar, 3);
+        Grid.SetRow(_statusBar, 4);
         root.Children.Add(_statusBar);
 
         _dropOverlay = new Border
@@ -137,7 +143,7 @@ public sealed partial class MainWindow
         // Hover hints are drawn here instead of using Avalonia ToolTip: opening a ToolTip
         // Popup throws InvalidCastException under NativeAOT.
         _tipLayer = new Canvas { IsHitTestVisible = false, ZIndex = 100 };
-        Grid.SetRowSpan(_tipLayer, 4);
+        Grid.SetRowSpan(_tipLayer, 5);
         _tipText = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.NoWrap };
         ThemeResources.SetDynamic(_tipText, TextBlock.ForegroundProperty, "Ink");
         _tipBubble = new Border
@@ -159,6 +165,84 @@ public sealed partial class MainWindow
 
         Content = root;
     }
+
+    private Border BuildFormatBar()
+    {
+        var bar = new Border
+        {
+            Height = 36,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Background = Brushes.Transparent,
+            Padding = new Thickness(10, 0)
+        };
+        ThemeResources.SetDynamic(bar, Border.BorderBrushProperty, "Border");
+
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 2,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        panel.Children.Add(FormatButton("B", "L.FormatBold", () => WrapSelection("**", "**"), bold: true));
+        panel.Children.Add(FormatButton("I", "L.FormatItalic", () => WrapSelection("*", "*"), italic: true));
+        panel.Children.Add(FormatButton("S", "L.FormatStrikethrough", () => WrapSelection("~~", "~~")));
+        panel.Children.Add(FormatButton("</>", "L.FormatCode", () => WrapSelection("`", "`")));
+        panel.Children.Add(FormatButton("↗", "L.FormatLink", InsertLink));
+        panel.Children.Add(Separator());
+        panel.Children.Add(FormatButton("H1", "L.FormatHeading1", () => ApplyHeading(1)));
+        panel.Children.Add(FormatButton("H2", "L.FormatHeading2", () => ApplyHeading(2)));
+        panel.Children.Add(Separator());
+        panel.Children.Add(FormatButton("•", "L.FormatBulletList", () => ToggleLinePrefix("- ")));
+        panel.Children.Add(FormatButton("1.", "L.FormatOrderedList", ToggleOrderedList));
+        panel.Children.Add(FormatButton("❝", "L.FormatQuote", () => ToggleLinePrefix("> ")));
+        panel.Children.Add(FormatButton("✓", "L.FormatTask", ToggleTaskList));
+        panel.Children.Add(Separator());
+        panel.Children.Add(FormatButton("▦", "L.FormatTable", InsertTable));
+        panel.Children.Add(FormatButton("IMG", "L.FormatImage", () => _ = PickAndInsertImageAsync()));
+        panel.Children.Add(FormatButton("─", "L.FormatRule", InsertHorizontalRule));
+
+        bar.Child = panel;
+        return bar;
+    }
+
+    private Button FormatButton(string label, string tooltipKey, Action action, bool bold = false, bool italic = false)
+    {
+        var button = new Button
+        {
+            Content = new TextBlock
+            {
+                Text = label,
+                FontSize = 13,
+                FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal,
+                FontStyle = italic ? FontStyle.Italic : FontStyle.Normal
+            },
+            Width = label.Length > 1 ? 36 : 28,
+            Height = 26,
+            Padding = new Thickness(0),
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(6),
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        button.Classes.Add("formatButton");
+        HoverTip.Bind(button, tooltipKey);
+        button.Click += (_, _) =>
+        {
+            action();
+            _editor.Focus();
+        };
+        return button;
+    }
+
+    private static Border Separator() => new()
+    {
+        Width = 1,
+        Height = 16,
+        Margin = new Thickness(4, 0),
+        Opacity = 0.6,
+        Background = ThemeResources.Brush("Border", Color.Parse("#E0D9CD"))
+    };
 
     private Border BuildTitleBar()
     {

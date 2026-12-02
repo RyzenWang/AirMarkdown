@@ -1027,9 +1027,19 @@ public sealed partial class MainWindow
         {
             var decoded = Uri.UnescapeDataString(url.Split('#')[0].Replace('\\', '/'));
             var target = Path.GetFullPath(Path.Combine(baseDirectory, decoded));
+            if (!File.Exists(target) && !Directory.Exists(target))
+            {
+                return;
+            }
+
             if (File.Exists(target) && FolderScanner.IsMarkdownFile(target))
             {
                 _ = OpenPathWithPromptAsync(target);
+            }
+            else
+            {
+                // PDFs, images and other documents go to the system's default application.
+                AppServices.OpenExternalPath(target);
             }
         }
         catch

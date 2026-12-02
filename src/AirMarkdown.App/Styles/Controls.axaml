@@ -131,6 +131,24 @@
     <Setter Property="Background" Value="{DynamicResource Border}" />
   </Style>
 
+  <Style Selector="Button.formatButton">
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="26" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Foreground" Value="{DynamicResource InkSecondary}" />
+  </Style>
+
+  <Style Selector="Button.formatButton:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+  </Style>
+
+  <Style Selector="Button.formatButton:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Border}" />
+  </Style>
+
   <Style Selector="Button.windowButton">
     <Setter Property="Width" Value="46" />
     <Setter Property="Height" Value="44" />

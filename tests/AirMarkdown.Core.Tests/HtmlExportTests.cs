@@ -236,6 +236,18 @@ public sealed class HtmlExportTests : IDisposable
     }
 
     [Fact]
+    public void ExportRendersInlineHtmlSubset()
+    {
+        var document = new MarkdownParser().Parse("Press <kbd>Ctrl</kbd>, <mark>this</mark>, <u>under</u>.\n");
+
+        var result = Export(document);
+
+        Assert.Contains("<kbd>Ctrl</kbd>", result.Html);
+        Assert.Contains("<mark>this</mark>", result.Html);
+        Assert.Contains("<u>under</u>", result.Html);
+    }
+
+    [Fact]
     public void ExportKeepsFootnoteListInsideTheItem()
     {
         var document = new MarkdownParser().Parse("Text[^1]\n\n[^1]: before\n\n    - one\n");

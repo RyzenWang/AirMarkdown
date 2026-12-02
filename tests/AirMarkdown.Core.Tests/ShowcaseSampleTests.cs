@@ -60,6 +60,12 @@ public sealed class ShowcaseSampleTests
         Assert.Contains(InlineKind.Html, kinds);
         Assert.Contains(InlineKind.LineBreak, kinds);
         Assert.Contains(InlineKind.FootnoteRef, kinds);
+        Assert.Contains(runs, run => run.Keyboard && run.Text.Contains("Ctrl", StringComparison.Ordinal));
+        Assert.Contains(runs, run => run.Marked);
+        Assert.Contains(runs, run => run.Subscript);
+        Assert.Contains(runs, run => run.Superscript);
+        Assert.Contains(runs, run => run.Underline);
+        Assert.Contains(runs, run => run.Strikethrough && run.Text == "删除");
 
         Assert.Contains(runs, run => run.Kind == InlineKind.LineBreak && run.HardBreak);
     }

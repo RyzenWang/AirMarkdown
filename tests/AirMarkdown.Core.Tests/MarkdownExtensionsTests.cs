@@ -139,6 +139,42 @@ public sealed class MarkdownExtensionsTests
     }
 
     [Fact]
+    public void InlineHtmlSubsetBecomesRunStyles()
+    {
+        var document = Parse(
+            "Press <kbd>Ctrl</kbd> and <mark>this</mark>, H<sub>2</sub>O, x<sup>2</sup>, <u>under</u>, <s>gone</s>.\n");
+        var block = Assert.Single(document.Blocks);
+
+        Assert.DoesNotContain(block.Inlines, run => run.Kind == InlineKind.Html);
+        Assert.False(block.HasInlineHtml);
+        Assert.Contains(block.Inlines, run => run.Keyboard && run.Text == "Ctrl");
+        Assert.Contains(block.Inlines, run => run.Marked && run.Text == "this");
+        Assert.Contains(block.Inlines, run => run.Subscript && run.Text == "2");
+        Assert.Contains(block.Inlines, run => run.Superscript && run.Text == "2");
+        Assert.Contains(block.Inlines, run => run.Underline && run.Text == "under");
+        Assert.Contains(block.Inlines, run => run.Strikethrough && run.Text == "gone");
+    }
+
+    [Fact]
+    public void UnknownInlineHtmlStillWarns()
+    {
+        var block = Assert.Single(Parse("before <span>raw</span> after\n").Blocks);
+
+        Assert.True(block.HasInlineHtml);
+        Assert.Contains(block.Inlines, run => run.Kind == InlineKind.Html && run.Text.Contains("span"));
+    }
+
+    [Fact]
+    public void ImageTitleBecomesCaption()
+    {
+        var document = Parse("![alt](pixel.png \"A visible caption\")\n");
+        var image = Assert.Single(document.Blocks);
+
+        Assert.Equal("alt", image.ImageAlt);
+        Assert.Equal("A visible caption", image.ImageTitle);
+    }
+
+    [Fact]
     public void ImageWidthPercentIsParsed()
     {
         var document = Parse("![alt](pixel.png){width=50%}\n");

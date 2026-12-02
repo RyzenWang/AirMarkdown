@@ -145,8 +145,16 @@ public sealed class LinkedTextBlock : SelectableTextBlock
                 inline.Foreground = palette.Coral;
             }
 
+            if (run.Keyboard)
+            {
+                inline.FontFamily = palette.MonoFont;
+                inline.FontSize = 12;
+                inline.Foreground = palette.InkSecondary;
+                inline.Background = palette.SurfaceAlt;
+            }
+
             var decorations = new TextDecorationCollection();
-            if (hasLink || run.Inserted)
+            if (hasLink || run.Inserted || run.Underline)
             {
                 decorations.Add(Avalonia.Media.TextDecorations.Underline[0]);
             }

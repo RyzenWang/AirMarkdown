@@ -631,11 +631,12 @@ public static class PreviewFactory
 
         var panel = new StackPanel { Spacing = 6 };
         panel.Children.Add(host);
-        if (!string.IsNullOrWhiteSpace(block.ImageAlt))
+        var caption = string.IsNullOrWhiteSpace(block.ImageTitle) ? block.ImageAlt : block.ImageTitle;
+        if (!string.IsNullOrWhiteSpace(caption))
         {
             panel.Children.Add(new TextBlock
             {
-                Text = alt,
+                Text = caption,
                 FontSize = 12,
                 Foreground = palette.InkTertiary,
                 TextWrapping = TextWrapping.Wrap
@@ -687,11 +688,12 @@ public static class PreviewFactory
 
         var panel = new StackPanel { Spacing = 6 };
         panel.Children.Add(host);
-        if (!string.IsNullOrWhiteSpace(block.ImageAlt))
+        var caption = string.IsNullOrWhiteSpace(block.ImageTitle) ? block.ImageAlt : block.ImageTitle;
+        if (!string.IsNullOrWhiteSpace(caption))
         {
             panel.Children.Add(new TextBlock
             {
-                Text = block.ImageAlt,
+                Text = caption,
                 FontSize = 12,
                 Foreground = palette.InkTertiary,
                 TextWrapping = TextWrapping.Wrap

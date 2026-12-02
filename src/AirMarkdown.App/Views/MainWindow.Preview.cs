@@ -159,6 +159,7 @@ public sealed partial class MainWindow
         ApplyDocument(document);
         _previewDirty = false;
         Profile.Mark("applied");
+        AutoUpdateTableOfContents();
 
         if (benchmark || _pendingBenchmarkMark)
         {
@@ -522,6 +523,10 @@ public sealed partial class MainWindow
         _editorHost.IsVisible = _viewMode != ViewPreview;
         _previewHost.IsVisible = _viewMode != ViewEdit;
         _splitHandle.IsVisible = _viewMode == ViewSplit && !_focusMode;
+        if (_formatBar is not null)
+        {
+            _formatBar.IsVisible = _viewMode != ViewPreview;
+        }
 
         if (_focusMode)
         {

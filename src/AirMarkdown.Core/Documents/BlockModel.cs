@@ -71,6 +71,12 @@ public sealed record InlineRun
     /// <summary>++inserted++ renders underlined.</summary>
     public bool Inserted { get; init; }
 
+    /// <summary>True when the run came from an inline &lt;u&gt; tag.</summary>
+    public bool Underline { get; init; }
+
+    /// <summary>True when the run came from an inline &lt;kbd&gt; tag.</summary>
+    public bool Keyboard { get; init; }
+
     public bool HardBreak { get; init; }
 
     public bool Checked { get; init; }
@@ -160,6 +166,9 @@ public sealed record MarkdownBlock
     public string? ImageUrl { get; init; }
 
     public string? ImageAlt { get; init; }
+
+    /// <summary>Image title, used as the visible caption; falls back to <see cref="ImageAlt"/>.</summary>
+    public string? ImageTitle { get; init; }
 
     /// <summary>Plain text of a heading, used by the outline and the exported title.</summary>
     public string? HeadingText { get; init; }
@@ -439,6 +448,8 @@ internal static class BlockText
                 .Append(run.Subscript ? '1' : '0')
                 .Append(run.Marked ? '1' : '0')
                 .Append(run.Inserted ? '1' : '0')
+                .Append(run.Underline ? '1' : '0')
+                .Append(run.Keyboard ? '1' : '0')
                 .Append(run.HardBreak ? '1' : '0')
                 .Append(run.Checked ? '1' : '0')
                 .Append('\u001f')
