@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using AirMarkdown.App.Services;
@@ -125,6 +126,10 @@ public sealed partial class MainWindow
                 case Key.D8 when shift:
                     e.Handled = true;
                     ToggleLinePrefix("- ");
+                    return;
+                case Key.A when shift:
+                    e.Handled = true;
+                    CopyHeadingAnchor();
                     return;
                 case Key.K when shift:
                     e.Handled = true;
@@ -313,9 +318,12 @@ public sealed partial class MainWindow
         _editor.Focus();
     }
 
+    private const string TocMarker = "<!-- toc -->";
+
     /// <summary>
-    /// Inserts a nested bullet list of links to every heading at the caret. Anchors match the
-    /// ids the HTML export writes, so the same list works in the preview and in the export.
+    /// Inserts a nested bullet list of links to every heading, or rewrites the existing one.
+    /// The list is wrapped in a hidden <c>&lt;!-- toc --&gt;</c> marker so the update can find it;
+    /// anchors match the ids the HTML export writes.
     /// </summary>
     private void InsertTableOfContents()
     {
@@ -331,8 +339,39 @@ public sealed partial class MainWindow
             return;
         }
 
+        var block = BuildTableOfContents();
+        var document = _editor.Document;
+        var markerOffset = _editor.Text.IndexOf(TocMarker, StringComparison.Ordinal);
+        if (markerOffset >= 0)
+        {
+            var startLine = document.GetLineByOffset(markerOffset);
+            var endLine = startLine;
+            while (endLine.NextLine is { } next &&
+                   document.GetText(next).TrimStart().StartsWith("- [", StringComparison.Ordinal))
+            {
+                endLine = next;
+            }
+
+            document.Replace(startLine.Offset, endLine.EndOffset - startLine.Offset, block.TrimEnd('\n'));
+            SetStatusMessage(_services.Localization.T("L.TocUpdated"), success: true);
+            _editor.Focus();
+            return;
+        }
+
+        var caret = _editor.CaretOffset;
+        var line = document.GetLineByOffset(caret);
+        var prefix = line.Offset == caret ? "\n" : "\n\n";
+        var insertion = prefix + block + "\n";
+        document.Insert(caret, insertion);
+        _editor.CaretOffset = caret + insertion.Length;
+        _editor.Focus();
+    }
+
+    private string BuildTableOfContents()
+    {
+        var outline = _document.Outline;
         var minimumLevel = outline.Min(item => item.Level);
-        var builder = new StringBuilder();
+        var builder = new StringBuilder(TocMarker).Append('\n');
         foreach (var item in outline)
         {
             var indent = new string(' ', Math.Max(0, item.Level - minimumLevel) * 2);
@@ -342,13 +381,47 @@ public sealed partial class MainWindow
                 .Append('\n');
         }
 
+        return builder.ToString();
+    }
+
+    /// <summary>Ctrl+Shift+A: copies the anchor of the heading that owns the caret.</summary>
+    private void CopyHeadingAnchor()
+    {
+        var anchor = CurrentHeadingAnchor();
+        if (anchor is null)
+        {
+            SetStatusMessage(_services.Localization.T("L.NoHeadingForAnchor"), success: false);
+            return;
+        }
+
+        _ = CopyAnchorAsync(anchor);
+    }
+
+    private string? CurrentHeadingAnchor()
+    {
         var caret = _editor.CaretOffset;
-        var line = _editor.Document.GetLineByOffset(caret);
-        var prefix = line.Offset == caret ? "\n" : "\n\n";
-        var insertion = prefix + builder + "\n";
-        _editor.Document.Insert(caret, insertion);
-        _editor.CaretOffset = caret + insertion.Length;
-        _editor.Focus();
+        var heading = _document.Blocks
+            .LastOrDefault(block => block.Kind == BlockKind.Heading &&
+                                    !string.IsNullOrEmpty(block.Anchor) &&
+                                    block.Start <= caret);
+        return heading?.Anchor is null ? null : "#" + heading.Anchor;
+    }
+
+    private async Task CopyAnchorAsync(string anchor)
+    {
+        try
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is not null)
+            {
+                await clipboard.SetTextAsync(anchor);
+                SetStatusMessage(_services.Localization.Format("L.AnchorCopied", anchor), success: true);
+            }
+        }
+        catch
+        {
+            // Clipboard access is best effort.
+        }
     }
 
     private static int HeadingLevel(Key key) => key switch

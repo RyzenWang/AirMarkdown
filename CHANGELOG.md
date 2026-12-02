@@ -1,66 +1,43 @@
 # Changelog
 
-## 0.3.1 - 未发布
+## 0.3.0 - 2026-12-02
 
-行内样式、图片属性、嵌套保真和编辑体验。
+Markdown 扩展、目录、嵌套保真和编辑体验。0.3 包含 0.2 之后的所有工作。
 
 ### Added
 
-- 行内扩展：`==高亮==`、`^上标^`、`~下标~`、`++插入++`，预览和导出都生效。
-- Emoji 短代码：`:smile:`、`:rocket:` 等转换为对应字符。
-- 图片尺寸与对齐：`![alt](x.png){width=240 height=120 align=center}`。
-- 链接包图片：`[![alt](x.png)](https://example.com)` 点击打开外层链接。
-- 链接 title 在预览里显示为悬停提示，导出写入 `<a title="…">`。
-- 脚注里的多段文字和列表不再丢失，定义列表里的嵌套列表保留在定义项下。
-- 脚注回链：导出里脚注定义末尾有 `↩` 回到正文引用。
-- 编辑命令：`Ctrl+1…6` 标题、`Ctrl+Shift+7/8` 有序/无序列表、`Ctrl+Shift+Q` 引用、`Ctrl+Shift+X` 任务、`Ctrl+Shift+H` 分隔线、`Ctrl+Shift+C` 行内代码、`Ctrl+Shift+I` 插入图片、`Ctrl+Shift+M` 插入表格。
-- 拖拽图片文件到窗口会按文档相对路径插入链接。
-- 列表里按 Enter 自动续行（任务列表续成未勾选），在空列表项上按 Enter 结束列表。
-- 表格单元格里的 `<br>` 渲染为换行。
+- YAML front matter：预览渲染成可折叠的元信息卡片；导出忽略正文，`title:` 用作 HTML 标题。
+- 脚注：正文里是可点击的上标，文末有“脚注”区；定义支持多段和列表，预览和导出的定义末尾都有 `↩` 回链。
+- 定义列表：术语加粗、定义缩进，定义项下可以嵌套列表；导出为 `<dl>` / `<dt>` / `<dd>`。
+- GitHub alerts：五种 `> [!NOTE]`；预览带颜色和标签，导出 `<div class="alert">`；alert 里嵌引用不会重复标签。
+- 标题锚点：GitHub 风格 slug，重名追加序号；`#链接` 在预览里跳转；`Ctrl+Shift+A` 复制光标所在标题的锚点。
+- 目录：`Ctrl+Shift+T` 插入嵌套目录，再按一次更新已有目录（用隐藏的 `<!-- toc -->` 标记定位）。
+- 段落内图片按行内缩略图渲染；本地图片支持相对路径、绝对路径和 `file://`。
+- 图片尺寸与对齐：`{width=240 height=120 align=center}`，宽度支持像素或百分比。
+- 链接包图片：`[![alt](x.png)](url)` 点击打开外层链接；链接 title 在预览里悬停显示。
+- 行内扩展：`==高亮==`、`^上标^`、`~下标~`、`++插入++` 和 Emoji 短代码。
+- 任务列表勾选框可点击、可键盘操作，直接写回源码里的 `[ ]` / `[x]`。
+- 隐藏 HTML 注释；表格单元格里的 `<br>` 渲染为换行。
+- 编辑命令：`Ctrl+1`…`Ctrl+6` 标题、`Ctrl+Shift+7/8` 列表、`Ctrl+Shift+Q` 引用、`Ctrl+Shift+X` 任务、`Ctrl+Shift+H` 分隔线、`Ctrl+Shift+C` 行内代码、`Ctrl+Shift+I` 插入图片、`Ctrl+Shift+M` 插入表格；拖拽图片进窗口按相对路径插入链接；列表里回车自动续行。
+- 代码高亮 26 种语言，新增 yaml、toml、rust、go、java、kotlin、swift、php、ruby、c、cpp、powershell、dockerfile、ini、diff。
 
 ### Changed
 
-- HTML 导出改用语义化的嵌套 `<ul>` / `<ol>`（保留起始序号），不再是 CSS 缩进加块级标记。
-- 导出补上行内样式 `<mark>` / `<sup>` / `<sub>` / `<ins>`、图片宽高与对齐、链接包裹图片和脚注回链。
-- 修复 alert 里嵌套引用时出现空提示块和第二个标签的问题。
-- 版本号升到 0.3.1。0.3.1 尚未打包发布。
+- 解析管线加入 `AlertBlocks`、`Footnotes`、`DefinitionLists`、`YamlFrontMatter`、`EmphasisExtras` 其余选项和 `EmojiAndSmiley`。
+- 块模型新增 FrontMatter / FootnoteDefinition / DefinitionTerm / DefinitionItem、FootnoteRef，以及 continuation 和图片属性字段；哈希和 diff 覆盖新字段。
+- HTML 导出改为语义化嵌套 `<ul>` / `<ol>`（保留起始序号），补上行内 `<mark>` / `<sup>` / `<sub>` / `<ins>`、图片宽高/对齐/链接、脚注回链和 front matter 标题。
+- 悬停提示不再使用 Avalonia `ToolTip`，改为窗口内自绘的 `HoverTip` 气泡。
+- 版本号 0.3.0，对应 `v0.3` 发布。
 
 ### Fixed
 
-- 悬停标签关闭按钮（以及新建标签、标题栏按钮等）时，Avalonia `ToolTip` 在 NativeAOT 下打开会抛 `InvalidCastException` 导致崩溃。所有悬停提示改为窗口内自绘气泡 `HoverTip`，不再使用 `ToolTip` / `Popup`；语言切换、窗口最大化等动态提示照常更新。
+- 悬停标签关闭按钮等控件时，Avalonia `ToolTip` 在 NativeAOT 下抛 `InvalidCastException` 导致崩溃；全部提示改用 `HoverTip`。
+- alert 里嵌引用会出现空提示块和第二个标签。
+- 脚注里的列表和多段文字、定义项下的嵌套列表不再丢失。
 
 ### Tests
 
-- Core 153 个、App 27 个，共 180 个 xUnit 测试。
-
-## 0.3.0 - 未发布
-
-Markdown 扩展、目录与任务交互。
-
-### Added
-
-- YAML front matter：预览渲染成元信息卡片；导出忽略正文，`title:` 用作 HTML 标题。
-- 脚注：正文里是可点击的上标，文末有“脚注”区；导出为 `<section class="footnotes">`，定义带 `id="fn1"`。
-- 定义列表：术语加粗、定义缩进；导出为 `<dl>` / `<dt>` / `<dd>`。
-- GitHub alerts：支持 `> [!NOTE]` / TIP / IMPORTANT / WARNING / CAUTION；预览带颜色和标签，导出为 `<div class="alert">`。
-- 标题锚点：自动生成 GitHub 风格 slug，重名追加 `-2`、`-3`；预览里点击 `#链接` 跳到对应标题或脚注，导出标题带 `id`。
-- `Ctrl+Shift+T` 在光标处插入嵌套目录。
-- 段落内图片按行内缩略图渲染；本地图片支持绝对路径与 `file://`，预览和导出都生效。
-- 任务列表勾选框可点击，直接写回源码里的 `[ ]` / `[x]`。
-- 隐藏 HTML 注释（块级与行内）。
-- 代码高亮新增 15 种语言：yaml、toml、rust、go、java、kotlin、swift、php、ruby、c、cpp、powershell、dockerfile、ini、diff。
-
-### Changed
-
-- 解析管线加入 `AlertBlocks`、`Footnotes`、`DefinitionLists`、`YamlFrontMatter` 扩展。
-- 块模型新增 `FrontMatter`、`FootnoteDefinition`、`DefinitionTerm`、`DefinitionItem` 块与 `FootnoteRef` 行内类型；哈希和 diff 覆盖新字段。
-- HTML 导出补充提示框、脚注区、定义列表、标题 id 与 front matter 标题。
-- 版本号升到 0.3.0。0.3.0 尚未打包发布。
-
-### Tests
-
-- Core 138 个、App 25 个，共 163 个 xUnit 测试。
-
+- Core 155 个、App 29 个，共 184 个 xUnit 测试。
 ## 0.2.0 - 2026-12-01
 
 多文档、图片粘贴与文件监听。

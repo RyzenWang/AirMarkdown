@@ -551,6 +551,7 @@ public static class HtmlExporter
                     block.ImageAlt,
                     block.ImageLink,
                     block.ImageWidth,
+                    block.ImageWidthPercent,
                     block.ImageHeight,
                     block.ImageAlignment,
                     classAttribute,
@@ -703,6 +704,7 @@ public static class HtmlExporter
         string? alt,
         string? link,
         int width,
+        int widthPercent,
         int height,
         TableColumnAlignment alignment,
         string classes,
@@ -742,6 +744,11 @@ public static class HtmlExporter
         if (width > 0)
         {
             html.Append(" width=\"").Append(width).Append('"');
+        }
+
+        if (widthPercent > 0)
+        {
+            html.Append(" style=\"width:").Append(widthPercent).Append("%\"");
         }
 
         if (height > 0)
@@ -807,6 +814,11 @@ public static class HtmlExporter
                         if (run.ImageWidth > 0)
                         {
                             image.Append(" width=\"").Append(run.ImageWidth).Append('"');
+                        }
+
+                        if (run.ImageWidthPercent > 0)
+                        {
+                            image.Append(" style=\"width:").Append(run.ImageWidthPercent).Append("%\"");
                         }
 
                         if (run.ImageHeight > 0)

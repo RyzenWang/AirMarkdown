@@ -221,6 +221,21 @@ public sealed class HtmlExportTests : IDisposable
     }
 
     [Fact]
+    public void ExportRendersPercentImageWidth()
+    {
+        File.WriteAllBytes(
+            Path.Combine(_root, "pixel.png"),
+            Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lK3Z3wAAAABJRU5ErkJggg=="));
+
+        var document = new MarkdownParser().Parse("![alt](pixel.png){width=50%}\n");
+
+        var result = Export(document);
+
+        Assert.Contains("style=\"width:50%\"", result.Html);
+    }
+
+    [Fact]
     public void ExportKeepsFootnoteListInsideTheItem()
     {
         var document = new MarkdownParser().Parse("Text[^1]\n\n[^1]: before\n\n    - one\n");

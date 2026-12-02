@@ -201,9 +201,9 @@ diff --git a/doc.md b/doc.md
 
 ## 图片
 
-整段只有一张图片时按图片块显示,可以用 `{width=… height=… align=…}` 控制尺寸和对齐:
+整段只有一张图片时按图片块显示,可以用 `{width=… height=… align=…}` 控制尺寸和对齐(宽度支持像素或百分比):
 
-![示例图片](image.png){width=240 height=120 align=center}
+![示例图片](image.png){width=50% height=120 align=center}
 
 段落里的行内图片 ![小图](image.png) 会显示为缩略图。
 

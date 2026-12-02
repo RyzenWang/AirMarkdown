@@ -530,6 +530,7 @@ public sealed class HelpWindow : Window
             ("Ctrl+B / Ctrl+I / Ctrl+K / Ctrl+Shift+K", "L.ShortcutFormat"),
             ("Ctrl+Shift+L", "L.ShortcutLanguage"),
             ("Ctrl+Shift+T", "L.ShortcutToc"),
+            ("Ctrl+Shift+A", "L.ShortcutAnchor"),
             ("Ctrl+1 … Ctrl+6", "L.ShortcutHeading"),
             ("Ctrl+Shift+8 / Ctrl+Shift+7", "L.ShortcutLists"),
             ("Ctrl+Shift+Q", "L.ShortcutQuote"),

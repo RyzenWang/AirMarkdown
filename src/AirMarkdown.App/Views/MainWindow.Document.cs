@@ -1059,12 +1059,17 @@ public sealed partial class MainWindow
             anchor = rawAnchor;
         }
 
+        var referenceNumber = anchor.StartsWith("fnref", StringComparison.Ordinal) ? anchor[5..] : null;
+
         for (var i = 0; i < _blocks.Count; i++)
         {
             var candidate = _blocks[i];
             var matches = string.Equals(candidate.Anchor, anchor, StringComparison.Ordinal) ||
                           (candidate.Kind == BlockKind.FootnoteDefinition &&
-                           string.Equals("fn" + candidate.FootnoteNumber, anchor, StringComparison.Ordinal));
+                           string.Equals("fn" + candidate.FootnoteNumber, anchor, StringComparison.Ordinal)) ||
+                          (referenceNumber is not null &&
+                           candidate.Inlines.Any(run => run.Kind == InlineKind.FootnoteRef &&
+                                                        string.Equals(run.Text, referenceNumber, StringComparison.Ordinal)));
             if (!matches)
             {
                 continue;

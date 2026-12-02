@@ -52,6 +52,10 @@ public sealed record PreviewContext(
 
     public string FrontMatterLabel => Language == "zh-CN" ? "前置元数据" : "Front matter";
 
+    public string FrontMatterSummary(int lines) => Language == "zh-CN"
+        ? $"{FrontMatterLabel} · {lines} 行"
+        : FrontMatterLabel + " · " + lines + (lines == 1 ? " line" : " lines");
+
     public string FootnotesLabel => Language == "zh-CN" ? "脚注" : "Footnotes";
 
     public string AlertLabel(AlertKind kind) => Language == "zh-CN"

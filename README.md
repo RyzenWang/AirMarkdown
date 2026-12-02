@@ -8,17 +8,17 @@ Source and preview sit side by side. There is no WYSIWYG. Remote images referenc
 
 ![AirMarkdown dark theme](docs/images/mainwindow-dark.png)
 
-This is 0.3.1, an early build for daily trial. It does not try to out-feature Typora; it tries to win on startup, package size, remote-image preview and clean Markdown source.
+This is 0.3, an early build for daily trial. It does not try to out-feature Typora; it tries to win on startup, package size, remote-image preview and clean Markdown source.
 
 ## Run it
 
-0.3.1 is in this source tree and is not published yet; the latest release is 0.2.0:
+The 0.3 release is a Windows x64 portable zip:
 
 ```text
-AirMarkdown-0.2.0-win-x64.zip
+AirMarkdown-0.3.0-win-x64.zip
 ```
 
-Download it from the [v0.2.0 release](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.2.0); `SHA256SUMS.txt` sits next to it.
+Download it from the [v0.3 release](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.3); `SHA256SUMS.txt` sits next to it.
 
 Unzip it and run `AirMarkdown.exe`. The portable build does not register file associations and does not take over `.md` files. Local validation packs only this zip; MSIX is built only for Microsoft Store submission (`store.yml`), not by the local pack script.
 
@@ -26,16 +26,17 @@ The package is unsigned. Windows SmartScreen will warn on first launch; choose �
 
 macOS, Linux and Windows arm64 builds have not been built or launched locally, so they are not in a release.
 
-## What 0.3.1 does
+## What 0.3 does
 
 - Opens `.md` / `.markdown` / `.mdown` / `.mkd` from the command line, drag and drop, a file picker, and a 10-item recent list.
 - Folder sidebar: Markdown files and subfolders only, natural order (`ch2` before `ch10`), refreshed automatically when the folder changes; `F5` forces it.
 - Editor: Markdown highlighting, soft wrap, 4-space indent, undo/redo, find and replace, optional line numbers, font size.
 - Preview: headings, paragraphs, emphasis, strikethrough, inline code, fenced and indented code, quotes, nested lists, task lists, tables, links, local images, autolinks, rules.
-- Markdown extras: YAML front matter as a metadata card, footnotes (multi-paragraph and lists included), definition lists with nested blocks, GitHub alerts (`> [!NOTE]`), heading anchors with `#link` jumps, and `Ctrl+Shift+T` to insert a table of contents.
+- Markdown extras: YAML front matter as a collapsible metadata card, footnotes (multi-paragraph and lists included, with backlinks), definition lists with nested blocks, GitHub alerts (`> [!NOTE]`), heading anchors with `#link` jumps, and `Ctrl+Shift+T` to insert or update a table of contents.
 - Inline extras: `==highlight==`, `^superscript^`, `~subscript~`, `++inserted++` and `:smile:` emoji shortcodes.
-- Task list checkboxes are clickable: the preview writes `[ ]` / `[x]` back into the source.
-- Images may use relative paths, absolute paths or `file://`; `{width=… height=… align=…}` sets the size, and an image wrapped in a link opens that link.
+- Task list checkboxes are clickable and keyboard operable: the preview writes `[ ]` / `[x]` back into the source.
+- Images may use relative paths, absolute paths or `file://`; `{width=… height=… align=…}` sets the size (pixels or percent), and an image wrapped in a link opens that link.
+- `Ctrl+Shift+A` copies the anchor of the heading under the caret.
 - Formatting commands for headings, lists, quotes, task lists, rules, inline code, images and tables; pressing Enter in a list continues it.
 - Tabs: each tab keeps its own undo history, caret and scroll position. Opening a file that is already open switches to it.
 - Edit / split / preview, cycled with `Ctrl+E`; the splitter clamps to 25%–75% and double-click resets it.
@@ -64,7 +65,8 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 | `Tab` / `Shift+Tab` | Indent / outdent |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Editor font size |
 | `Ctrl+Shift+L` | Switch language |
-| `Ctrl+Shift+T` | Insert table of contents |
+| `Ctrl+Shift+T` | Insert or update table of contents |
+| `Ctrl+Shift+A` | Copy heading anchor |
 | `Ctrl+1` … `Ctrl+6` | Heading level |
 | `Ctrl+Shift+8` / `Ctrl+Shift+7` | Bullet / numbered list |
 | `Ctrl+Shift+Q` | Blockquote |

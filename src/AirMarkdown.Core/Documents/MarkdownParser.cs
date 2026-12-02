@@ -388,6 +388,7 @@ public sealed class MarkdownParser
                 ImageAlt = image.Text,
                 ImageLink = image.LinkUrl,
                 ImageWidth = image.ImageWidth,
+                ImageWidthPercent = image.ImageWidthPercent,
                 ImageHeight = image.ImageHeight,
                 ImageAlignment = image.ImageAlignment,
                 Inlines = [image]
@@ -616,6 +617,7 @@ public sealed class MarkdownParser
             }
 
             var width = 0;
+            var widthPercent = 0;
             var height = 0;
             var alignment = TableColumnAlignment.None;
             var recognized = false;
@@ -631,6 +633,10 @@ public sealed class MarkdownParser
                 var value = part[(equals + 1)..].Trim().Trim('"', '\'').ToLowerInvariant();
                 switch (key)
                 {
+                    case "width" when TryParsePercent(value, out var parsedPercent):
+                        widthPercent = parsedPercent;
+                        recognized = true;
+                        break;
                     case "width" when TryParsePixels(value, out var parsedWidth) && parsedWidth > 0:
                         width = parsedWidth;
                         recognized = true;
@@ -660,6 +666,7 @@ public sealed class MarkdownParser
             runs[i] = runs[i] with
             {
                 ImageWidth = width,
+                ImageWidthPercent = widthPercent,
                 ImageHeight = height,
                 ImageAlignment = alignment
             };
@@ -680,6 +687,18 @@ public sealed class MarkdownParser
     {
         var trimmed = value.TrimEnd('p', 'x');
         return int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out pixels);
+    }
+
+    private static bool TryParsePercent(string value, out int percent)
+    {
+        percent = 0;
+        if (!value.EndsWith('%'))
+        {
+            return false;
+        }
+
+        return int.TryParse(value[..^1], NumberStyles.Integer, CultureInfo.InvariantCulture, out percent) &&
+               percent is > 0 and <= 100;
     }
 
     private static void Flatten(ContainerInline container, List<InlineRun> runs, RunStyle style)
@@ -946,7 +965,7 @@ public sealed class MarkdownParser
             .Append(block.FootnoteContinuation ? '1' : '0').Append('|')
             .Append(block.DefinitionContinuation ? '1' : '0').Append('|')
             .Append(block.ImageLink).Append('|')
-            .Append(block.ImageWidth).Append('x').Append(block.ImageHeight).Append((int)block.ImageAlignment).Append('|')
+            .Append(block.ImageWidth).Append('x').Append(block.ImageHeight).Append('p').Append(block.ImageWidthPercent).Append((int)block.ImageAlignment).Append('|')
             .Append(BlockText.Canonical(block.Inlines)).Append('|');
 
         foreach (var row in block.Rows)

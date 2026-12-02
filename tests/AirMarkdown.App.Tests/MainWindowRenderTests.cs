@@ -824,6 +824,78 @@ public sealed class MainWindowRenderTests : IDisposable
         services.Dispose();
     }
 
+    [AvaloniaFact]
+    public async Task TableOfContentsUpdatesAndHeadingAnchorIsFound()
+    {
+        var path = Path.Combine(_root, "toc.md");
+        File.WriteAllText(path, "# One\n\n## Two\n");
+
+        var services = new AppServices(Path.Combine(_root, "settings-toc2"), Path.Combine(_root, "drafts-toc2"));
+        var window = new MainWindow(services, CommandLineOptions.Parse([])) { Width = 900, Height = 700 };
+        window.Show();
+        await window.OpenFileForTestAsync(path);
+        await Task.Delay(300);
+        Dispatcher.UIThread.RunJobs();
+
+        var editorField = typeof(MainWindow).GetField(
+            "_editor",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var editor = (AvaloniaEdit.TextEditor)editorField.GetValue(window)!;
+
+        var insert = typeof(MainWindow).GetMethod(
+            "InsertTableOfContents",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        insert.Invoke(window, null);
+        Assert.Contains("<!-- toc -->", editor.Text);
+        Assert.Contains("- [One](#one)", editor.Text);
+        Assert.Contains("  - [Two](#two)", editor.Text);
+
+        editor.Document.Insert(editor.Document.TextLength, "\n\n# Three\n");
+        await Task.Delay(400);
+        Dispatcher.UIThread.RunJobs();
+        insert.Invoke(window, null);
+        await Task.Delay(500);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Single(
+            System.Text.RegularExpressions.Regex
+                .Matches(editor.Text, "<!-- toc -->")
+                .Cast<System.Text.RegularExpressions.Match>());
+        Assert.Contains("- [Three](#three)", editor.Text);
+
+        var oneIndex = editor.Text.IndexOf("# One", StringComparison.Ordinal);
+        Assert.True(oneIndex >= 0);
+        editor.CaretOffset = oneIndex + 2;
+        var anchor = typeof(MainWindow).GetMethod(
+            "CurrentHeadingAnchor",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        Assert.Equal("#one", anchor.Invoke(window, null));
+
+        window.Close();
+        services.Dispose();
+    }
+
+    [AvaloniaFact]
+    public async Task TaskCheckboxIsKeyboardFocusable()
+    {
+        var path = Path.Combine(_root, "task-focus.md");
+        File.WriteAllText(path, "- [ ] focus me\n");
+
+        var services = new AppServices(Path.Combine(_root, "settings-task2"), Path.Combine(_root, "drafts-task2"));
+        var window = new MainWindow(services, CommandLineOptions.Parse([])) { Width = 900, Height = 700 };
+        window.Show();
+        await window.OpenFileForTestAsync(path);
+        await Task.Delay(300);
+        Dispatcher.UIThread.RunJobs();
+
+        var checkboxes = window.GetVisualDescendants().OfType<CheckBox>().ToList();
+        Assert.NotEmpty(checkboxes);
+        Assert.Contains(checkboxes, box => box.Focusable);
+
+        window.Close();
+        services.Dispose();
+    }
+
     public void Dispose()
     {
         try

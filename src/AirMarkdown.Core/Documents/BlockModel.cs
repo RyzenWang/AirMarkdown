@@ -86,6 +86,9 @@ public sealed record InlineRun
     /// <summary>Pixel width from a <c>{width=...}</c> attribute; zero when unset.</summary>
     public int ImageWidth { get; init; }
 
+    /// <summary>Percent width from a <c>{width=50%}</c> attribute; zero when unset.</summary>
+    public int ImageWidthPercent { get; init; }
+
     public int ImageHeight { get; init; }
 
     public TableColumnAlignment ImageAlignment { get; init; }
@@ -193,6 +196,9 @@ public sealed record MarkdownBlock
 
     /// <summary>Pixel width from a <c>{width=...}</c> attribute; zero when unset.</summary>
     public int ImageWidth { get; init; }
+
+    /// <summary>Percent width from a <c>{width=50%}</c> attribute; zero when unset.</summary>
+    public int ImageWidthPercent { get; init; }
 
     public int ImageHeight { get; init; }
 
@@ -443,6 +449,8 @@ internal static class BlockText
                 .Append(run.ImageWidth)
                 .Append('x')
                 .Append(run.ImageHeight)
+                .Append('p')
+                .Append(run.ImageWidthPercent)
                 .Append((int)run.ImageAlignment)
                 .Append('\u001f')
                 .Append(run.Text)

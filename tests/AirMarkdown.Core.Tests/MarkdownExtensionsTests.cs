@@ -139,6 +139,17 @@ public sealed class MarkdownExtensionsTests
     }
 
     [Fact]
+    public void ImageWidthPercentIsParsed()
+    {
+        var document = Parse("![alt](pixel.png){width=50%}\n");
+        var image = Assert.Single(document.Blocks);
+
+        Assert.Equal(BlockKind.Image, image.Kind);
+        Assert.Equal(50, image.ImageWidthPercent);
+        Assert.Equal(0, image.ImageWidth);
+    }
+
+    [Fact]
     public void LinkedImageKeepsOuterLink()
     {
         var document = Parse("[![alt](pixel.png)](https://example.com)\n");

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
@@ -121,12 +122,13 @@ public static class PreviewFactory
             {
                 IsChecked = block.TaskChecked,
                 IsEnabled = !context.ReadOnly,
-                Focusable = false,
+                Focusable = true,
                 Cursor = new Cursor(StandardCursorType.Hand),
                 Margin = new Thickness(0, 3, 0, 0),
                 VerticalAlignment = VerticalAlignment.Top,
                 HorizontalAlignment = HorizontalAlignment.Left
             };
+            AutomationProperties.SetName(checkbox, context.TaskToggleHint);
             HoverTip.Attach(checkbox, context.TaskToggleHint);
             checkbox.Click += (_, _) => context.OnToggleTask(block);
             marker = checkbox;
@@ -411,14 +413,14 @@ public static class PreviewFactory
     private static Control CreateFrontMatter(MarkdownBlock block, PreviewContext context)
     {
         var palette = context.Palette;
-        var caption = new TextBlock
+        var lineCount = block.Text.Split('\n').Length;
+        var headerText = new TextBlock
         {
-            Text = context.FrontMatterLabel,
+            Text = "▸ " + context.FrontMatterSummary(lineCount),
             FontSize = 11,
             FontWeight = FontWeight.SemiBold,
             LetterSpacing = 1.2,
-            Foreground = palette.InkTertiary,
-            Margin = new Thickness(0, 0, 0, 6)
+            Foreground = palette.InkTertiary
         };
 
         var text = new SelectableTextBlock
@@ -428,11 +430,29 @@ public static class PreviewFactory
             FontSize = 12.5,
             LineHeight = 19,
             Foreground = palette.InkSecondary,
-            TextWrapping = TextWrapping.Wrap
+            TextWrapping = TextWrapping.Wrap,
+            IsVisible = false,
+            Margin = new Thickness(0, 6, 0, 0)
+        };
+
+        var toggle = new Button
+        {
+            Content = headerText,
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(0),
+            Focusable = false,
+            Cursor = new Cursor(StandardCursorType.Hand),
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        toggle.Click += (_, _) =>
+        {
+            text.IsVisible = !text.IsVisible;
+            headerText.Text = (text.IsVisible ? "▾ " : "▸ ") + context.FrontMatterSummary(lineCount);
         };
 
         var panel = new StackPanel();
-        panel.Children.Add(caption);
+        panel.Children.Add(toggle);
         panel.Children.Add(text);
 
         return new Border
@@ -463,7 +483,19 @@ public static class PreviewFactory
             Margin = new Thickness(0, 3, 0, 0)
         };
 
-        var text = NewText(block.Inlines, context, 14, 22);
+        var runs = new List<InlineRun>(block.Inlines);
+        if (block.FootnoteNumber > 0)
+        {
+            // A backlink mirrors the export and lets the reader jump back to the reference.
+            runs.Add(new InlineRun
+            {
+                Kind = InlineKind.Text,
+                Text = " ↩",
+                Url = "#fnref" + block.FootnoteNumber
+            });
+        }
+
+        var text = NewText(runs, context, 14, 22);
         text.Foreground = palette.InkSecondary;
 
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("24,*") };
@@ -535,7 +567,9 @@ public static class PreviewFactory
         var url = block.ImageUrl;
         var alt = string.IsNullOrWhiteSpace(block.ImageAlt) ? "image" : block.ImageAlt;
         var palette = context.Palette;
-        var displayWidth = block.ImageWidth > 0 ? Math.Clamp(block.ImageWidth, 16, TextWidth) : TextWidth;
+        var percentWidth = block.ImageWidthPercent > 0 ? TextWidth * block.ImageWidthPercent / 100d : 0;
+        var requestedWidth = block.ImageWidth > 0 ? block.ImageWidth : percentWidth;
+        var displayWidth = requestedWidth > 0 ? Math.Clamp(requestedWidth, 16, TextWidth) : TextWidth;
         var stageHeight = block.ImageHeight > 0 ? Math.Clamp(block.ImageHeight, 16, ImageStageHeight * 2) : ImageStageHeight;
 
         var mirrored = LocalImageMirror.TryResolve(url, context.DocumentDirectory);
@@ -557,7 +591,7 @@ public static class PreviewFactory
         {
             Stretch = Stretch.Uniform,
             MaxWidth = displayWidth,
-            Width = block.ImageWidth > 0 ? displayWidth : double.NaN,
+            Width = requestedWidth > 0 ? displayWidth : double.NaN,
             Height = stageHeight,
             MaxHeight = stageHeight,
             HorizontalAlignment = Alignment(block.ImageAlignment),
@@ -907,15 +941,19 @@ public static class PreviewFactory
             using var stream = File.OpenRead(path);
             // Decode at the display width: inline images are small, and a full size photo
             // decoded on every preview rebuild would be wasteful.
-            var width = run.ImageWidth > 0 ? Math.Clamp(run.ImageWidth, 8, 320) : 240;
+            var width = run.ImageWidthPercent > 0
+                ? Math.Clamp(240 * run.ImageWidthPercent / 100d, 8, 320)
+                : run.ImageWidth > 0
+                    ? Math.Clamp(run.ImageWidth, 8, 320)
+                    : 240;
             var height = run.ImageHeight > 0 ? Math.Clamp(run.ImageHeight, 8, 160) : 24;
-            var bitmap = Bitmap.DecodeToWidth(stream, width, BitmapInterpolationMode.MediumQuality);
+            var bitmap = Bitmap.DecodeToWidth(stream, (int)width, BitmapInterpolationMode.MediumQuality);
             var image = new Image
             {
                 Source = bitmap,
                 MaxHeight = height,
                 MaxWidth = width,
-                Width = run.ImageWidth > 0 ? width : double.NaN,
+                Width = run.ImageWidth > 0 || run.ImageWidthPercent > 0 ? width : double.NaN,
                 Height = run.ImageHeight > 0 ? height : double.NaN,
                 Stretch = Stretch.Uniform,
                 Margin = new Thickness(2, 0, 2, 0)

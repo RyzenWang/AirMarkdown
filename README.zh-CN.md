@@ -8,17 +8,17 @@
 
 ![AirMarkdown 深色界面](docs/images/mainwindow-dark.png)
 
-这是 0.3.1，一个可以日常试用的早期版本。它不追求替代 Typora，先把启动、体积、Markdown 源码编辑和远程图片预览做好。
+这是 0.3，一个可以日常试用的早期版本。它不追求替代 Typora，先把启动、体积、Markdown 源码编辑和远程图片预览做好。
 
 ## 下载与运行
 
-0.3.1 在源码树里，还没有发布；当前最新的发布物是 0.2.0：
+0.3 的发布物是 Windows x64 便携包：
 
 ```text
-AirMarkdown-0.2.0-win-x64.zip
+AirMarkdown-0.3.0-win-x64.zip
 ```
 
-从 [v0.2.0 Release](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.2.0) 下载，旁边有 `SHA256SUMS.txt`。
+从 [v0.3 Release](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.3) 下载，旁边有 `SHA256SUMS.txt`。
 
 解压后运行 `AirMarkdown.exe`。便携版不注册文件关联，也不会抢占 `.md` 的默认程序。本地验证只打这个 zip；MSIX 只在提交 Microsoft Store 时由 `store.yml` 构建，本地打包脚本不生成。
 
@@ -26,16 +26,17 @@ AirMarkdown-0.2.0-win-x64.zip
 
 macOS、Linux、Windows arm64 的产物没有在本地构建或启动验证，因此不在发布里。
 
-## 0.3.1 能做什么
+## 0.3 能做什么
 
 - 打开 `.md` / `.markdown` / `.mdown` / `.mkd`：命令行、拖放、文件选择器、最近 10 个文件。
 - 文件夹侧栏：只列 Markdown 文件和子文件夹，自然排序（`ch2` 排在 `ch10` 前）；文件夹变化自动刷新，`F5` 强制刷新。
 - 编辑器：Markdown 高亮、软换行、4 空格缩进、撤销 / 重做、查找替换、可选行号、字号。
 - 预览：标题、段落、强调、删除线、行内代码、围栏与缩进代码、引用、嵌套列表、任务列表、表格、链接、本地图片、自动链接、分隔线。
-- Markdown 扩展：YAML front matter 元信息卡片、脚注（支持多段和列表）、定义列表（支持嵌套块）、GitHub alerts（`> [!NOTE]`）、标题锚点与 `#链接` 跳转，`Ctrl+Shift+T` 插入目录。
+- Markdown 扩展：YAML front matter 可折叠元信息卡片、脚注（支持多段和列表，预览和导出都有回链）、定义列表（支持嵌套块）、GitHub alerts（`> [!NOTE]`）、标题锚点与 `#链接` 跳转，`Ctrl+Shift+T` 插入或更新目录。
 - 行内扩展：`==高亮==`、`^上标^`、`~下标~`、`++插入++`、`:smile:` Emoji 短代码。
-- 任务列表的勾选框可以直接点，改动会写回源码里的 `[ ]` / `[x]`。
-- 本地图片支持相对路径、绝对路径和 `file://`；`{width=… height=… align=…}` 控制尺寸，包在链接里的图片可以点击。
+- 任务列表的勾选框可以直接点、也可以用键盘操作，改动会写回源码里的 `[ ]` / `[x]`。
+- 本地图片支持相对路径、绝对路径和 `file://`；`{width=… height=… align=…}` 控制尺寸（像素或百分比），包在链接里的图片可以点击。
+- `Ctrl+Shift+A` 复制光标所在标题的锚点。
 - 编辑命令：标题、列表、引用、任务、分隔线、行内代码、插入图片、插入表格；列表里按 Enter 自动续行。
 - 多标签：每个标签保留自己的撤销历史、光标和滚动位置；重复打开同一文件会切到已有标签。
 - 编辑 / 双栏 / 预览，`Ctrl+E` 循环；分隔条 25%–75%，双击复位。
@@ -64,7 +65,8 @@ macOS、Linux、Windows arm64 的产物没有在本地构建或启动验证，�
 | `Tab` / `Shift+Tab` | 缩进 / 反缩进 |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | 编辑器字号 |
 | `Ctrl+Shift+L` | 切换语言 |
-| `Ctrl+Shift+T` | 插入目录 |
+| `Ctrl+Shift+T` | 插入或更新目录 |
+| `Ctrl+Shift+A` | 复制标题锚点 |
 | `Ctrl+1` … `Ctrl+6` | 标题级别 |
 | `Ctrl+Shift+8` / `Ctrl+Shift+7` | 无序 / 有序列表 |
 | `Ctrl+Shift+Q` | 引用 |
