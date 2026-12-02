@@ -94,8 +94,11 @@ The 250 ms first-screen budget applies only to documents of up to 50 blocks; thi
 | `AirMarkdown-0.2.0-win-x64.zip` (local `pack.ps1`) | 18.71 MiB |
 | `AirMarkdown-0.3.0-win-x64.zip` (GitHub Release, CI-built) | 19.52 MiB |
 | `AirMarkdown-0.3.0-win-x64.zip` (local `pack.ps1`) | 18.82 MiB |
+| `AirMarkdown-0.3.1-win-x64.zip` (local `pack.ps1`, unreleased) | 18.82 MiB |
 
 0.3.0 is published with SDK 10.0.404 (NativeAOT). The zip on GitHub Release `v0.3` is 20,468,459 bytes with SHA-256 `6430ae7720af5a4c02dd409b8a87fc95f51c7677d7d355f1c1d5f989058a78d1`; the one built locally by `pack.ps1` is 19,731,730 bytes with SHA-256 `c9fb55b91061512a284ac481bab61418240fa0a5e39e7f24fb2d00bafd8dd9d5`, and `--version` prints `AirMarkdown 0.3.0`. The size difference comes from different compression implementations; repacking also yields a different SHA (the NativeAOT output and zip timestamps are not byte-reproducible), and the size can differ by a few bytes.
+
+The unreleased 0.3.1 local package is 19,729,402 bytes with SHA-256 `5ba7b6c855a723310b3828a3c642de0b0e64184d1f5686415552e0e26b58928d`; `--version` prints `AirMarkdown 0.3.1`. It opens the 104-block showcase sample with a 3-run median first window of 396 ms, first screen 528 ms, parse 22.2 ms and peak working set 162 MB; the empty state is 383 ms first window / 413 ms first screen. The published 0.3.0 build measured 396 ms / 522 ms on the same sample, so the difference is noise.
 
 0.2.0 is published with SDK 10.0.404 (NativeAOT, Speed, StripSymbols). The zip on the GitHub Release is 20,353,644 bytes with SHA-256 `d572016e5e1cc7c7f52a24951c7e4b7e22dfd224e1083e7349c7dc9d4a0398d0`; the one built locally with Windows PowerShell `Compress-Archive` is 19,619,323 bytes with SHA-256 `3598882d7824d6ec825e0d25a32b8acaa222a9fe6da0e2992a4750deaf25f7a7`. The different compression implementations explain the size difference; both unzip to the same four files, and `--version` reports `AirMarkdown 0.2.0` on both.
 
