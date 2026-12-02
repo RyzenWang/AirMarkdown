@@ -161,6 +161,7 @@ Unhandled exceptions, and exceptions observed on abandoned tasks, are appended t
 
 - [Architecture](docs/architecture.md)
 - [Markdown support](docs/markdown-support.md)
+- [Sample document](tests/Assets/sample.md) — every supported Markdown element in one file; open it to check rendering
 - [Performance](docs/performance.md)
 - [Packaging and shipping](docs/shipping.md)
 

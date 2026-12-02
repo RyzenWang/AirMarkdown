@@ -26,7 +26,7 @@ Markdown 扩展、目录与任务交互。
 
 ### Tests
 
-- Core 133 个、App 25 个，共 158 个 xUnit 测试。
+- Core 138 个、App 25 个，共 163 个 xUnit 测试。
 
 ## 0.2.0 - 2026-12-01
 

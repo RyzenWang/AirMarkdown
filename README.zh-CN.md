@@ -162,6 +162,7 @@ Windows 11 26300，AMD Ryzen 9 5900X（12 核），32 GB，NativeAOT。完整方
 
 - [架构](docs/architecture.md)
 - [Markdown 支持矩阵](docs/markdown-support.md)
+- [示例文档](tests/Assets/sample.md)：所有支持的 Markdown 元素都在一个文件里，可以直接打开对照
 - [性能](docs/performance.md)
 - [打包与发布](docs/shipping.md)
 - [视觉交互规格](docs/design/ui-v0.2-spec.md)

@@ -4,6 +4,8 @@
 
 解析用 Markdig，开着的扩展：`EmphasisExtras`（删除线）、`PipeTables`、`TaskLists`、`AutoLinks`、`AlertBlocks`、`Footnotes`、`DefinitionLists`、`YamlFrontMatter`。预览和导出都消费同一套扁平块模型，所以下表的“是”指两边都实现了；“文本”指按普通文本显示、不做专门渲染。
 
+`tests/Assets/sample.md` 覆盖下面列出的所有元素（还有一份测试保证它不遗漏），可以直接在应用里打开对照；改语法时建议同步更新它。
+
 ![Markdown 扩展渲染](images/markdown-extensions.png)
 
 ## 块
