@@ -90,9 +90,10 @@
 | `AirMarkdown-0.1.0-win-x64.zip` | 18.7 MiB |
 | `AirMarkdown-0.2.0-win-x64.zip`（GitHub Release，CI 打包） | 19.41 MiB |
 | `AirMarkdown-0.2.0-win-x64.zip`（本机 `pack.ps1`） | 18.71 MiB |
-| `AirMarkdown-0.3.0-win-x64.zip`（本机 `pack.ps1`，对应 v0.3） | 18.82 MiB |
+| `AirMarkdown-0.3.0-win-x64.zip`（GitHub Release，CI 打包） | 19.52 MiB |
+| `AirMarkdown-0.3.0-win-x64.zip`（本机 `pack.ps1`） | 18.82 MiB |
 
-0.3.0 本机包由 SDK 10.0.404 的 NativeAOT 发布，19,731,730 字节，SHA-256 `c9fb55b91061512a284ac481bab61418240fa0a5e39e7f24fb2d00bafd8dd9d5`；解压四个文件，`--version` 输出 `AirMarkdown 0.3.0`。重新打包会得到不同的 SHA（NativeAOT 产物和 zip 时间戳不是字节可复现的），大小可能相差几个字节。
+0.3.0 用 SDK 10.0.404 发布（NativeAOT）。GitHub Release `v0.3` 上的 zip 是 20,468,459 字节，SHA-256 `6430ae7720af5a4c02dd409b8a87fc95f51c7677d7d355f1c1d5f989058a78d1`；本机 `pack.ps1` 打出来是 19,731,730 字节，SHA-256 `c9fb55b91061512a284ac481bab61418240fa0a5e39e7f24fb2d00bafd8dd9d5`，`--version` 输出 `AirMarkdown 0.3.0`。两边压缩实现不同导致体积差异；重新打包也会得到不同的 SHA（NativeAOT 产物和 zip 时间戳不是字节可复现的），大小可能相差几个字节。
 
 0.2.0 用 SDK 10.0.404 发布（NativeAOT、Speed、StripSymbols）。GitHub Release 上的 zip 是 20,353,644 字节，SHA-256 `d572016e5e1cc7c7f52a24951c7e4b7e22dfd224e1083e7349c7dc9d4a0398d0`；本机用 Windows PowerShell 的 `Compress-Archive` 打出来是 19,619,323 字节，SHA-256 `3598882d7824d6ec825e0d25a32b8acaa222a9fe6da0e2992a4750deaf25f7a7`。压缩实现不同导致体积差异，两边解压后都是同样四个文件，`--version` 都是 `AirMarkdown 0.2.0`。
 
