@@ -656,6 +656,14 @@ public sealed class MainWindowRenderTests : IDisposable
             ## Inline image
 
             Before ![pixel](inline.png) after.
+
+            ## Inline extras
+
+            Text ==mark== ^sup^ ~sub~ ++ins++ :smile:.
+
+            ![sized](inline.png){width=80 align=center}
+
+            [![linked](inline.png)](https://example.com)
             """);
 
         var services = new AppServices(Path.Combine(_root, "settings-ext"), Path.Combine(_root, "drafts-ext"));
@@ -728,6 +736,43 @@ public sealed class MainWindowRenderTests : IDisposable
         var editor = (AvaloniaEdit.TextEditor)editorField.GetValue(window)!;
 
         Assert.StartsWith("- [x] first", editor.Text);
+
+        window.Close();
+        services.Dispose();
+    }
+
+    [AvaloniaFact]
+    public async Task ListEntryContinuesAndHeadingCommandApplies()
+    {
+        var path = Path.Combine(_root, "editor.md");
+        File.WriteAllText(path, "- first\nsecond line\n");
+
+        var services = new AppServices(Path.Combine(_root, "settings-editor"), Path.Combine(_root, "drafts-editor"));
+        var window = new MainWindow(services, CommandLineOptions.Parse([])) { Width = 900, Height = 700 };
+        window.Show();
+        await window.OpenFileForTestAsync(path);
+        await Task.Delay(300);
+        Dispatcher.UIThread.RunJobs();
+
+        var editorField = typeof(MainWindow).GetField(
+            "_editor",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var editor = (AvaloniaEdit.TextEditor)editorField.GetValue(window)!;
+
+        editor.CaretOffset = editor.Document.GetLineByNumber(1).EndOffset;
+        var continueList = typeof(MainWindow).GetMethod(
+            "TryContinueList",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        Assert.Equal(true, continueList.Invoke(window, null));
+        Assert.StartsWith("- first\n- \nsecond line", editor.Text);
+
+        editor.SelectionStart = 0;
+        editor.SelectionLength = "- first".Length;
+        var applyHeading = typeof(MainWindow).GetMethod(
+            "ApplyHeading",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        applyHeading.Invoke(window, [2]);
+        Assert.StartsWith("## - first", editor.Text);
 
         window.Close();
         services.Dispose();

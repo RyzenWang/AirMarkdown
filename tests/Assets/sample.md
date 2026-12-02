@@ -5,7 +5,7 @@ tags: [demo, markdown, 0.3]
 
 # AirMarkdown 支持示例
 
-这段包含行内元素:**粗体**、*斜体*、~~删除线~~、`行内代码`、[行内链接](https://example.com)、[带标题的链接](https://example.com "示例标题")、[参考式链接][markdig]、自动链接 <https://example.com>、邮箱 <hello@example.com>、转义 \*不是斜体\*、实体 &copy;,以及脚注引用[^1]。
+这段包含行内元素:**粗体**、*斜体*、~~删除线~~、`行内代码`、[行内链接](https://example.com)、[带标题的链接](https://example.com "示例标题")、[参考式链接][markdig]、自动链接 <https://example.com>、邮箱 <hello@example.com>、转义 \*不是斜体\*、实体 &copy;、==高亮==、^上标^、~下标~、++插入++、Emoji :smile:,以及脚注引用[^1]。
 
 硬换行在行尾留两个空格:  
 这一行是硬换行的第二行。
@@ -201,11 +201,15 @@ diff --git a/doc.md b/doc.md
 
 ## 图片
 
-整段只有一张图片时按图片块显示:
+整段只有一张图片时按图片块显示,可以用 `{width=… height=… align=…}` 控制尺寸和对齐:
 
-![示例图片](image.png)
+![示例图片](image.png){width=240 height=120 align=center}
 
 段落里的行内图片 ![小图](image.png) 会显示为缩略图。
+
+包在链接里的图片可以点击:
+
+[![可点击图片](image.png){width=120}](https://example.com)
 
 远程图片指向 example.com,加载失败时会显示占位符:
 
@@ -225,6 +229,9 @@ diff --git a/doc.md b/doc.md
 
 术语二
 : 另一条定义
+
+    - 定义里的列表项
+    - 第二项
 
 ## 其他语法
 
@@ -258,6 +265,9 @@ graph TD
 结束。
 
 [^1]: 第一条脚注的内容。
+
+    - 脚注里的列表项
+
 [^2]: 第二条脚注的内容。
 
 [markdig]: https://github.com/xoofx/markdig

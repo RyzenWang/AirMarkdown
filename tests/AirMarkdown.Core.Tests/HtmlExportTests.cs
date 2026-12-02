@@ -125,9 +125,10 @@ public sealed class HtmlExportTests : IDisposable
 
         var result = Export(document);
 
-        Assert.Contains("<sup class=\"footnote-ref\"><a href=\"#fn1\">1</a></sup>", result.Html);
+        Assert.Contains("<sup class=\"footnote-ref\" id=\"fnref1\"><a href=\"#fn1\">1</a></sup>", result.Html);
         Assert.Contains("<section class=\"footnotes\"><h2>Footnotes</h2><ol>", result.Html);
         Assert.Contains("<li id=\"fn1\" class=\"footnote\">", result.Html);
+        Assert.Contains("<a class=\"footnote-back\" href=\"#fnref1\"", result.Html);
         Assert.Contains("note a", result.Html);
     }
 
@@ -140,8 +141,8 @@ public sealed class HtmlExportTests : IDisposable
 
         Assert.Contains("<dl class=\"definition-list\">", result.Html);
         Assert.Contains("<dt class=\"block\">Term</dt>", result.Html);
-        Assert.Contains("<dd class=\"block\">first definition</dd>", result.Html);
-        Assert.Contains("<dd class=\"block\">second definition</dd>", result.Html);
+        Assert.Contains("<dd class=\"block\">first definition", result.Html);
+        Assert.Contains("second definition", result.Html);
     }
 
     [Fact]
@@ -165,6 +166,84 @@ public sealed class HtmlExportTests : IDisposable
         var result = Export(document);
 
         Assert.Contains("<h1 id=\"hello-world\"", result.Html);
+    }
+
+    [Fact]
+    public void ExportRendersInlineExtrasAndLinkTitle()
+    {
+        var document = new MarkdownParser().Parse("==m== ^s^ ~b~ ++i++ [link](https://example.com \"tip\")\n");
+
+        var result = Export(document);
+
+        Assert.Contains("<mark>m</mark>", result.Html);
+        Assert.Contains("<sup>s</sup>", result.Html);
+        Assert.Contains("<sub>b</sub>", result.Html);
+        Assert.Contains("<ins>i</ins>", result.Html);
+        Assert.Contains("title=\"tip\"", result.Html);
+    }
+
+    [Fact]
+    public void ExportRendersNestedLists()
+    {
+        var document = new MarkdownParser().Parse("- first\n  - nested\n- second\n");
+
+        var result = Export(document);
+
+        Assert.Contains("<ul>\n<li>first\n<ul>\n<li>nested", result.Html);
+        Assert.Contains("</ul>\n</li>\n<li>second", result.Html);
+    }
+
+    [Fact]
+    public void ExportRendersOrderedListStart()
+    {
+        var document = new MarkdownParser().Parse("3. three\n4. four\n");
+
+        var result = Export(document);
+
+        Assert.Contains("<ol start=\"3\">", result.Html);
+    }
+
+    [Fact]
+    public void ExportRendersImageAttributesAndLink()
+    {
+        File.WriteAllBytes(
+            Path.Combine(_root, "pixel.png"),
+            Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lK3Z3wAAAABJRU5ErkJggg=="));
+
+        var document = new MarkdownParser().Parse("[![alt](pixel.png){width=120 align=center}](https://example.com)\n");
+
+        var result = Export(document);
+
+        Assert.Contains("width=\"120\"", result.Html);
+        Assert.Contains("class=\"block image-center\"", result.Html);
+        Assert.Contains("<a href=\"https://example.com\"><img", result.Html);
+    }
+
+    [Fact]
+    public void ExportKeepsFootnoteListInsideTheItem()
+    {
+        var document = new MarkdownParser().Parse("Text[^1]\n\n[^1]: before\n\n    - one\n");
+
+        var result = Export(document);
+        var start = result.Html.IndexOf("<li id=\"fn1\"", StringComparison.Ordinal);
+        var end = result.Html.IndexOf("</ol></section>", start, StringComparison.Ordinal);
+        var item = result.Html[start..end];
+
+        Assert.Contains("<ul>", item);
+        Assert.Contains("one", item);
+        Assert.Contains("footnote-back", item);
+    }
+
+    [Fact]
+    public void ExportRendersTableLineBreaks()
+    {
+        var document = new MarkdownParser().Parse("| a | b |\n|--|--|\n| line<br>break | x |\n");
+
+        var result = Export(document);
+
+        Assert.Contains("line<br>break", result.Html);
+        Assert.DoesNotContain("Inline HTML is shown as text", result.Html);
     }
 
     private HtmlExportResult Export(BlockDocument document, string language = "en", string title = "doc.md") =>

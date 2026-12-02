@@ -89,4 +89,98 @@ public sealed class MarkdownExtensionsTests
         Assert.DoesNotContain(paragraph.Inlines, run => run.Kind == InlineKind.Html);
         Assert.DoesNotContain(document.Blocks, block => block.Kind == BlockKind.HtmlBlock);
     }
+
+    [Fact]
+    public void EmphasisExtrasSetInlineFlags()
+    {
+        var document = Parse("==mark== ^sup^ ~sub~ ++ins++\n");
+        var runs = Assert.Single(document.Blocks).Inlines;
+
+        Assert.Contains(runs, run => run.Text == "mark" && run.Marked);
+        Assert.Contains(runs, run => run.Text == "sup" && run.Superscript);
+        Assert.Contains(runs, run => run.Text == "sub" && run.Subscript);
+        Assert.Contains(runs, run => run.Text == "ins" && run.Inserted);
+        Assert.DoesNotContain(runs, run => run.Text.Contains("==", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void EmojiShortcodesBecomeText()
+    {
+        var document = Parse(":smile: :rocket:\n");
+        var text = string.Concat(Assert.Single(document.Blocks).Inlines.Select(run => run.Text));
+
+        Assert.Contains("😄", text);
+        Assert.Contains("🚀", text);
+        Assert.DoesNotContain(":smile:", text);
+    }
+
+    [Fact]
+    public void ImageAttributesAreAttachedAndRemovedFromText()
+    {
+        var document = Parse("![alt](pixel.png){width=120 height=80 align=center}\n");
+        var image = Assert.Single(document.Blocks);
+
+        Assert.Equal(BlockKind.Image, image.Kind);
+        Assert.Equal(120, image.ImageWidth);
+        Assert.Equal(80, image.ImageHeight);
+        Assert.Equal(TableColumnAlignment.Center, image.ImageAlignment);
+        Assert.DoesNotContain("{width", string.Concat(image.Inlines.Select(run => run.Text)));
+    }
+
+    [Fact]
+    public void InlineImageAttributesStayOnTheInlineRun()
+    {
+        var document = Parse("before ![alt](pixel.png){width=240} after\n");
+        var runs = Assert.Single(document.Blocks).Inlines;
+
+        var image = Assert.Single(runs, run => run.Kind == InlineKind.Image);
+        Assert.Equal(240, image.ImageWidth);
+        Assert.DoesNotContain(runs, run => run.Text.Contains("{width", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void LinkedImageKeepsOuterLink()
+    {
+        var document = Parse("[![alt](pixel.png)](https://example.com)\n");
+        var image = Assert.Single(document.Blocks);
+
+        Assert.Equal(BlockKind.Image, image.Kind);
+        Assert.Equal("pixel.png", image.ImageUrl);
+        Assert.Equal("https://example.com", image.ImageLink);
+    }
+
+    [Fact]
+    public void FootnoteKeepsNestedList()
+    {
+        var document = Parse("Text[^1]\n\n[^1]: before\n\n    - one\n    - two\n");
+
+        var definition = Assert.Single(document.Blocks, block => block.Kind == BlockKind.FootnoteDefinition);
+        Assert.Equal(1, definition.FootnoteNumber);
+
+        var items = document.Blocks.Where(block => block.FootnoteContinuation).ToArray();
+        Assert.Equal(2, items.Length);
+        Assert.All(items, block => Assert.Equal(1, block.FootnoteNumber));
+        Assert.Equal("one", string.Concat(items[0].Inlines.Select(run => run.Text)));
+    }
+
+    [Fact]
+    public void DefinitionKeepsNestedList()
+    {
+        var document = Parse("Term\n: definition\n\n    - nested item\n");
+
+        var item = Assert.Single(document.Blocks, block => block.Kind == BlockKind.DefinitionItem);
+        Assert.Equal("definition", string.Concat(item.Inlines.Select(run => run.Text)));
+        Assert.Contains(document.Blocks, block => block.DefinitionContinuation && block.Kind == BlockKind.ListItem);
+    }
+
+    [Fact]
+    public void AlertWithNestedQuoteHasNoEmptyBlocksOrSecondLabel()
+    {
+        var document = Parse("> [!NOTE]\n> > nested quote\n");
+
+        var paragraph = Assert.Single(document.Blocks);
+        Assert.Equal(AlertKind.Note, paragraph.Alert);
+        Assert.True(paragraph.AlertStart);
+        Assert.DoesNotContain(document.Blocks, block => block.Inlines.Count == 0);
+    }
 }

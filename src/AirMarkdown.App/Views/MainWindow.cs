@@ -597,6 +597,13 @@ public sealed partial class MainWindow : Window
 
             if (File.Exists(path))
             {
+                // Dropping a picture links it next to the document instead of opening it.
+                if (IsImagePath(path))
+                {
+                    InsertImageFile(path);
+                    return;
+                }
+
                 await OpenPathWithPromptAsync(path);
                 return;
             }

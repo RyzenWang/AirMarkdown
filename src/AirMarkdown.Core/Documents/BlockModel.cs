@@ -61,13 +61,34 @@ public sealed record InlineRun
 
     public bool Strikethrough { get; init; }
 
+    public bool Superscript { get; init; }
+
+    public bool Subscript { get; init; }
+
+    /// <summary>==marked== renders with a highlight background.</summary>
+    public bool Marked { get; init; }
+
+    /// <summary>++inserted++ renders underlined.</summary>
+    public bool Inserted { get; init; }
+
     public bool HardBreak { get; init; }
 
     public bool Checked { get; init; }
 
+    /// <summary>Link target for text runs; the click target for an image wrapped in a link.</summary>
     public string? Url { get; init; }
 
+    /// <summary>When an image is wrapped in a link: the URL the click opens.</summary>
+    public string? LinkUrl { get; init; }
+
     public string? Title { get; init; }
+
+    /// <summary>Pixel width from a <c>{width=...}</c> attribute; zero when unset.</summary>
+    public int ImageWidth { get; init; }
+
+    public int ImageHeight { get; init; }
+
+    public TableColumnAlignment ImageAlignment { get; init; }
 
     public static InlineRun Plain(string text) => new() { Kind = InlineKind.Text, Text = text };
 }
@@ -160,6 +181,22 @@ public sealed record MarkdownBlock
 
     /// <summary>First footnote definition, so the preview can draw one section header.</summary>
     public bool FootnoteStart { get; init; }
+
+    /// <summary>Extra blocks belonging to the footnote above (lists, code, more paragraphs).</summary>
+    public bool FootnoteContinuation { get; init; }
+
+    /// <summary>Blocks nested inside the definition item above.</summary>
+    public bool DefinitionContinuation { get; init; }
+
+    /// <summary>Click target when a standalone image is wrapped in a link.</summary>
+    public string? ImageLink { get; init; }
+
+    /// <summary>Pixel width from a <c>{width=...}</c> attribute; zero when unset.</summary>
+    public int ImageWidth { get; init; }
+
+    public int ImageHeight { get; init; }
+
+    public TableColumnAlignment ImageAlignment { get; init; }
 
     public bool IsContainerStart => !string.IsNullOrEmpty(Marker) || QuoteDepth > 0 || ListDepth > 0;
 }
@@ -392,10 +429,21 @@ internal static class BlockText
                 .Append(run.Bold ? '1' : '0')
                 .Append(run.Italic ? '1' : '0')
                 .Append(run.Strikethrough ? '1' : '0')
+                .Append(run.Superscript ? '1' : '0')
+                .Append(run.Subscript ? '1' : '0')
+                .Append(run.Marked ? '1' : '0')
+                .Append(run.Inserted ? '1' : '0')
                 .Append(run.HardBreak ? '1' : '0')
                 .Append(run.Checked ? '1' : '0')
                 .Append('\u001f')
                 .Append(run.Url)
+                .Append('\u001f')
+                .Append(run.LinkUrl)
+                .Append('\u001f')
+                .Append(run.ImageWidth)
+                .Append('x')
+                .Append(run.ImageHeight)
+                .Append((int)run.ImageAlignment)
                 .Append('\u001f')
                 .Append(run.Text)
                 .Append('\u001e');

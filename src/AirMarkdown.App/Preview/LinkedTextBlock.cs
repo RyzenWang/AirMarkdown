@@ -10,6 +10,7 @@ namespace AirMarkdown.App.Preview;
 /// <summary>
 /// Selectable text with links. Avalonia 12 no longer ships a Hyperlink inline, so link
 /// ranges are recorded while building the inline collection and hit-tested on click.
+/// Inline images are embedded as <see cref="InlineUIContainer"/> children.
 /// </summary>
 public sealed class LinkedTextBlock : SelectableTextBlock
 {
@@ -19,6 +20,7 @@ public sealed class LinkedTextBlock : SelectableTextBlock
     private readonly Func<InlineRun, Control?>? _inlineImage;
     private Point _pressedPoint;
     private int _textOffset;
+    private string? _tooltip;
 
     public LinkedTextBlock(
         PreviewPalette palette,
@@ -34,6 +36,7 @@ public sealed class LinkedTextBlock : SelectableTextBlock
         PointerMoved += OnPointerMoved;
         PointerPressed += OnPointerPressed;
         PointerReleased += OnPointerReleased;
+        PointerExited += OnPointerExited;
     }
 
     private void Build(PreviewPalette palette, IReadOnlyList<InlineRun> runs)
@@ -41,6 +44,14 @@ public sealed class LinkedTextBlock : SelectableTextBlock
         foreach (var run in runs)
         {
             if (run.Kind == InlineKind.LineBreak)
+            {
+                Inlines!.Add(new LineBreak());
+                _textOffset++;
+                continue;
+            }
+
+            // A <br> inside text (common in table cells) is a line break rather than source.
+            if (run.Kind == InlineKind.Html && IsLineBreakTag(run.Text))
             {
                 Inlines!.Add(new LineBreak());
                 _textOffset++;
@@ -73,11 +84,13 @@ public sealed class LinkedTextBlock : SelectableTextBlock
                 continue;
             }
 
+            var linkUrl = run.Kind == InlineKind.Image ? run.LinkUrl : run.Url;
+            var hasLink = !string.IsNullOrWhiteSpace(linkUrl);
             var lineStart = _textOffset;
-            if (!string.IsNullOrWhiteSpace(run.Url) &&
-                run.Kind is InlineKind.Text or InlineKind.Link or InlineKind.FootnoteRef)
+            if (hasLink &&
+                run.Kind is InlineKind.Text or InlineKind.Link or InlineKind.FootnoteRef or InlineKind.Image)
             {
-                _links.Add(new LinkRange(lineStart, text.Length, run.Url!));
+                _links.Add(new LinkRange(lineStart, text.Length, linkUrl!, run.Title));
             }
 
             var inline = new Run(text)
@@ -85,6 +98,27 @@ public sealed class LinkedTextBlock : SelectableTextBlock
                 FontWeight = run.Bold ? FontWeight.SemiBold : FontWeight.Normal,
                 FontStyle = run.Italic ? FontStyle.Italic : FontStyle.Normal
             };
+
+            if (run.Superscript)
+            {
+                inline.FontSize = 11;
+                inline.BaselineAlignment = BaselineAlignment.Top;
+            }
+            else if (run.Subscript)
+            {
+                inline.FontSize = 11;
+                inline.BaselineAlignment = BaselineAlignment.Bottom;
+            }
+
+            if (run.Marked)
+            {
+                inline.Background = HighlightBrush(palette);
+            }
+
+            if (run.Inserted)
+            {
+                inline.Foreground = palette.Teal;
+            }
 
             if (run.Kind == InlineKind.FootnoteRef)
             {
@@ -102,15 +136,25 @@ public sealed class LinkedTextBlock : SelectableTextBlock
             {
                 inline.Foreground = palette.InkTertiary;
             }
-            else if (!string.IsNullOrWhiteSpace(run.Url))
+            else if (hasLink && run.Kind != InlineKind.Image)
             {
                 inline.Foreground = palette.Coral;
-                inline.TextDecorations = Avalonia.Media.TextDecorations.Underline;
+            }
+
+            var decorations = new TextDecorationCollection();
+            if (hasLink || run.Inserted)
+            {
+                decorations.Add(Avalonia.Media.TextDecorations.Underline[0]);
             }
 
             if (run.Strikethrough)
             {
-                inline.TextDecorations = Avalonia.Media.TextDecorations.Strikethrough;
+                decorations.Add(Avalonia.Media.TextDecorations.Strikethrough[0]);
+            }
+
+            if (decorations.Count > 0)
+            {
+                inline.TextDecorations = decorations;
             }
 
             Inlines!.Add(inline);
@@ -118,10 +162,31 @@ public sealed class LinkedTextBlock : SelectableTextBlock
         }
     }
 
+    private static bool IsLineBreakTag(string tag) =>
+        tag.Trim().ToLowerInvariant() is "<br>" or "<br/>" or "<br />";
+
+    private static IBrush HighlightBrush(PreviewPalette palette) =>
+        palette.Caution is ISolidColorBrush solid
+            ? new SolidColorBrush(solid.Color) { Opacity = 0.26 }
+            : palette.Caution;
+
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
         var link = HitTestLink(e.GetPosition(this));
         Cursor = link is null ? Cursor.Default : HandCursor;
+
+        var title = link?.Title;
+        if (!string.Equals(title, _tooltip, StringComparison.Ordinal))
+        {
+            _tooltip = title;
+            ToolTip.SetTip(this, string.IsNullOrEmpty(title) ? null : title);
+        }
+    }
+
+    private void OnPointerExited(object? sender, PointerEventArgs e)
+    {
+        _tooltip = null;
+        ToolTip.SetTip(this, null);
     }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e) =>
@@ -173,5 +238,5 @@ public sealed class LinkedTextBlock : SelectableTextBlock
         return null;
     }
 
-    private readonly record struct LinkRange(int Start, int Length, string Url);
+    private readonly record struct LinkRange(int Start, int Length, string Url, string? Title);
 }

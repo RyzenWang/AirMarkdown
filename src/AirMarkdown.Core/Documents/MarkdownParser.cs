@@ -26,10 +26,16 @@ public sealed class MarkdownParser
     {
         _pipeline = new MarkdownPipelineBuilder()
             .UsePreciseSourceLocation()
-            .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
+            .UseEmphasisExtras(
+                EmphasisExtraOptions.Strikethrough |
+                EmphasisExtraOptions.Superscript |
+                EmphasisExtraOptions.Subscript |
+                EmphasisExtraOptions.Marked |
+                EmphasisExtraOptions.Inserted)
             .UsePipeTables()
             .UseTaskLists()
             .UseAutoLinks()
+            .UseEmojiAndSmiley()
             .UseAlertBlocks()
             .UseFootnotes()
             .UseDefinitionLists()
@@ -150,7 +156,13 @@ public sealed class MarkdownParser
     }
 
     private static void Add(FlattenContext context, MarkdownBlock block) =>
-        context.Blocks.Add(block with { Alert = context.Alert });
+        context.Blocks.Add(block with
+        {
+            Alert = context.Alert,
+            FootnoteNumber = context.FootnoteContinuation > 0 ? context.FootnoteContinuation : block.FootnoteNumber,
+            FootnoteContinuation = context.FootnoteContinuation > 0,
+            DefinitionContinuation = context.DefinitionContinuation
+        });
 
     /// <summary>
     /// GitHub style alerts arrive as a quote with a kind; the marker line is already removed
@@ -221,21 +233,22 @@ public sealed class MarkdownParser
                 continue;
             }
 
+            var number = footnote.Order > 0 ? footnote.Order : context.FootnoteCount + 1;
             var runs = new List<InlineRun>();
+            var rest = new List<Block>();
+            var firstConsumed = false;
             foreach (var block in footnote)
             {
-                if (block is LeafBlock { Inline: not null } leaf)
+                if (!firstConsumed && block is LeafBlock { Inline: not null } leaf)
                 {
-                    if (runs.Count > 0)
-                    {
-                        runs.Add(InlineRun.Plain(" "));
-                    }
-
                     runs.AddRange(FlattenInlines(leaf.Inline));
+                    firstConsumed = true;
+                    continue;
                 }
+
+                rest.Add(block);
             }
 
-            var number = footnote.Order > 0 ? footnote.Order : context.FootnoteCount + 1;
             Add(context, new MarkdownBlock
             {
                 Kind = BlockKind.FootnoteDefinition,
@@ -245,8 +258,17 @@ public sealed class MarkdownParser
                 FootnoteNumber = number,
                 Marker = number.ToString(CultureInfo.InvariantCulture),
                 Inlines = runs,
-                HasInlineHtml = runs.Any(static run => run.Kind == InlineKind.Html)
+                HasInlineHtml = HasInlineHtmlRuns(runs)
             });
+
+            // Lists, code and further paragraphs stay in the footnote instead of being lost.
+            foreach (var block in rest)
+            {
+                context.FootnoteContinuation = number;
+                Visit(block, quoteDepth, list: null, context);
+                context.FootnoteContinuation = 0;
+            }
+
             context.FootnoteCount++;
         }
     }
@@ -257,7 +279,9 @@ public sealed class MarkdownParser
         {
             if (child is not DefinitionItem item)
             {
+                context.DefinitionContinuation = true;
                 Visit(child, quoteDepth, parent, context);
+                context.DefinitionContinuation = false;
                 continue;
             }
 
@@ -270,6 +294,7 @@ public sealed class MarkdownParser
                         break;
 
                     case ParagraphBlock paragraph:
+                        var definitionRuns = FlattenInlines(paragraph.Inline);
                         Add(context, new MarkdownBlock
                         {
                             Kind = BlockKind.DefinitionItem,
@@ -277,13 +302,16 @@ public sealed class MarkdownParser
                             Length = SpanLength(paragraph),
                             QuoteDepth = quoteDepth,
                             ListDepth = 0,
-                            Inlines = FlattenInlines(paragraph.Inline),
-                            HasInlineHtml = paragraph.Inline?.Descendants<HtmlInline>().Any() == true
+                            Inlines = definitionRuns,
+                            HasInlineHtml = HasInlineHtmlRuns(definitionRuns)
                         });
                         break;
 
                     default:
+                        // Nested lists, quotes or code under a definition stay attached to it.
+                        context.DefinitionContinuation = true;
                         Visit(itemChild, quoteDepth, parent, context);
+                        context.DefinitionContinuation = false;
                         break;
                 }
             }
@@ -300,7 +328,7 @@ public sealed class MarkdownParser
             Length = SpanLength(term),
             QuoteDepth = quoteDepth,
             Inlines = runs,
-            HasInlineHtml = runs.Any(static run => run.Kind == InlineKind.Html)
+            HasInlineHtml = HasInlineHtmlRuns(runs)
         });
     }
 
@@ -317,7 +345,7 @@ public sealed class MarkdownParser
             ListDepth = list?.Depth ?? 0,
             Inlines = runs,
             HeadingText = BlockText.ToPlainText(runs),
-            HasInlineHtml = runs.Any(static run => run.Kind == InlineKind.Html)
+            HasInlineHtml = HasInlineHtmlRuns(runs)
         };
         Add(context, block);
     }
@@ -330,6 +358,12 @@ public sealed class MarkdownParser
         FlattenContext context)
     {
         var runs = FlattenInlines(paragraph.Inline);
+        if (runs.Count == 0)
+        {
+            // Alert markers and empty quote lines produce empty paragraphs; they would render
+            // as blank tinted boxes.
+            return;
+        }
 
         var task = TakeTaskState(runs);
         var significant = runs.Where(static run =>
@@ -352,6 +386,10 @@ public sealed class MarkdownParser
                 IsLoose = list?.IsLoose ?? false,
                 ImageUrl = image.Url,
                 ImageAlt = image.Text,
+                ImageLink = image.LinkUrl,
+                ImageWidth = image.ImageWidth,
+                ImageHeight = image.ImageHeight,
+                ImageAlignment = image.ImageAlignment,
                 Inlines = [image]
             };
             Add(context, imageBlock);
@@ -372,7 +410,7 @@ public sealed class MarkdownParser
             IsTask = task.IsTask,
             TaskChecked = task.Checked,
             Inlines = runs,
-            HasInlineHtml = runs.Any(static run => run.Kind == InlineKind.Html)
+            HasInlineHtml = HasInlineHtmlRuns(runs)
         };
         Add(context, block);
     }
@@ -538,7 +576,7 @@ public sealed class MarkdownParser
             Marker = null,
             Rows = rows,
             HasInlineHtml = rows.Any(static row => row.Cells.Any(static cell =>
-                cell.Inlines.Any(static run => run.Kind == InlineKind.Html)))
+                cell.Inlines.Any(static run => run.Kind == InlineKind.Html && !IsLineBreakTag(run.Text))))
         };
         Add(context, block);
     }
@@ -548,51 +586,132 @@ public sealed class MarkdownParser
         var runs = new List<InlineRun>();
         if (container is not null)
         {
-            Flatten(container, runs, bold: false, italic: false, strikethrough: false, url: null, title: null);
+            Flatten(container, runs, default);
         }
 
+        ApplyImageAttributes(runs);
         return runs;
     }
 
-    private static void Flatten(
-        ContainerInline container,
-        List<InlineRun> runs,
-        bool bold,
-        bool italic,
-        bool strikethrough,
-        string? url,
-        string? title)
+    /// <summary>Attaches a trailing <c>{width=120 height=80 align=center}</c> to the image.</summary>
+    private static void ApplyImageAttributes(List<InlineRun> runs)
+    {
+        for (var i = 0; i + 1 < runs.Count; i++)
+        {
+            if (runs[i].Kind != InlineKind.Image || runs[i + 1].Kind != InlineKind.Text)
+            {
+                continue;
+            }
+
+            var text = runs[i + 1].Text;
+            if (text.Length < 3 || text[0] != '{')
+            {
+                continue;
+            }
+
+            var close = text.IndexOf('}');
+            if (close <= 1)
+            {
+                continue;
+            }
+
+            var width = 0;
+            var height = 0;
+            var alignment = TableColumnAlignment.None;
+            var recognized = false;
+            foreach (var part in text[1..close].Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries))
+            {
+                var equals = part.IndexOf('=');
+                if (equals <= 0)
+                {
+                    continue;
+                }
+
+                var key = part[..equals].Trim().ToLowerInvariant();
+                var value = part[(equals + 1)..].Trim().Trim('"', '\'').ToLowerInvariant();
+                switch (key)
+                {
+                    case "width" when TryParsePixels(value, out var parsedWidth) && parsedWidth > 0:
+                        width = parsedWidth;
+                        recognized = true;
+                        break;
+                    case "height" when TryParsePixels(value, out var parsedHeight) && parsedHeight > 0:
+                        height = parsedHeight;
+                        recognized = true;
+                        break;
+                    case "align":
+                        alignment = value switch
+                        {
+                            "left" => TableColumnAlignment.Left,
+                            "center" => TableColumnAlignment.Center,
+                            "right" => TableColumnAlignment.Right,
+                            _ => TableColumnAlignment.None
+                        };
+                        recognized = true;
+                        break;
+                }
+            }
+
+            if (!recognized)
+            {
+                continue;
+            }
+
+            runs[i] = runs[i] with
+            {
+                ImageWidth = width,
+                ImageHeight = height,
+                ImageAlignment = alignment
+            };
+
+            var rest = text[(close + 1)..];
+            if (rest.Length == 0)
+            {
+                runs.RemoveAt(i + 1);
+            }
+            else
+            {
+                runs[i + 1] = runs[i + 1] with { Text = rest };
+            }
+        }
+    }
+
+    private static bool TryParsePixels(string value, out int pixels)
+    {
+        var trimmed = value.TrimEnd('p', 'x');
+        return int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out pixels);
+    }
+
+    private static void Flatten(ContainerInline container, List<InlineRun> runs, RunStyle style)
     {
         foreach (var inline in container)
         {
             switch (inline)
             {
                 case LiteralInline literal:
-                    AddText(literal.Content.ToString(), bold, italic, strikethrough, url, title);
+                    AddText(literal.Content.ToString(), style);
                     break;
 
                 case EmphasisInline emphasis:
                 {
                     var delimiter = emphasis.DelimiterChar;
                     var count = emphasis.DelimiterCount;
-                    var nextBold = bold || (delimiter is '*' or '_' && count >= 2);
-                    var nextItalic = italic || (delimiter is '*' or '_' && count == 1);
-                    var nextStrike = strikethrough || (delimiter == '~' && count >= 2);
-                    Flatten(emphasis, runs, nextBold, nextItalic, nextStrike, url, title);
+                    var next = style with
+                    {
+                        Bold = style.Bold || (delimiter is '*' or '_' && count >= 2),
+                        Italic = style.Italic || (delimiter is '*' or '_' && count == 1),
+                        Strikethrough = style.Strikethrough || (delimiter == '~' && count >= 2),
+                        Subscript = style.Subscript || (delimiter == '~' && count == 1),
+                        Superscript = style.Superscript || delimiter == '^',
+                        Marked = style.Marked || (delimiter == '=' && count >= 2),
+                        Inserted = style.Inserted || (delimiter == '+' && count >= 2)
+                    };
+                    Flatten(emphasis, runs, next);
                     break;
                 }
 
                 case CodeInline code:
-                    runs.Add(new InlineRun
-                    {
-                        Kind = InlineKind.Code,
-                        Text = code.Content,
-                        Bold = bold,
-                        Italic = italic,
-                        Strikethrough = strikethrough,
-                        Url = url,
-                        Title = title
-                    });
+                    runs.Add(NewRun(InlineKind.Code, code.Content, style));
                     break;
 
                 case LinkInline link when link.IsImage:
@@ -601,24 +720,20 @@ public sealed class MarkdownParser
                         Kind = InlineKind.Image,
                         Text = InlineText(link),
                         Url = link.Url,
-                        Title = link.Title
+                        LinkUrl = style.Url,
+                        Title = link.Title ?? style.Title
                     });
                     break;
 
                 case LinkInline link:
-                    Flatten(link, runs, bold, italic, strikethrough, link.Url, link.Title);
+                    Flatten(link, runs, style with { Url = link.Url, Title = link.Title });
                     break;
 
                 case AutolinkInline autolink:
-                    runs.Add(new InlineRun
-                    {
-                        Kind = InlineKind.Link,
-                        Text = autolink.Url,
-                        Url = autolink.IsEmail ? "mailto:" + autolink.Url : autolink.Url,
-                        Bold = bold,
-                        Italic = italic,
-                        Strikethrough = strikethrough
-                    });
+                    runs.Add(NewRun(
+                        InlineKind.Link,
+                        autolink.Url,
+                        style with { Url = autolink.IsEmail ? "mailto:" + autolink.Url : autolink.Url }));
                     break;
 
                 case LineBreakInline lineBreak:
@@ -669,14 +784,29 @@ public sealed class MarkdownParser
                     break;
 
                 case ContainerInline nested:
-                    Flatten(nested, runs, bold, italic, strikethrough, url, title);
+                    Flatten(nested, runs, style);
                     break;
             }
         }
 
         return;
 
-        void AddText(string text, bool isBold, bool isItalic, bool isStrike, string? linkUrl, string? linkTitle)
+        static InlineRun NewRun(InlineKind kind, string text, RunStyle runStyle) => new()
+        {
+            Kind = kind,
+            Text = text,
+            Bold = runStyle.Bold,
+            Italic = runStyle.Italic,
+            Strikethrough = runStyle.Strikethrough,
+            Superscript = runStyle.Superscript,
+            Subscript = runStyle.Subscript,
+            Marked = runStyle.Marked,
+            Inserted = runStyle.Inserted,
+            Url = runStyle.Url,
+            Title = runStyle.Title
+        };
+
+        void AddText(string text, RunStyle textStyle)
         {
             if (text.Length == 0)
             {
@@ -689,29 +819,30 @@ public sealed class MarkdownParser
             {
                 var last = runs[^1];
                 if (last.Kind == InlineKind.Text &&
-                    last.Bold == isBold &&
-                    last.Italic == isItalic &&
-                    last.Strikethrough == isStrike &&
-                    string.Equals(last.Url, linkUrl, StringComparison.Ordinal) &&
-                    string.Equals(last.Title, linkTitle, StringComparison.Ordinal))
+                    last.Bold == textStyle.Bold &&
+                    last.Italic == textStyle.Italic &&
+                    last.Strikethrough == textStyle.Strikethrough &&
+                    last.Superscript == textStyle.Superscript &&
+                    last.Subscript == textStyle.Subscript &&
+                    last.Marked == textStyle.Marked &&
+                    last.Inserted == textStyle.Inserted &&
+                    string.Equals(last.Url, textStyle.Url, StringComparison.Ordinal) &&
+                    string.Equals(last.Title, textStyle.Title, StringComparison.Ordinal))
                 {
                     runs[^1] = last with { Text = string.Concat(last.Text, text) };
                     return;
                 }
             }
 
-            runs.Add(new InlineRun
-            {
-                Kind = InlineKind.Text,
-                Text = text,
-                Bold = isBold,
-                Italic = isItalic,
-                Strikethrough = isStrike,
-                Url = linkUrl,
-                Title = linkTitle
-            });
+            runs.Add(NewRun(InlineKind.Text, text, textStyle));
         }
     }
+
+    private static bool HasInlineHtmlRuns(IReadOnlyList<InlineRun> runs) =>
+        runs.Any(static run => run.Kind == InlineKind.Html && !IsLineBreakTag(run.Text));
+
+    internal static bool IsLineBreakTag(string tag) =>
+        tag.Trim().ToLowerInvariant() is "<br>" or "<br/>" or "<br />";
 
     private static string InlineText(LinkInline link)
     {
@@ -812,6 +943,10 @@ public sealed class MarkdownParser
             .Append(block.Anchor).Append('|')
             .Append(block.FootnoteNumber).Append('|')
             .Append(block.FootnoteStart ? '1' : '0').Append('|')
+            .Append(block.FootnoteContinuation ? '1' : '0').Append('|')
+            .Append(block.DefinitionContinuation ? '1' : '0').Append('|')
+            .Append(block.ImageLink).Append('|')
+            .Append(block.ImageWidth).Append('x').Append(block.ImageHeight).Append((int)block.ImageAlignment).Append('|')
             .Append(BlockText.Canonical(block.Inlines)).Append('|');
 
         foreach (var row in block.Rows)
@@ -918,14 +1053,14 @@ public sealed class MarkdownParser
             }
 
             var previous = i > 0 ? blocks[i - 1] : null;
-            var starts = previous is null || previous.Alert != block.Alert || previous.QuoteDepth != block.QuoteDepth;
+            var starts = previous is null || previous.Alert != block.Alert;
             if (starts)
             {
                 blocks[i] = blocks[i] with { AlertStart = true };
             }
 
             var next = i + 1 < blocks.Count ? blocks[i + 1] : null;
-            var ends = next is null || next.Alert != block.Alert || next.QuoteDepth != block.QuoteDepth;
+            var ends = next is null || next.Alert != block.Alert;
             if (ends)
             {
                 blocks[i] = blocks[i] with { AlertEnd = true };
@@ -953,7 +1088,24 @@ public sealed class MarkdownParser
         public AlertKind Alert { get; set; }
 
         public int FootnoteCount { get; set; }
+
+        /// <summary>Non-zero while flattening extra blocks that belong to a footnote.</summary>
+        public int FootnoteContinuation { get; set; }
+
+        /// <summary>True while flattening blocks nested under a definition item.</summary>
+        public bool DefinitionContinuation { get; set; }
     }
 
     private readonly record struct ListContext(int Depth, string? Marker, bool IsOrdered, bool IsLoose);
+
+    private readonly record struct RunStyle(
+        bool Bold,
+        bool Italic,
+        bool Strikethrough,
+        bool Superscript,
+        bool Subscript,
+        bool Marked,
+        bool Inserted,
+        string? Url,
+        string? Title);
 }

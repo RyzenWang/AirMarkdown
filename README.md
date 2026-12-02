@@ -8,11 +8,11 @@ Source and preview sit side by side. There is no WYSIWYG. Remote images referenc
 
 ![AirMarkdown dark theme](docs/images/mainwindow-dark.png)
 
-This is 0.3, an early build for daily trial. It does not try to out-feature Typora; it tries to win on startup, package size, remote-image preview and clean Markdown source.
+This is 0.3.1, an early build for daily trial. It does not try to out-feature Typora; it tries to win on startup, package size, remote-image preview and clean Markdown source.
 
 ## Run it
 
-0.3.0 is in this source tree and is not published yet; the latest release is 0.2.0:
+0.3.1 is in this source tree and is not published yet; the latest release is 0.2.0:
 
 ```text
 AirMarkdown-0.2.0-win-x64.zip
@@ -26,21 +26,23 @@ The package is unsigned. Windows SmartScreen will warn on first launch; choose �
 
 macOS, Linux and Windows arm64 builds have not been built or launched locally, so they are not in a release.
 
-## What 0.3 does
+## What 0.3.1 does
 
 - Opens `.md` / `.markdown` / `.mdown` / `.mkd` from the command line, drag and drop, a file picker, and a 10-item recent list.
 - Folder sidebar: Markdown files and subfolders only, natural order (`ch2` before `ch10`), refreshed automatically when the folder changes; `F5` forces it.
 - Editor: Markdown highlighting, soft wrap, 4-space indent, undo/redo, find and replace, optional line numbers, font size.
 - Preview: headings, paragraphs, emphasis, strikethrough, inline code, fenced and indented code, quotes, nested lists, task lists, tables, links, local images, autolinks, rules.
-- Markdown extras: YAML front matter as a metadata card, footnotes, definition lists, GitHub alerts (`> [!NOTE]`), heading anchors with `#link` jumps, and `Ctrl+Shift+T` to insert a table of contents.
+- Markdown extras: YAML front matter as a metadata card, footnotes (multi-paragraph and lists included), definition lists with nested blocks, GitHub alerts (`> [!NOTE]`), heading anchors with `#link` jumps, and `Ctrl+Shift+T` to insert a table of contents.
+- Inline extras: `==highlight==`, `^superscript^`, `~subscript~`, `++inserted++` and `:smile:` emoji shortcodes.
 - Task list checkboxes are clickable: the preview writes `[ ]` / `[x]` back into the source.
-- Inline images render as thumbnails; local images may use relative paths, absolute paths or `file://`.
+- Images may use relative paths, absolute paths or `file://`; `{width=… height=… align=…}` sets the size, and an image wrapped in a link opens that link.
+- Formatting commands for headings, lists, quotes, task lists, rules, inline code, images and tables; pressing Enter in a list continues it.
 - Tabs: each tab keeps its own undo history, caret and scroll position. Opening a file that is already open switches to it.
 - Edit / split / preview, cycled with `Ctrl+E`; the splitter clamps to 25%–75% and double-click resets it.
-- `Ctrl+V` with an image on the clipboard writes `assets/pasted-<timestamp>.png` beside the document and links it.
+- `Ctrl+V` with an image on the clipboard writes `assets/pasted-<timestamp>.png` beside the document and links it; dropped image files are linked the same way.
 - Save: atomic write, original encoding and newline preserved, external-change prompt, unsaved prompt, a draft every 5 seconds, crash-draft recovery.
 - A file changed outside the editor reloads itself while the buffer is clean; unsaved edits are kept.
-- Single-file HTML export: inline CSS, small images as base64, footnotes, definition lists, alerts, heading ids, no scripts.
+- Single-file HTML export: inline CSS, small images as base64, semantic nested lists, footnotes with backlinks, definition lists, alerts, heading ids, image sizes, no scripts.
 - Code highlighting covers 26 languages, including YAML, TOML, Rust, Go, Java, Kotlin, Swift, PHP, Ruby, C/C++, PowerShell and diff.
 - Chinese and English at runtime; light / dark / follow-system.
 - A second launch forwards its file path to the running window.
@@ -63,6 +65,14 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Editor font size |
 | `Ctrl+Shift+L` | Switch language |
 | `Ctrl+Shift+T` | Insert table of contents |
+| `Ctrl+1` … `Ctrl+6` | Heading level |
+| `Ctrl+Shift+8` / `Ctrl+Shift+7` | Bullet / numbered list |
+| `Ctrl+Shift+Q` | Blockquote |
+| `Ctrl+Shift+X` | Task list |
+| `Ctrl+Shift+H` | Horizontal rule |
+| `Ctrl+Shift+C` | Inline code |
+| `Ctrl+Shift+I` | Insert image |
+| `Ctrl+Shift+M` | Insert table |
 | `F5` | Refresh sidebar |
 | `F11` / `Esc` | Focus preview / leave it |
 | `F1` | Shortcut list |
@@ -133,7 +143,7 @@ Unhandled exceptions, and exceptions observed on abandoned tasks, are appended t
 ## Known limitations
 
 - No WYSIWYG. Source and preview are separate by design.
-- No math, Mermaid, emoji shortcodes, superscript/subscript or abbreviations.
+- No math, Mermaid or abbreviations.
   - Math and Mermaid fences render as ordinary code blocks.
 - Inline HTML is shown as text; HTML comments are hidden.
 - Tabs are a flat list: no split panes, no drag to reorder, no session restore beyond the last file.

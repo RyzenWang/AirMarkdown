@@ -97,6 +97,40 @@ public sealed partial class MainWindow
         return path;
     }
 
+    /// <summary>Image files dragged onto the window become links instead of documents.</summary>
+    internal static bool IsImagePath(string path)
+    {
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        return extension is ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" or ".svg" or ".bmp";
+    }
+
+    /// <summary>Inserts a link to an existing image next to the document (drag and drop).</summary>
+    internal void InsertImageFile(string imagePath)
+    {
+        if (_editor.IsReadOnly)
+        {
+            return;
+        }
+
+        if (_path is null)
+        {
+            SetStatusMessage(_services.Localization.T("L.PasteNeedsSave"), success: false);
+            return;
+        }
+
+        var directory = Path.GetDirectoryName(Path.GetFullPath(_path));
+        if (string.IsNullOrEmpty(directory))
+        {
+            SetStatusMessage(_services.Localization.T("L.PasteNeedsSave"), success: false);
+            return;
+        }
+
+        var destination = PastedImage.ToMarkdownDestination(directory, imagePath);
+        var alt = Path.GetFileNameWithoutExtension(imagePath);
+        InsertPastedText($"![{alt}]({destination})");
+        SetStatusMessage(_services.Localization.T("L.ImageInserted"), success: true);
+    }
+
     private void InsertPastedText(string text)
     {
         var normalized = text.ReplaceLineEndings("\n");

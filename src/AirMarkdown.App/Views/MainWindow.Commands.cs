@@ -1,8 +1,10 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using AirMarkdown.App.Services;
 using AirMarkdown.Core.Documents;
 using AirMarkdown.Core.Files;
@@ -27,6 +29,11 @@ public sealed partial class MainWindow
         {
             switch (e.Key)
             {
+                case Key.D1 or Key.NumPad1 or Key.D2 or Key.NumPad2 or Key.D3 or Key.NumPad3
+                     or Key.D4 or Key.NumPad4 or Key.D5 or Key.NumPad5 or Key.D6 or Key.NumPad6 when !shift:
+                    e.Handled = true;
+                    ApplyHeading(HeadingLevel(e.Key));
+                    return;
                 case Key.O when shift:
                     e.Handled = true;
                     _ = PickAndOpenFolderAsync();
@@ -71,6 +78,10 @@ public sealed partial class MainWindow
                     e.Handled = true;
                     OpenSearch(replace: false);
                     return;
+                case Key.H when shift:
+                    e.Handled = true;
+                    InsertHorizontalRule();
+                    return;
                 case Key.H:
                     e.Handled = true;
                     OpenSearch(replace: true);
@@ -83,9 +94,37 @@ public sealed partial class MainWindow
                     e.Handled = true;
                     WrapSelection("**", "**");
                     return;
+                case Key.I when shift:
+                    e.Handled = true;
+                    _ = PickAndInsertImageAsync();
+                    return;
                 case Key.I:
                     e.Handled = true;
                     WrapSelection("*", "*");
+                    return;
+                case Key.Q when shift:
+                    e.Handled = true;
+                    ToggleLinePrefix("> ");
+                    return;
+                case Key.X when shift:
+                    e.Handled = true;
+                    ToggleTaskList();
+                    return;
+                case Key.C when shift:
+                    e.Handled = true;
+                    WrapSelection("`", "`");
+                    return;
+                case Key.M when shift:
+                    e.Handled = true;
+                    InsertTable();
+                    return;
+                case Key.D7 when shift:
+                    e.Handled = true;
+                    ToggleOrderedList();
+                    return;
+                case Key.D8 when shift:
+                    e.Handled = true;
+                    ToggleLinePrefix("- ");
                     return;
                 case Key.K when shift:
                     e.Handled = true;
@@ -154,6 +193,12 @@ public sealed partial class MainWindow
         {
             e.Handled = true;
             _ = PasteAsync();
+            return;
+        }
+
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && !_editor.IsReadOnly && TryContinueList())
+        {
+            e.Handled = true;
             return;
         }
 
@@ -304,6 +349,365 @@ public sealed partial class MainWindow
         _editor.Document.Insert(caret, insertion);
         _editor.CaretOffset = caret + insertion.Length;
         _editor.Focus();
+    }
+
+    private static int HeadingLevel(Key key) => key switch
+    {
+        Key.D1 or Key.NumPad1 => 1,
+        Key.D2 or Key.NumPad2 => 2,
+        Key.D3 or Key.NumPad3 => 3,
+        Key.D4 or Key.NumPad4 => 4,
+        Key.D5 or Key.NumPad5 => 5,
+        _ => 6
+    };
+
+    /// <summary>Ctrl+1…6: adds or replaces the ATX heading prefix on every selected line.</summary>
+    private void ApplyHeading(int level)
+    {
+        if (_editor.IsReadOnly)
+        {
+            return;
+        }
+
+        var document = _editor.Document;
+        var (first, last) = SelectedLineNumbers();
+        var prefix = new string('#', level) + " ";
+
+        using (document.RunUpdate())
+        {
+            for (var number = last; number >= first; number--)
+            {
+                var line = document.GetLineByNumber(number);
+                var text = document.GetText(line);
+                var indent = text.Length - text.TrimStart().Length;
+                var body = text[indent..];
+                if (body.Length == 0)
+                {
+                    continue;
+                }
+
+                var hashes = 0;
+                while (hashes < body.Length && body[hashes] == '#')
+                {
+                    hashes++;
+                }
+
+                if (hashes is >= 1 and <= 6 && hashes < body.Length && body[hashes] == ' ')
+                {
+                    document.Replace(line.Offset + indent, hashes + 1, prefix);
+                }
+                else
+                {
+                    document.Insert(line.Offset + indent, prefix);
+                }
+            }
+        }
+
+        _editor.Focus();
+    }
+
+    /// <summary>Adds or removes one line prefix (bullet, quote) across the selection.</summary>
+    private void ToggleLinePrefix(string prefix)
+    {
+        if (_editor.IsReadOnly)
+        {
+            return;
+        }
+
+        var document = _editor.Document;
+        var (first, last) = SelectedLineNumbers();
+        var allPrefixed = true;
+        for (var number = first; number <= last; number++)
+        {
+            var text = document.GetText(document.GetLineByNumber(number));
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                continue;
+            }
+
+            if (!text.TrimStart().StartsWith(prefix, StringComparison.Ordinal))
+            {
+                allPrefixed = false;
+                break;
+            }
+        }
+
+        using (document.RunUpdate())
+        {
+            for (var number = last; number >= first; number--)
+            {
+                var line = document.GetLineByNumber(number);
+                var text = document.GetText(line);
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    continue;
+                }
+
+                var indent = text.Length - text.TrimStart().Length;
+                if (allPrefixed)
+                {
+                    if (text.Length >= indent + prefix.Length)
+                    {
+                        document.Remove(line.Offset + indent, prefix.Length);
+                    }
+                }
+                else
+                {
+                    document.Insert(line.Offset + indent, prefix);
+                }
+            }
+        }
+
+        _editor.Focus();
+    }
+
+    private void ToggleOrderedList()
+    {
+        if (_editor.IsReadOnly)
+        {
+            return;
+        }
+
+        var document = _editor.Document;
+        var (first, last) = SelectedLineNumbers();
+        var ordered = new Regex(@"^\d+\.\s+");
+        var allOrdered = true;
+        for (var number = first; number <= last; number++)
+        {
+            var text = document.GetText(document.GetLineByNumber(number)).TrimStart();
+            if (text.Length > 0 && !ordered.IsMatch(text))
+            {
+                allOrdered = false;
+                break;
+            }
+        }
+
+        using (document.RunUpdate())
+        {
+            for (var number = last; number >= first; number--)
+            {
+                var line = document.GetLineByNumber(number);
+                var text = document.GetText(line);
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    continue;
+                }
+
+                var indent = text.Length - text.TrimStart().Length;
+                var body = text[indent..];
+                var match = ordered.Match(body);
+                if (allOrdered && match.Success)
+                {
+                    document.Remove(line.Offset + indent, match.Length);
+                }
+            }
+        }
+
+        if (!allOrdered)
+        {
+            using (document.RunUpdate())
+            {
+                var index = 1;
+                for (var number = first; number <= last; number++)
+                {
+                    var line = document.GetLineByNumber(number);
+                    var text = document.GetText(line);
+                    if (string.IsNullOrWhiteSpace(text))
+                    {
+                        continue;
+                    }
+
+                    var indent = text.Length - text.TrimStart().Length;
+                    document.Insert(line.Offset + indent, index.ToString() + ". ");
+                    index++;
+                }
+            }
+        }
+
+        _editor.Focus();
+    }
+
+    private void ToggleTaskList()
+    {
+        if (_editor.IsReadOnly)
+        {
+            return;
+        }
+
+        var document = _editor.Document;
+        var (first, last) = SelectedLineNumbers();
+        var task = new Regex(@"^[-*+]\s+\[[ xX]\]\s+");
+        var allTasks = true;
+        for (var number = first; number <= last; number++)
+        {
+            var text = document.GetText(document.GetLineByNumber(number)).TrimStart();
+            if (text.Length > 0 && !task.IsMatch(text))
+            {
+                allTasks = false;
+                break;
+            }
+        }
+
+        using (document.RunUpdate())
+        {
+            for (var number = last; number >= first; number--)
+            {
+                var line = document.GetLineByNumber(number);
+                var text = document.GetText(line);
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    continue;
+                }
+
+                var indent = text.Length - text.TrimStart().Length;
+                var match = task.Match(text[indent..]);
+                if (allTasks && match.Success)
+                {
+                    document.Remove(line.Offset + indent, match.Length);
+                }
+            }
+        }
+
+        if (!allTasks)
+        {
+            using (document.RunUpdate())
+            {
+                for (var number = last; number >= first; number--)
+                {
+                    var line = document.GetLineByNumber(number);
+                    var text = document.GetText(line);
+                    if (string.IsNullOrWhiteSpace(text))
+                    {
+                        continue;
+                    }
+
+                    var indent = text.Length - text.TrimStart().Length;
+                    document.Insert(line.Offset + indent, "- [ ] ");
+                }
+            }
+        }
+
+        _editor.Focus();
+    }
+
+    private void InsertHorizontalRule()
+    {
+        if (_editor.IsReadOnly)
+        {
+            return;
+        }
+
+        var caret = _editor.CaretOffset;
+        var document = _editor.Document;
+        var prefix = caret > 0 && document.GetCharAt(caret - 1) != '\n' ? "\n\n" : "\n";
+        var insertion = prefix + "---\n\n";
+        document.Insert(caret, insertion);
+        _editor.CaretOffset = caret + insertion.Length;
+        _editor.Focus();
+    }
+
+    private void InsertTable()
+    {
+        if (_editor.IsReadOnly)
+        {
+            return;
+        }
+
+        var chinese = _services.Localization.Language == "zh-CN";
+        var table = chinese
+            ? "| 列 1 | 列 2 |\n| --- | --- |\n|  |  |\n"
+            : "| Column 1 | Column 2 |\n| --- | --- |\n|  |  |\n";
+        var caret = _editor.CaretOffset;
+        var prefix = caret > 0 && _editor.Document.GetCharAt(caret - 1) != '\n' ? "\n\n" : "\n";
+        var insertion = prefix + table + "\n";
+        _editor.Document.Insert(caret, insertion);
+        _editor.CaretOffset = caret + insertion.Length;
+        _editor.Focus();
+    }
+
+    private async Task PickAndInsertImageAsync()
+    {
+        if (_editor.IsReadOnly || _isPickingFile)
+        {
+            return;
+        }
+
+        _isPickingFile = true;
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = _services.Localization.T("L.InsertImage"),
+                AllowMultiple = false,
+                FileTypeFilter =
+                [
+                    new FilePickerFileType("Images")
+                    {
+                        Patterns = ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.svg", "*.bmp"]
+                    }
+                ]
+            });
+
+            if (files.Count > 0 && files[0].TryGetLocalPath() is { } path)
+            {
+                InsertImageFile(path);
+            }
+        }
+        catch (Exception exception)
+        {
+            SetStatusMessage(exception.Message, success: false);
+        }
+        finally
+        {
+            _isPickingFile = false;
+        }
+    }
+
+    /// <summary>Enter inside a list item continues the list, or ends it on an empty item.</summary>
+    private bool TryContinueList()
+    {
+        var document = _editor.Document;
+        var caret = _editor.CaretOffset;
+        var line = document.GetLineByOffset(caret);
+        if (caret != line.EndOffset)
+        {
+            return false;
+        }
+
+        var text = document.GetText(line);
+        var match = Regex.Match(text, @"^(\s*)([-*+]|\d+\.)(\s+)(\[[ xX]\]\s+)?");
+        if (!match.Success)
+        {
+            return false;
+        }
+
+        var indent = match.Groups[1].Value;
+        var marker = match.Groups[2].Value;
+        var task = match.Groups[4].Value;
+        var content = text[(match.Index + match.Length)..];
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            document.Remove(line.Offset, text.Length);
+            return true;
+        }
+
+        var nextMarker = char.IsDigit(marker[0])
+            ? (int.Parse(marker[..^1]) + 1).ToString() + ". "
+            : marker + " ";
+        var insertion = "\n" + indent + nextMarker + (task.Length > 0 ? "[ ] " : string.Empty);
+        document.Insert(caret, insertion);
+        _editor.CaretOffset = caret + insertion.Length;
+        return true;
+    }
+
+    private (int First, int Last) SelectedLineNumbers()
+    {
+        var document = _editor.Document;
+        var start = _editor.SelectionStart;
+        var end = start + _editor.SelectionLength;
+        var first = document.GetLineByOffset(start).LineNumber;
+        var last = document.GetLineByOffset(end).LineNumber;
+        return (first, last);
     }
 
     private void ReplaceSelection(string text, bool keepSelection, int selectStart, int selectLength)

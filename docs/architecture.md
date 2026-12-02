@@ -1,6 +1,6 @@
 # 架构
 
-AirMarkdown 0.3 的目标很小：打开一个文件夹，写一个 `.md`，存回原处。所有设计都为这条路径服务，而不是做一个 Markdown IDE。
+AirMarkdown 0.3.1 的目标很小：打开一个文件夹，写一个 `.md`，存回原处。所有设计都为这条路径服务，而不是做一个 Markdown IDE。
 
 ## 分层
 
@@ -32,6 +32,10 @@ AirMarkdown.sln
 - GitHub alerts：`AlertBlock` 是带类型的引用，拍平时把 `AlertKind` 写到内部所有块上，并用 `AlertStart` / `AlertEnd` 标出首尾，预览据此只画一次标签和左边框。
 - 锚点：解析后统一把标题转成 GitHub 风格 slug，重名追加序号；`Outline` 一并保存锚点，供目录和导出使用。
 - HTML 注释：块级和行内注释直接丢弃，不进入块模型。
+- 行内扩展：上标 / 下标 / 高亮 / 插入线直接拍平成 `InlineRun` 上的布尔标记；Emoji 短代码由 Markdig 转成普通字符。
+- 图片属性：图片后面紧跟的 `{width=… height=… align=…}` 在拍平时从文本里摘出来，挂到图片 run / 块上。
+- 嵌套保真：脚注里的额外段落、列表，以及定义项下的列表，都作为 `FootnoteContinuation` / `DefinitionContinuation` 块留在原来的容器里，而不是掉到顶层。
+- 导出：`HtmlWriter` 按块顺序维护列表、定义列表、脚注、alert 的打开 / 关闭状态，输出语义化嵌套 `<ul>` / `<ol>`、跨块的 `<li>` / `<dd>` 和脚注回链。
 
 ## 文件保存
 
@@ -99,7 +103,7 @@ AirMarkdown.sln
 
 ## 测试
 
-- Core 138 个：解析、语法扩展（front matter、脚注、定义列表、alerts、锚点、注释）、示例文档覆盖率、文件读写、设置/草稿、HTML 导出、远程图片镜像、自然排序、图片粘贴命名、文件监听、代码高亮。
-- App 25 个：headless 渲染、主题切换、滚动、最近文件、窄窗口、设置/帮助/关于、标题居中、多标签、扩展块渲染、目录插入、任务框写回。
-- 共 163 个 xUnit 测试。
+- Core 153 个：解析、语法扩展（front matter、脚注、定义列表、alerts、锚点、注释、行内样式、图片属性）、示例文档覆盖率、文件读写、设置/草稿、HTML 导出（嵌套列表、脚注回链）、远程图片镜像、自然排序、图片粘贴命名、文件监听、代码高亮。
+- App 26 个：headless 渲染、主题切换、滚动、最近文件、窄窗口、设置/帮助/关于、标题居中、多标签、扩展块渲染、目录插入、任务框写回、列表续行与标题命令。
+- 共 179 个 xUnit 测试。
 - 渲染测试的截图写入 `artifacts/screenshots/`；常规 `dotnet test` 不改工作区。要刷新 `docs/images/mainwindow.png`，先设 `AIRMARKDOWN_UPDATE_DOCS=1` 再跑 App 测试，然后 review 图片再提交。

@@ -18,22 +18,38 @@ public static class PreviewFactory
     private const double TextWidth = 720;
     private static readonly Thickness PreviewBlockMargin = new(0, 0, 0, 14);
 
-    public static Control Create(MarkdownBlock block, PreviewContext context) => block.Kind switch
+    public static Control Create(MarkdownBlock block, PreviewContext context)
     {
-        BlockKind.Heading => CreateHeading(block, context),
-        BlockKind.Paragraph => CreateParagraph(block, context),
-        BlockKind.ListItem => CreateListItem(block, context),
-        BlockKind.CodeBlock => CreateCodeBlock(block, context),
-        BlockKind.Table => CreateTable(block, context),
-        BlockKind.ThematicBreak => CreateRule(block, context),
-        BlockKind.HtmlBlock => CreateHtmlBlock(block, context),
-        BlockKind.Image => CreateImage(block, context),
-        BlockKind.FrontMatter => CreateFrontMatter(block, context),
-        BlockKind.FootnoteDefinition => CreateFootnoteDefinition(block, context),
-        BlockKind.DefinitionTerm => CreateDefinitionTerm(block, context),
-        BlockKind.DefinitionItem => CreateDefinitionItem(block, context),
-        _ => CreateParagraph(block, context)
-    };
+        var control = block.Kind switch
+        {
+            BlockKind.Heading => CreateHeading(block, context),
+            BlockKind.Paragraph => CreateParagraph(block, context),
+            BlockKind.ListItem => CreateListItem(block, context),
+            BlockKind.CodeBlock => CreateCodeBlock(block, context),
+            BlockKind.Table => CreateTable(block, context),
+            BlockKind.ThematicBreak => CreateRule(block, context),
+            BlockKind.HtmlBlock => CreateHtmlBlock(block, context),
+            BlockKind.Image => CreateImage(block, context),
+            BlockKind.FrontMatter => CreateFrontMatter(block, context),
+            BlockKind.FootnoteDefinition => CreateFootnoteDefinition(block, context),
+            BlockKind.DefinitionTerm => CreateDefinitionTerm(block, context),
+            BlockKind.DefinitionItem => CreateDefinitionItem(block, context),
+            _ => CreateParagraph(block, context)
+        };
+
+        if (block.FootnoteContinuation || block.DefinitionContinuation)
+        {
+            control = new Border
+            {
+                Child = control,
+                Padding = new Thickness(24, 0, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                MaxWidth = TextWidth + 24
+            };
+        }
+
+        return control;
+    }
 
     private static Control CreateParagraph(MarkdownBlock block, PreviewContext context)
     {
@@ -518,6 +534,8 @@ public static class PreviewFactory
         var url = block.ImageUrl;
         var alt = string.IsNullOrWhiteSpace(block.ImageAlt) ? "image" : block.ImageAlt;
         var palette = context.Palette;
+        var displayWidth = block.ImageWidth > 0 ? Math.Clamp(block.ImageWidth, 16, TextWidth) : TextWidth;
+        var stageHeight = block.ImageHeight > 0 ? Math.Clamp(block.ImageHeight, 16, ImageStageHeight * 2) : ImageStageHeight;
 
         var mirrored = LocalImageMirror.TryResolve(url, context.DocumentDirectory);
         if (mirrored is null && IsRemote(url))
@@ -537,18 +555,20 @@ public static class PreviewFactory
         var image = new Image
         {
             Stretch = Stretch.Uniform,
-            MaxWidth = TextWidth,
-            Height = ImageStageHeight,
-            MaxHeight = ImageStageHeight,
-            HorizontalAlignment = HorizontalAlignment.Left,
+            MaxWidth = displayWidth,
+            Width = block.ImageWidth > 0 ? displayWidth : double.NaN,
+            Height = stageHeight,
+            MaxHeight = stageHeight,
+            HorizontalAlignment = Alignment(block.ImageAlignment),
             Opacity = 0
         };
 
         var loading = Placeholder(string.Empty, alt, palette);
-        loading.Height = ImageStageHeight;
-        var host = new Grid { Height = ImageStageHeight };
+        loading.Height = stageHeight;
+        var host = new Grid { Height = stageHeight };
         host.Children.Add(loading);
         host.Children.Add(image);
+        AttachImageLink(host, block.ImageLink, context);
 
         _ = Task.Run(() =>
         {
@@ -628,6 +648,7 @@ public static class PreviewFactory
         var host = new Grid { Height = ImageStageHeight };
         host.Children.Add(placeholder);
         host.Children.Add(image);
+        AttachImageLink(host, block.ImageLink, context);
 
         var panel = new StackPanel { Spacing = 6 };
         panel.Children.Add(host);
@@ -883,22 +904,51 @@ public static class PreviewFactory
         try
         {
             using var stream = File.OpenRead(path);
-            // Decode at the display width: inline images are at most 24 px tall, and a full
-            // size photo decoded on every preview rebuild would be wasteful.
-            var bitmap = Bitmap.DecodeToWidth(stream, 240, BitmapInterpolationMode.MediumQuality);
-            return new Image
+            // Decode at the display width: inline images are small, and a full size photo
+            // decoded on every preview rebuild would be wasteful.
+            var width = run.ImageWidth > 0 ? Math.Clamp(run.ImageWidth, 8, 320) : 240;
+            var height = run.ImageHeight > 0 ? Math.Clamp(run.ImageHeight, 8, 160) : 24;
+            var bitmap = Bitmap.DecodeToWidth(stream, width, BitmapInterpolationMode.MediumQuality);
+            var image = new Image
             {
                 Source = bitmap,
-                MaxHeight = 24,
-                MaxWidth = 240,
+                MaxHeight = height,
+                MaxWidth = width,
+                Width = run.ImageWidth > 0 ? width : double.NaN,
+                Height = run.ImageHeight > 0 ? height : double.NaN,
                 Stretch = Stretch.Uniform,
                 Margin = new Thickness(2, 0, 2, 0)
             };
+
+            if (!string.IsNullOrWhiteSpace(run.LinkUrl))
+            {
+                AttachImageLink(image, run.LinkUrl, context);
+            }
+
+            return image;
         }
         catch
         {
             return null;
         }
+    }
+
+    private static void AttachImageLink(Control control, string? link, PreviewContext context)
+    {
+        if (string.IsNullOrWhiteSpace(link))
+        {
+            return;
+        }
+
+        control.Cursor = new Cursor(StandardCursorType.Hand);
+        control.PointerReleased += (_, e) =>
+        {
+            if (e.InitialPressMouseButton == MouseButton.Left)
+            {
+                context.OnLink(link);
+            }
+        };
+        ToolTip.SetTip(control, link);
     }
 
     private static bool IsRemote(string? url) =>

@@ -116,4 +116,23 @@ public sealed class ShowcaseSampleTests
         var headingAnchors = document.Outline.Select(item => item.Anchor).ToHashSet(StringComparer.Ordinal);
         Assert.Equal(document.Outline.Count, headingAnchors.Count);
     }
+
+    [Fact]
+    public void ShowcaseCoversInlineExtrasAndNestedContinuations()
+    {
+        var document = ParseSample();
+        var runs = document.Blocks.SelectMany(block => block.Inlines).ToArray();
+
+        Assert.Contains(runs, run => run.Marked);
+        Assert.Contains(runs, run => run.Superscript);
+        Assert.Contains(runs, run => run.Subscript);
+        Assert.Contains(runs, run => run.Inserted);
+        Assert.Contains(runs, run => run.Text.Contains("😄", StringComparison.Ordinal));
+
+        Assert.Contains(
+            document.Blocks,
+            block => block.Kind == BlockKind.Image && block.ImageWidth > 0 && !string.IsNullOrEmpty(block.ImageLink));
+        Assert.Contains(document.Blocks, block => block.FootnoteContinuation);
+        Assert.Contains(document.Blocks, block => block.DefinitionContinuation);
+    }
 }
