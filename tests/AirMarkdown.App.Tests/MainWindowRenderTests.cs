@@ -613,6 +613,126 @@ public sealed class MainWindowRenderTests : IDisposable
         Assert.True(new FileInfo(output).Length > 1000);
     }
 
+    [AvaloniaFact]
+    public async Task ExtensionBlocksRender()
+    {
+        var imagePath = Path.Combine(_root, "inline.png");
+        using (var bitmap = new SkiaSharp.SKBitmap(80, 24))
+        {
+            using (var canvas = new SkiaSharp.SKCanvas(bitmap))
+            {
+                canvas.Clear(new SkiaSharp.SKColor(0x2E, 0x6F, 0x63));
+            }
+
+            using var data = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(imagePath, data.ToArray());
+        }
+
+        var path = Path.Combine(_root, "extensions.md");
+        File.WriteAllText(path, """
+            ---
+            title: Extensions
+            tags: [demo]
+            ---
+
+            # Alert
+
+            > [!WARNING]
+            > Watch out for this one.
+
+            ## Footnotes
+
+            Text with a note[^1] and another[^2].
+
+            [^1]: The first note body.
+            [^2]: The second note body.
+
+            ## Definition list
+
+            Term
+            : Definition one.
+            : Definition two.
+
+            ## Inline image
+
+            Before ![pixel](inline.png) after.
+            """);
+
+        var services = new AppServices(Path.Combine(_root, "settings-ext"), Path.Combine(_root, "drafts-ext"));
+        var window = new MainWindow(services, CommandLineOptions.Parse([])) { Width = 1200, Height = 900 };
+        window.Show();
+        await window.OpenFileForTestAsync(path);
+        await Task.Delay(400);
+        Dispatcher.UIThread.RunJobs();
+        Capture(window, "extensions.png");
+        window.Close();
+        services.Dispose();
+    }
+
+    [AvaloniaFact]
+    public async Task TableOfContentsInsertsLinks()
+    {
+        var sample = TestSample.Create(_root);
+        var services = new AppServices(Path.Combine(_root, "settings-toc"), Path.Combine(_root, "drafts-toc"));
+        var window = new MainWindow(services, CommandLineOptions.Parse([])) { Width = 1200, Height = 800 };
+        window.Show();
+        await window.OpenFileForTestAsync(sample);
+        await Task.Delay(300);
+        Dispatcher.UIThread.RunJobs();
+
+        var insert = typeof(MainWindow).GetMethod(
+            "InsertTableOfContents",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        insert.Invoke(window, null);
+
+        var editorField = typeof(MainWindow).GetField(
+            "_editor",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var editor = (AvaloniaEdit.TextEditor)editorField.GetValue(window)!;
+
+        Assert.Contains("- [", editor.Text);
+        Assert.Contains("](#", editor.Text);
+        Assert.Contains("](#airmarkdown", editor.Text);
+
+        window.Close();
+        services.Dispose();
+    }
+
+    [AvaloniaFact]
+    public async Task TaskCheckboxTogglesSource()
+    {
+        var path = Path.Combine(_root, "tasks.md");
+        File.WriteAllText(path, "- [ ] first\n- [x] second\n");
+
+        var services = new AppServices(Path.Combine(_root, "settings-task"), Path.Combine(_root, "drafts-task"));
+        var window = new MainWindow(services, CommandLineOptions.Parse([])) { Width = 900, Height = 700 };
+        window.Show();
+        await window.OpenFileForTestAsync(path);
+        await Task.Delay(300);
+        Dispatcher.UIThread.RunJobs();
+
+        var documentField = typeof(MainWindow).GetField(
+            "_document",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var document = (AirMarkdown.Core.Documents.BlockDocument)documentField.GetValue(window)!;
+        var taskBlock = document.Blocks.First(block => block.IsTask);
+
+        var toggle = typeof(MainWindow).GetMethod(
+            "ToggleTaskFromPreview",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        toggle.Invoke(window, [taskBlock]);
+
+        var editorField = typeof(MainWindow).GetField(
+            "_editor",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var editor = (AvaloniaEdit.TextEditor)editorField.GetValue(window)!;
+
+        Assert.StartsWith("- [x] first", editor.Text);
+
+        window.Close();
+        services.Dispose();
+    }
+
     public void Dispose()
     {
         try

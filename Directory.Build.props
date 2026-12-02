@@ -10,7 +10,7 @@
     <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
 
     <!-- Single source of the application version. Packaging scripts read this value. -->
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Company>AirWorks</Company>
     <Product>AirMarkdown</Product>
     <Authors>AirWorks</Authors>

@@ -1,3 +1,4 @@
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -37,6 +38,10 @@ public sealed partial class MainWindow
                 case Key.N:
                     e.Handled = true;
                     _ = NewTabAsync();
+                    return;
+                case Key.T when shift:
+                    e.Handled = true;
+                    InsertTableOfContents();
                     return;
                 case Key.T:
                     e.Handled = true;
@@ -260,6 +265,44 @@ public sealed partial class MainWindow
             _editor.CaretOffset = start + 4;
         }
 
+        _editor.Focus();
+    }
+
+    /// <summary>
+    /// Inserts a nested bullet list of links to every heading at the caret. Anchors match the
+    /// ids the HTML export writes, so the same list works in the preview and in the export.
+    /// </summary>
+    private void InsertTableOfContents()
+    {
+        if (_editor.IsReadOnly)
+        {
+            return;
+        }
+
+        var outline = _document.Outline;
+        if (outline.Count == 0)
+        {
+            SetStatusMessage(_services.Localization.T("L.NoHeadingsForToc"), success: false);
+            return;
+        }
+
+        var minimumLevel = outline.Min(item => item.Level);
+        var builder = new StringBuilder();
+        foreach (var item in outline)
+        {
+            var indent = new string(' ', Math.Max(0, item.Level - minimumLevel) * 2);
+            var label = item.Text.Replace("[", "\\[").Replace("]", "\\]");
+            builder.Append(indent)
+                .Append("- [").Append(label).Append("](#").Append(item.Anchor ?? string.Empty).Append(')')
+                .Append('\n');
+        }
+
+        var caret = _editor.CaretOffset;
+        var line = _editor.Document.GetLineByOffset(caret);
+        var prefix = line.Offset == caret ? "\n" : "\n\n";
+        var insertion = prefix + builder + "\n";
+        _editor.Document.Insert(caret, insertion);
+        _editor.CaretOffset = caret + insertion.Length;
         _editor.Focus();
     }
 

@@ -1,0 +1,92 @@
+using AirMarkdown.Core.Documents;
+
+namespace AirMarkdown.Core.Tests;
+
+/// <summary>
+/// Covers the 0.3 additions: YAML front matter, footnotes, definition lists, GitHub alerts,
+/// heading anchors and dropped HTML comments.
+/// </summary>
+public sealed class MarkdownExtensionsTests
+{
+    private static BlockDocument Parse(string text) => new MarkdownParser().Parse(text);
+
+    [Fact]
+    public void FrontMatterBecomesItsOwnBlock()
+    {
+        var document = Parse("---\ntitle: Test\ntags: [a, b]\n---\n\n# Body\n");
+
+        var frontMatter = Assert.Single(document.Blocks, block => block.Kind == BlockKind.FrontMatter);
+        Assert.Contains("title: Test", frontMatter.Text);
+        Assert.Equal(BlockKind.Heading, document.Blocks[^1].Kind);
+    }
+
+    [Fact]
+    public void FootnotesBecomeDefinitionsAndReferences()
+    {
+        var document = Parse("Text[^a] and more[^b].\n\n[^a]: note a\n[^b]: note b\n");
+
+        var refs = document.Blocks
+            .SelectMany(block => block.Inlines)
+            .Where(run => run.Kind == InlineKind.FootnoteRef)
+            .ToArray();
+        Assert.Equal(2, refs.Length);
+        Assert.Equal("#fn1", refs[0].Url);
+        Assert.Equal("#fn2", refs[1].Url);
+
+        var definitions = document.Blocks.Where(block => block.Kind == BlockKind.FootnoteDefinition).ToArray();
+        Assert.Equal(2, definitions.Length);
+        Assert.Equal(1, definitions[0].FootnoteNumber);
+        Assert.Equal(2, definitions[1].FootnoteNumber);
+        Assert.True(definitions[0].FootnoteStart);
+        Assert.False(definitions[1].FootnoteStart);
+        Assert.Equal("note a", string.Concat(definitions[0].Inlines.Select(run => run.Text)));
+    }
+
+    [Fact]
+    public void DefinitionListFlattensToTermAndItems()
+    {
+        var document = Parse("Term\n: first definition\n: second definition\n");
+
+        Assert.Equal(
+            [BlockKind.DefinitionTerm, BlockKind.DefinitionItem, BlockKind.DefinitionItem],
+            document.Blocks.Select(block => block.Kind));
+        Assert.Equal("Term", string.Concat(document.Blocks[0].Inlines.Select(run => run.Text)));
+        Assert.Equal("second definition", string.Concat(document.Blocks[2].Inlines.Select(run => run.Text)));
+    }
+
+    [Fact]
+    public void GitHubAlertMarksEveryBlock()
+    {
+        var document = Parse("> [!WARNING]\n> first\n>\n> second\n");
+
+        Assert.All(document.Blocks, block => Assert.Equal(AlertKind.Warning, block.Alert));
+        Assert.True(document.Blocks[0].AlertStart);
+        Assert.False(document.Blocks[1].AlertStart);
+        Assert.True(document.Blocks[^1].AlertEnd);
+        Assert.DoesNotContain(document.Blocks.SelectMany(block => block.Inlines), run => run.Text.Contains("[!WARNING]"));
+    }
+
+    [Fact]
+    public void HeadingAnchorsAreUnique()
+    {
+        var document = Parse("# Hello, World!\n\n## Hello World\n\n## Hello World\n\n# 中文 标题\n");
+
+        Assert.Equal(
+            ["hello-world", "hello-world-2", "hello-world-3", "中文-标题"],
+            document.Blocks.Where(block => block.Kind == BlockKind.Heading).Select(block => block.Anchor));
+        Assert.Equal(
+            ["hello-world", "hello-world-2", "hello-world-3", "中文-标题"],
+            document.Outline.Select(item => item.Anchor));
+    }
+
+    [Fact]
+    public void HtmlCommentsAreDropped()
+    {
+        var document = Parse("<!-- hidden -->\n\nText <!-- inline --> here\n");
+
+        var paragraph = Assert.Single(document.Blocks);
+        Assert.Equal(BlockKind.Paragraph, paragraph.Kind);
+        Assert.DoesNotContain(paragraph.Inlines, run => run.Kind == InlineKind.Html);
+        Assert.DoesNotContain(document.Blocks, block => block.Kind == BlockKind.HtmlBlock);
+    }
+}

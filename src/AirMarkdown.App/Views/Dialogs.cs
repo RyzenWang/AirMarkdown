@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -529,6 +529,7 @@ public sealed class HelpWindow : Window
             ("Ctrl+E", "L.ShortcutView"),
             ("Ctrl+B / Ctrl+I / Ctrl+K / Ctrl+Shift+K", "L.ShortcutFormat"),
             ("Ctrl+Shift+L", "L.ShortcutLanguage"),
+            ("Ctrl+Shift+T", "L.ShortcutToc"),
             ("F5", "L.ShortcutRefresh"),
             ("F11 / Esc", "L.ShortcutFocus"),
             ("Ctrl+W", "L.ShortcutClose"),

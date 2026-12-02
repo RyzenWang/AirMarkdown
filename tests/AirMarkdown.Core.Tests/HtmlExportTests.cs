@@ -107,6 +107,66 @@ public sealed class HtmlExportTests : IDisposable
         Assert.DoesNotContain("href=\"javascript:", result.Html, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void ExportUsesFrontMatterTitleAndSkipsMetadata()
+    {
+        var document = new MarkdownParser().Parse("---\ntitle: My Doc\ntags: [a, b]\n---\n\n# Body\n");
+
+        var result = Export(document);
+
+        Assert.Contains("<title>My Doc</title>", result.Html);
+        Assert.DoesNotContain("tags:", result.Html);
+    }
+
+    [Fact]
+    public void ExportRendersFootnotes()
+    {
+        var document = new MarkdownParser().Parse("Text[^a].\n\n[^a]: note a\n");
+
+        var result = Export(document);
+
+        Assert.Contains("<sup class=\"footnote-ref\"><a href=\"#fn1\">1</a></sup>", result.Html);
+        Assert.Contains("<section class=\"footnotes\"><h2>Footnotes</h2><ol>", result.Html);
+        Assert.Contains("<li id=\"fn1\" class=\"footnote\">", result.Html);
+        Assert.Contains("note a", result.Html);
+    }
+
+    [Fact]
+    public void ExportRendersDefinitionLists()
+    {
+        var document = new MarkdownParser().Parse("Term\n: first definition\n: second definition\n");
+
+        var result = Export(document);
+
+        Assert.Contains("<dl class=\"definition-list\">", result.Html);
+        Assert.Contains("<dt class=\"block\">Term</dt>", result.Html);
+        Assert.Contains("<dd class=\"block\">first definition</dd>", result.Html);
+        Assert.Contains("<dd class=\"block\">second definition</dd>", result.Html);
+    }
+
+    [Fact]
+    public void ExportRendersAlerts()
+    {
+        var document = new MarkdownParser().Parse("> [!WARNING]\n> body text\n");
+
+        var result = Export(document);
+
+        Assert.Contains("<div class=\"alert alert-warning\">", result.Html);
+        Assert.Contains("<p class=\"alert-label\">WARNING</p>", result.Html);
+        Assert.Contains("body text", result.Html);
+        Assert.DoesNotContain("[!WARNING]", result.Html);
+    }
+
+    [Fact]
+    public void ExportAddsHeadingAnchors()
+    {
+        var document = new MarkdownParser().Parse("# Hello, World!\n");
+
+        var result = Export(document);
+
+        Assert.Contains("<h1 id=\"hello-world\"", result.Html);
+    }
+
     private HtmlExportResult Export(BlockDocument document, string language = "en", string title = "doc.md") =>
         HtmlExporter.Export(
             document,

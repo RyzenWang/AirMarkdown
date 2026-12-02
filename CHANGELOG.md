@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.3.0 - 未发布
+
+Markdown 扩展、目录与任务交互。
+
+### Added
+
+- YAML front matter：预览渲染成元信息卡片；导出忽略正文，`title:` 用作 HTML 标题。
+- 脚注：正文里是可点击的上标，文末有“脚注”区；导出为 `<section class="footnotes">`，定义带 `id="fn1"`。
+- 定义列表：术语加粗、定义缩进；导出为 `<dl>` / `<dt>` / `<dd>`。
+- GitHub alerts：支持 `> [!NOTE]` / TIP / IMPORTANT / WARNING / CAUTION；预览带颜色和标签，导出为 `<div class="alert">`。
+- 标题锚点：自动生成 GitHub 风格 slug，重名追加 `-2`、`-3`；预览里点击 `#链接` 跳到对应标题或脚注，导出标题带 `id`。
+- `Ctrl+Shift+T` 在光标处插入嵌套目录。
+- 段落内图片按行内缩略图渲染；本地图片支持绝对路径与 `file://`，预览和导出都生效。
+- 任务列表勾选框可点击，直接写回源码里的 `[ ]` / `[x]`。
+- 隐藏 HTML 注释（块级与行内）。
+- 代码高亮新增 15 种语言：yaml、toml、rust、go、java、kotlin、swift、php、ruby、c、cpp、powershell、dockerfile、ini、diff。
+
+### Changed
+
+- 解析管线加入 `AlertBlocks`、`Footnotes`、`DefinitionLists`、`YamlFrontMatter` 扩展。
+- 块模型新增 `FrontMatter`、`FootnoteDefinition`、`DefinitionTerm`、`DefinitionItem` 块与 `FootnoteRef` 行内类型；哈希和 diff 覆盖新字段。
+- HTML 导出补充提示框、脚注区、定义列表、标题 id 与 front matter 标题。
+- 版本号升到 0.3.0。0.3.0 尚未打包发布。
+
+### Tests
+
+- Core 133 个、App 25 个，共 158 个 xUnit 测试。
+
 ## 0.2.0 - 2026-12-01
 
 多文档、图片粘贴与文件监听。

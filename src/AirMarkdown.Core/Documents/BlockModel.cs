@@ -13,7 +13,22 @@ public enum BlockKind
     Table,
     ThematicBreak,
     HtmlBlock,
-    Image
+    Image,
+    FrontMatter,
+    FootnoteDefinition,
+    DefinitionTerm,
+    DefinitionItem
+}
+
+/// <summary>GitHub style alert kinds, rendered as a tinted quote.</summary>
+public enum AlertKind
+{
+    None,
+    Note,
+    Tip,
+    Important,
+    Warning,
+    Caution
 }
 
 /// <summary>Inline run kinds. Styles are already flattened onto each run.</summary>
@@ -25,7 +40,8 @@ public enum InlineKind
     Image,
     Html,
     LineBreak,
-    TaskCheckbox
+    TaskCheckbox,
+    FootnoteRef
 }
 
 /// <summary>
@@ -127,10 +143,28 @@ public sealed record MarkdownBlock
     /// <summary>True when this block contained inline HTML that is shown as text.</summary>
     public bool HasInlineHtml { get; init; }
 
+    /// <summary>Alert flavour for a GitHub style alert quote.</summary>
+    public AlertKind Alert { get; init; }
+
+    /// <summary>First block of one alert, so the label and border are drawn only once.</summary>
+    public bool AlertStart { get; init; }
+
+    /// <summary>Last block of one alert, so the tinted box closes with a bottom margin.</summary>
+    public bool AlertEnd { get; init; }
+
+    /// <summary>URL fragment of a heading, without the leading '#'.</summary>
+    public string? Anchor { get; init; }
+
+    /// <summary>One-based footnote number; zero for everything else.</summary>
+    public int FootnoteNumber { get; init; }
+
+    /// <summary>First footnote definition, so the preview can draw one section header.</summary>
+    public bool FootnoteStart { get; init; }
+
     public bool IsContainerStart => !string.IsNullOrEmpty(Marker) || QuoteDepth > 0 || ListDepth > 0;
 }
 
-public sealed record OutlineItem(int Level, string Text, int Start, int Length);
+public sealed record OutlineItem(int Level, string Text, int Start, int Length, string? Anchor);
 
 /// <summary>
 /// The immutable result of parsing one revision of the document. Rendering never asks
@@ -168,7 +202,7 @@ public sealed class BlockDocument
         {
             if (block.Kind == BlockKind.Heading && block.Level is >= 1 and <= 6)
             {
-                outline.Add(new OutlineItem(block.Level, block.HeadingText ?? string.Empty, block.Start, block.Length));
+                outline.Add(new OutlineItem(block.Level, block.HeadingText ?? string.Empty, block.Start, block.Length, block.Anchor));
             }
         }
 

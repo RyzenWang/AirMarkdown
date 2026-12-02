@@ -16,12 +16,18 @@ public sealed class LinkedTextBlock : SelectableTextBlock
     private static readonly Cursor HandCursor = new(StandardCursorType.Hand);
     private readonly List<LinkRange> _links = [];
     private readonly Action<string> _onLink;
+    private readonly Func<InlineRun, Control?>? _inlineImage;
     private Point _pressedPoint;
     private int _textOffset;
 
-    public LinkedTextBlock(PreviewPalette palette, IReadOnlyList<InlineRun> runs, Action<string> onLink)
+    public LinkedTextBlock(
+        PreviewPalette palette,
+        IReadOnlyList<InlineRun> runs,
+        Action<string> onLink,
+        Func<InlineRun, Control?>? inlineImage = null)
     {
         _onLink = onLink;
+        _inlineImage = inlineImage;
         TextWrapping = TextWrapping.Wrap;
         Build(palette, runs);
 
@@ -41,10 +47,23 @@ public sealed class LinkedTextBlock : SelectableTextBlock
                 continue;
             }
 
+            if (run.Kind == InlineKind.Image && _inlineImage is not null)
+            {
+                var control = _inlineImage(run);
+                if (control is not null)
+                {
+                    // The image occupies layout space but no text, so the character offsets
+                    // used for hit testing stay aligned with the text around it.
+                    Inlines!.Add(new InlineUIContainer { Child = control });
+                    continue;
+                }
+            }
+
             var text = run.Kind switch
             {
                 InlineKind.TaskCheckbox => run.Checked ? "☑ " : "☐ ",
                 InlineKind.Image => string.IsNullOrWhiteSpace(run.Text) ? "▧" : "▧ " + run.Text,
+                InlineKind.FootnoteRef => "[" + run.Text + "]",
                 InlineKind.Html => run.Text,
                 _ => run.Text
             };
@@ -55,7 +74,8 @@ public sealed class LinkedTextBlock : SelectableTextBlock
             }
 
             var lineStart = _textOffset;
-            if (!string.IsNullOrWhiteSpace(run.Url) && run.Kind is InlineKind.Text or InlineKind.Link)
+            if (!string.IsNullOrWhiteSpace(run.Url) &&
+                run.Kind is InlineKind.Text or InlineKind.Link or InlineKind.FootnoteRef)
             {
                 _links.Add(new LinkRange(lineStart, text.Length, run.Url!));
             }
@@ -66,7 +86,12 @@ public sealed class LinkedTextBlock : SelectableTextBlock
                 FontStyle = run.Italic ? FontStyle.Italic : FontStyle.Normal
             };
 
-            if (run.Kind == InlineKind.Code)
+            if (run.Kind == InlineKind.FootnoteRef)
+            {
+                inline.FontSize = 11;
+                inline.Foreground = palette.Coral;
+            }
+            else if (run.Kind == InlineKind.Code)
             {
                 inline.FontFamily = palette.MonoFont;
                 inline.FontSize = 13;

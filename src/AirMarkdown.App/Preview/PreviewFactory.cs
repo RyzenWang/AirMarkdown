@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -27,6 +28,10 @@ public static class PreviewFactory
         BlockKind.ThematicBreak => CreateRule(block, context),
         BlockKind.HtmlBlock => CreateHtmlBlock(block, context),
         BlockKind.Image => CreateImage(block, context),
+        BlockKind.FrontMatter => CreateFrontMatter(block, context),
+        BlockKind.FootnoteDefinition => CreateFootnoteDefinition(block, context),
+        BlockKind.DefinitionTerm => CreateDefinitionTerm(block, context),
+        BlockKind.DefinitionItem => CreateDefinitionItem(block, context),
         _ => CreateParagraph(block, context)
     };
 
@@ -95,15 +100,19 @@ public static class PreviewFactory
         Control marker;
         if (block.IsTask)
         {
-            marker = new CheckBox
+            var checkbox = new CheckBox
             {
                 IsChecked = block.TaskChecked,
-                IsEnabled = false,
-                IsHitTestVisible = false,
+                IsEnabled = !context.ReadOnly,
+                Focusable = false,
+                Cursor = new Cursor(StandardCursorType.Hand),
                 Margin = new Thickness(0, 3, 0, 0),
                 VerticalAlignment = VerticalAlignment.Top,
                 HorizontalAlignment = HorizontalAlignment.Left
             };
+            ToolTip.SetTip(checkbox, context.TaskToggleHint);
+            checkbox.Click += (_, _) => context.OnToggleTask(block);
+            marker = checkbox;
         }
         else
         {
@@ -382,6 +391,126 @@ public static class PreviewFactory
         return ApplyContext(content, block, context);
     }
 
+    private static Control CreateFrontMatter(MarkdownBlock block, PreviewContext context)
+    {
+        var palette = context.Palette;
+        var caption = new TextBlock
+        {
+            Text = context.FrontMatterLabel,
+            FontSize = 11,
+            FontWeight = FontWeight.SemiBold,
+            LetterSpacing = 1.2,
+            Foreground = palette.InkTertiary,
+            Margin = new Thickness(0, 0, 0, 6)
+        };
+
+        var text = new SelectableTextBlock
+        {
+            Text = block.Text,
+            FontFamily = palette.MonoFont,
+            FontSize = 12.5,
+            LineHeight = 19,
+            Foreground = palette.InkSecondary,
+            TextWrapping = TextWrapping.Wrap
+        };
+
+        var panel = new StackPanel();
+        panel.Children.Add(caption);
+        panel.Children.Add(text);
+
+        return new Border
+        {
+            Child = panel,
+            Background = palette.SurfaceAlt,
+            BorderBrush = palette.Border,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(14, 10),
+            MaxWidth = TextWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 0, 0, 18)
+        };
+    }
+
+    private static Control CreateFootnoteDefinition(MarkdownBlock block, PreviewContext context)
+    {
+        var palette = context.Palette;
+        var number = new TextBlock
+        {
+            Text = (block.FootnoteNumber > 0 ? block.FootnoteNumber : 1).ToString() + ".",
+            FontFamily = palette.MonoFont,
+            FontSize = 12,
+            Foreground = palette.InkTertiary,
+            Width = 24,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 3, 0, 0)
+        };
+
+        var text = NewText(block.Inlines, context, 14, 22);
+        text.Foreground = palette.InkSecondary;
+
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("24,*") };
+        grid.Children.Add(number);
+        Grid.SetColumn(text, 1);
+        grid.Children.Add(text);
+
+        var panel = new StackPanel { Spacing = 2 };
+        if (block.FootnoteStart)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = context.FootnotesLabel,
+                FontSize = 11,
+                FontWeight = FontWeight.SemiBold,
+                LetterSpacing = 1.2,
+                Foreground = palette.InkTertiary,
+                Margin = new Thickness(0, 14, 0, 4)
+            });
+        }
+
+        panel.Children.Add(grid);
+
+        return new Border
+        {
+            Child = panel,
+            MaxWidth = TextWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 0, 0, 4),
+            BorderBrush = palette.Border,
+            BorderThickness = block.FootnoteStart ? new Thickness(0, 1, 0, 0) : new Thickness(0)
+        };
+    }
+
+    private static Control CreateDefinitionTerm(MarkdownBlock block, PreviewContext context)
+    {
+        var text = NewText(block.Inlines, context, 16, 26);
+        text.FontWeight = FontWeight.SemiBold;
+        text.Foreground = context.Palette.Ink;
+
+        return new Border
+        {
+            Child = text,
+            MaxWidth = TextWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 6, 0, 2)
+        };
+    }
+
+    private static Control CreateDefinitionItem(MarkdownBlock block, PreviewContext context)
+    {
+        var text = NewText(block.Inlines, context, 15.5, 26);
+        text.Foreground = context.Palette.InkSecondary;
+
+        return new Border
+        {
+            Child = text,
+            Padding = new Thickness(24, 0, 0, 0),
+            MaxWidth = TextWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 0, 0, 2)
+        };
+    }
+
     private const double ImageStageHeight = 380;
 
     private static Control CreateImage(MarkdownBlock block, PreviewContext context)
@@ -611,6 +740,11 @@ public static class PreviewFactory
 
     private static Control ApplyContext(Control content, MarkdownBlock block, PreviewContext context)
     {
+        if (block.Alert != AlertKind.None)
+        {
+            return WrapAlert(content, block, context);
+        }
+
         if (block.QuoteDepth > 0)
         {
             for (var depth = 0; depth < Math.Min(block.QuoteDepth, 6); depth++)
@@ -638,13 +772,66 @@ public static class PreviewFactory
         return content;
     }
 
+    /// <summary>
+    /// GitHub style alert: one tinted box per block so consecutive blocks join seamlessly,
+    /// with the label drawn on the first block only.
+    /// </summary>
+    private static Control WrapAlert(Control content, MarkdownBlock block, PreviewContext context)
+    {
+        var palette = context.Palette;
+        var accent = AlertAccent(block.Alert, palette);
+        content.Margin = default;
+
+        var stack = new StackPanel { Spacing = 0 };
+        if (block.AlertStart)
+        {
+            stack.Children.Add(new TextBlock
+            {
+                Text = context.AlertLabel(block.Alert),
+                FontSize = 11,
+                FontWeight = FontWeight.SemiBold,
+                LetterSpacing = 1.2,
+                Foreground = accent,
+                Margin = new Thickness(0, 0, 0, 4)
+            });
+        }
+
+        stack.Children.Add(content);
+
+        return new Border
+        {
+            Child = stack,
+            BorderBrush = accent,
+            BorderThickness = new Thickness(3, 0, 0, 0),
+            Background = palette.SurfaceAlt,
+            Padding = new Thickness(16, block.AlertStart ? 10 : 2, 14, block.AlertEnd ? 10 : 2),
+            Margin = new Thickness(0, 0, 0, block.AlertEnd ? 14 : 0),
+            MaxWidth = TextWidth + 33,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+    }
+
+    private static IBrush AlertAccent(AlertKind kind, PreviewPalette palette) => kind switch
+    {
+        AlertKind.Note => palette.Teal,
+        AlertKind.Tip => palette.Teal,
+        AlertKind.Important => palette.Coral,
+        AlertKind.Warning => palette.Caution,
+        AlertKind.Caution => palette.Coral,
+        _ => palette.Teal
+    };
+
     private static LinkedTextBlock NewText(
         IReadOnlyList<InlineRun> runs,
         PreviewContext context,
         double fontSize,
         double lineHeight)
     {
-        var text = new LinkedTextBlock(context.Palette, runs, context.OnLink)
+        var text = new LinkedTextBlock(
+            context.Palette,
+            runs,
+            context.OnLink,
+            run => CreateInlineImage(run, context))
         {
             FontFamily = context.Palette.UiFont,
             FontSize = fontSize,
@@ -685,24 +872,69 @@ public static class PreviewFactory
         _ => palette.Ink
     };
 
-    private static bool IsRemote(string? url) =>
-        string.IsNullOrWhiteSpace(url) ||
-        url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-        url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
-        url.StartsWith("//", StringComparison.Ordinal) ||
-        url.StartsWith('/') ||
-        url.Contains("://", StringComparison.Ordinal);
-
-    private static string? ResolveImagePath(string? url, string? documentDirectory)
+    private static Control? CreateInlineImage(InlineRun run, PreviewContext context)
     {
-        if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(documentDirectory))
+        var path = ResolveImagePath(run.Url, context.DocumentDirectory);
+        if (path is null || !File.Exists(path))
         {
             return null;
         }
 
         try
         {
-            var decoded = Uri.UnescapeDataString(url.Replace('\\', '/'));
+            using var stream = File.OpenRead(path);
+            // Decode at the display width: inline images are at most 24 px tall, and a full
+            // size photo decoded on every preview rebuild would be wasteful.
+            var bitmap = Bitmap.DecodeToWidth(stream, 240, BitmapInterpolationMode.MediumQuality);
+            return new Image
+            {
+                Source = bitmap,
+                MaxHeight = 24,
+                MaxWidth = 240,
+                Stretch = Stretch.Uniform,
+                Margin = new Thickness(2, 0, 2, 0)
+            };
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool IsRemote(string? url) =>
+        string.IsNullOrWhiteSpace(url) ||
+        url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+        url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+        url.StartsWith("//", StringComparison.Ordinal) ||
+        (url.Contains("://", StringComparison.Ordinal) &&
+         !url.StartsWith("file://", StringComparison.OrdinalIgnoreCase));
+
+    private static string? ResolveImagePath(string? url, string? documentDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return null;
+        }
+
+        try
+        {
+            var raw = url.Trim();
+            if (raw.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
+            {
+                return Uri.TryCreate(raw, UriKind.Absolute, out var fileUri) ? fileUri.LocalPath : null;
+            }
+
+            var decoded = Uri.UnescapeDataString(raw.Replace('\\', '/'));
+            if (Path.IsPathRooted(decoded))
+            {
+                return Path.GetFullPath(decoded);
+            }
+
+            if (string.IsNullOrWhiteSpace(documentDirectory))
+            {
+                return null;
+            }
+
             return Path.GetFullPath(Path.Combine(documentDirectory, decoded));
         }
         catch

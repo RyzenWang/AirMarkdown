@@ -35,10 +35,77 @@ public static class HtmlExporter
 
         var imageState = new ImageState(options);
         var body = new StringBuilder(document.SourceLength + 1024);
+        var definitionListOpen = false;
+        var footnotesOpen = false;
+        var openAlert = AlertKind.None;
+
         foreach (var block in document.Blocks)
         {
             cancellationToken.ThrowIfCancellationRequested();
+
+            if (definitionListOpen && block.Kind is not (BlockKind.DefinitionTerm or BlockKind.DefinitionItem))
+            {
+                body.Append("</dl>\n");
+                definitionListOpen = false;
+            }
+
+            if (openAlert != AlertKind.None && (block.Alert != openAlert || block.AlertStart))
+            {
+                body.Append("</div>\n");
+                openAlert = AlertKind.None;
+            }
+
+            if (footnotesOpen && block.Kind != BlockKind.FootnoteDefinition)
+            {
+                body.Append("</ol></section>\n");
+                footnotesOpen = false;
+            }
+
+            if (block.Kind == BlockKind.FrontMatter)
+            {
+                // Metadata is for the file, not for the rendered page.
+                continue;
+            }
+
+            if (block.Kind == BlockKind.FootnoteDefinition && !footnotesOpen)
+            {
+                body.Append("<section class=\"footnotes\"><h2>")
+                    .Append(Escape(FootnotesLabel(options.Language)))
+                    .Append("</h2><ol>\n");
+                footnotesOpen = true;
+            }
+
+            if (block.Kind == BlockKind.DefinitionTerm && !definitionListOpen)
+            {
+                body.Append("<dl class=\"definition-list\">\n");
+                definitionListOpen = true;
+            }
+
+            if (block.AlertStart)
+            {
+                body.Append("<div class=\"alert alert-").Append(AlertClass(block.Alert)).Append("\">\n");
+                body.Append("<p class=\"alert-label\">")
+                    .Append(Escape(AlertLabel(block.Alert, options.Language)))
+                    .Append("</p>\n");
+                openAlert = block.Alert;
+            }
+
             AppendBlock(body, block, options, imageState);
+        }
+
+        if (definitionListOpen)
+        {
+            body.Append("</dl>\n");
+        }
+
+        if (openAlert != AlertKind.None)
+        {
+            body.Append("</div>\n");
+        }
+
+        if (footnotesOpen)
+        {
+            body.Append("</ol></section>\n");
         }
 
         var title = FindTitle(document) ?? options.FallbackTitle;
@@ -51,8 +118,74 @@ public static class HtmlExporter
             imageState.FellBackToRelative);
     }
 
+    /// <summary>Reads a plain <c>title: ...</c> line out of YAML front matter.</summary>
+    private static string? FrontMatterTitle(string? frontMatter)
+    {
+        if (string.IsNullOrWhiteSpace(frontMatter))
+        {
+            return null;
+        }
+
+        foreach (var line in frontMatter.ReplaceLineEndings("\n").Split('\n'))
+        {
+            var trimmed = line.Trim();
+            if (!trimmed.StartsWith("title:", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var value = trimmed["title:".Length..].Trim().Trim('"', '\'');
+            return string.IsNullOrWhiteSpace(value) ? null : value;
+        }
+
+        return null;
+    }
+
+    private static string FootnotesLabel(string language) => language == "zh-CN" ? "脚注" : "Footnotes";
+
+    private static string AlertLabel(AlertKind kind, string language) => language == "zh-CN"
+        ? kind switch
+        {
+            AlertKind.Note => "注意",
+            AlertKind.Tip => "提示",
+            AlertKind.Important => "重要",
+            AlertKind.Warning => "警告",
+            AlertKind.Caution => "小心",
+            _ => "注意"
+        }
+        : kind switch
+        {
+            AlertKind.Note => "NOTE",
+            AlertKind.Tip => "TIP",
+            AlertKind.Important => "IMPORTANT",
+            AlertKind.Warning => "WARNING",
+            AlertKind.Caution => "CAUTION",
+            _ => "NOTE"
+        };
+
+    private static string AlertClass(AlertKind kind) => kind switch
+    {
+        AlertKind.Tip => "tip",
+        AlertKind.Important => "important",
+        AlertKind.Warning => "warning",
+        AlertKind.Caution => "caution",
+        _ => "note"
+    };
+
     private static string? FindTitle(BlockDocument document)
     {
+        foreach (var block in document.Blocks)
+        {
+            if (block.Kind == BlockKind.FrontMatter)
+            {
+                var frontMatterTitle = FrontMatterTitle(block.Text);
+                if (frontMatterTitle is not null)
+                {
+                    return frontMatterTitle;
+                }
+            }
+        }
+
         foreach (var block in document.Blocks)
         {
             if (block.Kind == BlockKind.Heading && block.Level == 1 &&
@@ -72,7 +205,7 @@ public static class HtmlExporter
         ImageState images)
     {
         var classes = new List<string> { "block" };
-        if (block.QuoteDepth > 0)
+        if (block.QuoteDepth > 0 && block.Alert == AlertKind.None)
         {
             classes.Add("quote");
             classes.Add("q" + Math.Min(block.QuoteDepth, 6));
@@ -91,7 +224,13 @@ public static class HtmlExporter
         switch (block.Kind)
         {
             case BlockKind.Heading:
-                html.Append("<h").Append(block.Level).Append(" class=\"").Append(classAttribute)
+                html.Append("<h").Append(block.Level);
+                if (!string.IsNullOrEmpty(block.Anchor))
+                {
+                    html.Append(" id=\"").Append(EscapeAttribute(block.Anchor)).Append('"');
+                }
+
+                html.Append(" class=\"").Append(classAttribute)
                     .Append("\"").Append(style).Append('>')
                     .Append(RenderInlines(block.Inlines, options, images))
                     .Append("</h").Append(block.Level).Append(">\n");
@@ -126,6 +265,28 @@ public static class HtmlExporter
 
             case BlockKind.Image:
                 AppendImage(html, block.ImageUrl, block.ImageAlt, classAttribute, style, options, images);
+                break;
+
+            case BlockKind.FootnoteDefinition:
+                html.Append("<li id=\"fn").Append(block.FootnoteNumber).Append("\" class=\"footnote\">")
+                    .Append("<span class=\"footnote-number\">").Append(block.FootnoteNumber).Append(".</span> ")
+                    .Append(RenderInlines(block.Inlines, options, images))
+                    .Append("</li>\n");
+                break;
+
+            case BlockKind.DefinitionTerm:
+                html.Append("<dt class=\"").Append(classAttribute).Append("\"").Append(style).Append('>')
+                    .Append(RenderInlines(block.Inlines, options, images))
+                    .Append("</dt>\n");
+                break;
+
+            case BlockKind.DefinitionItem:
+                html.Append("<dd class=\"").Append(classAttribute).Append("\"").Append(style).Append('>')
+                    .Append(RenderInlines(block.Inlines, options, images))
+                    .Append("</dd>\n");
+                break;
+
+            case BlockKind.FrontMatter:
                 break;
         }
     }
@@ -333,6 +494,12 @@ public static class HtmlExporter
                     builder.Append("<input type=\"checkbox\" disabled class=\"task\"")
                         .Append(run.Checked ? " checked" : string.Empty).Append('>');
                     continue;
+
+                case InlineKind.FootnoteRef:
+                    builder.Append("<sup class=\"footnote-ref\"><a href=\"#fn")
+                        .Append(EscapeAttribute(run.Text)).Append("\">")
+                        .Append(Escape(run.Text)).Append("</a></sup>");
+                    continue;
             }
 
             var text = run.Kind == InlineKind.Html ? Escape(run.Text) : Escape(run.Text);
@@ -378,7 +545,7 @@ public static class HtmlExporter
         <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="generator" content="AirMarkdown 0.1.0">
+        <meta name="generator" content="AirMarkdown">
         <title>{{Escape(title)}}</title>
         <style>
         {{Css}}
@@ -564,6 +731,45 @@ public static class HtmlExporter
           font-size: 12.5px;
         }
         .inline-image-missing { color: var(--ink-tertiary); font-style: italic; }
+        .alert {
+          margin: 1.1em 0;
+          padding: 10px 16px;
+          background: var(--surface-alt);
+          border-left: 3px solid var(--teal);
+          border-radius: 0 8px 8px 0;
+        }
+        .alert-label {
+          margin: 0 0 0.35em;
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 0.09em;
+          color: var(--teal);
+        }
+        .alert-warning { border-left-color: var(--caution); }
+        .alert-warning .alert-label { color: var(--caution); }
+        .alert-important, .alert-caution { border-left-color: var(--coral); }
+        .alert-important .alert-label, .alert-caution .alert-label { color: var(--coral); }
+        dl.definition-list { margin: 1.1em 0; }
+        dl.definition-list dt { font-weight: 650; margin-top: 0.6em; }
+        dl.definition-list dd { margin: 0.15em 0 0.5em 1.6em; color: var(--ink-secondary); }
+        .footnotes {
+          margin-top: 2.4em;
+          padding-top: 0.9em;
+          border-top: 1px solid var(--border);
+          font-size: 0.92em;
+          color: var(--ink-secondary);
+        }
+        .footnotes h2 {
+          font-size: 0.75em;
+          letter-spacing: 0.1em;
+          text-transform: uppercase;
+          color: var(--ink-tertiary);
+          margin: 0 0 0.6em;
+        }
+        .footnotes ol { padding-left: 1.4em; }
+        .footnotes li { margin: 0.3em 0; }
+        .footnote-number { color: var(--ink-tertiary); }
+        .footnote-ref a { text-decoration: none; font-size: 0.78em; }
         """;
 
     private static string TokenClass(CodeTokenKind kind) => kind switch
@@ -711,23 +917,30 @@ public static class HtmlExporter
                 return new ResolvedImage(ImageKind.Remote, url);
             }
 
-            if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.IsFile)
+            if (url.Contains("://", StringComparison.Ordinal) &&
+                !url.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
             {
                 PlaceholderCount++;
                 return new ResolvedImage(ImageKind.Remote, url);
             }
 
-            if (url.StartsWith('/') || url.Contains("://", StringComparison.Ordinal))
-            {
-                PlaceholderCount++;
-                return new ResolvedImage(ImageKind.Remote, url);
-            }
-
-            string path;
+            string? path = null;
             try
             {
-                var decoded = Uri.UnescapeDataString(url.Replace('\\', '/'));
-                path = Path.GetFullPath(Path.Combine(_options.DocumentDirectory, decoded));
+                if (url.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (Uri.TryCreate(url, UriKind.Absolute, out var fileUri) && fileUri.IsFile)
+                    {
+                        path = fileUri.LocalPath;
+                    }
+                }
+                else
+                {
+                    var decoded = Uri.UnescapeDataString(url.Replace('\\', '/'));
+                    path = Path.IsPathRooted(decoded)
+                        ? Path.GetFullPath(decoded)
+                        : Path.GetFullPath(Path.Combine(_options.DocumentDirectory, decoded));
+                }
             }
             catch
             {
@@ -735,7 +948,7 @@ public static class HtmlExporter
                 return new ResolvedImage(ImageKind.Missing, url);
             }
 
-            if (!File.Exists(path))
+            if (path is null || !File.Exists(path))
             {
                 PlaceholderCount++;
                 return new ResolvedImage(ImageKind.Missing, url);

@@ -1007,7 +1007,13 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (url.StartsWith('#') || url.Contains("://", StringComparison.Ordinal))
+        if (url.StartsWith('#'))
+        {
+            ScrollToAnchor(url[1..]);
+            return;
+        }
+
+        if (url.Contains("://", StringComparison.Ordinal))
         {
             return;
         }
@@ -1031,6 +1037,83 @@ public sealed partial class MainWindow
         {
             // A malformed relative link is ignored, not reported as a crash.
         }
+    }
+
+    /// <summary>
+    /// Clicking a footnote marker or a table-of-contents entry scrolls both panes to the
+    /// matching block. Headings use their slug; footnote definitions answer to "fn1", "fn2".
+    /// </summary>
+    private void ScrollToAnchor(string rawAnchor)
+    {
+        if (string.IsNullOrWhiteSpace(rawAnchor))
+        {
+            return;
+        }
+
+        string anchor;
+        try
+        {
+            anchor = Uri.UnescapeDataString(rawAnchor);
+        }
+        catch
+        {
+            anchor = rawAnchor;
+        }
+
+        for (var i = 0; i < _blocks.Count; i++)
+        {
+            var candidate = _blocks[i];
+            var matches = string.Equals(candidate.Anchor, anchor, StringComparison.Ordinal) ||
+                          (candidate.Kind == BlockKind.FootnoteDefinition &&
+                           string.Equals("fn" + candidate.FootnoteNumber, anchor, StringComparison.Ordinal));
+            if (!matches)
+            {
+                continue;
+            }
+
+            _previewList.ScrollIntoView(i);
+            if (candidate.Start >= 0 && candidate.Start <= _editor.Document.TextLength)
+            {
+                _editor.TextArea.Caret.Offset = candidate.Start;
+                _editor.ScrollToLine(_editor.Document.GetLineByOffset(candidate.Start).LineNumber);
+            }
+
+            return;
+        }
+    }
+
+    /// <summary>
+    /// Flips "[ ]" and "[x]" inside the block the task list belongs to. The source text is the
+    /// only state; the preview is rebuilt from it after the edit.
+    /// </summary>
+    private void ToggleTaskFromPreview(MarkdownBlock block)
+    {
+        if (_editor.IsReadOnly || block.Start < 0 || block.Length <= 0)
+        {
+            return;
+        }
+
+        var document = _editor.Document;
+        if (block.Start + block.Length > document.TextLength)
+        {
+            return;
+        }
+
+        var text = document.GetText(block.Start, block.Length);
+        var index = text.IndexOf("[ ]", StringComparison.Ordinal);
+        var checkedIndex = text.IndexOf("[x]", StringComparison.OrdinalIgnoreCase);
+        if (index < 0 || (checkedIndex >= 0 && checkedIndex < index))
+        {
+            index = checkedIndex;
+        }
+
+        if (index < 0)
+        {
+            return;
+        }
+
+        var replacement = text[index + 1] == ' ' ? "x" : " ";
+        document.Replace(block.Start + index + 1, 1, replacement);
     }
 
     private async void CopyCodeToClipboard(string text)

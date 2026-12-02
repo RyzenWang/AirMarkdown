@@ -1,5 +1,6 @@
-﻿using Avalonia.Media;
+using Avalonia.Media;
 using AirMarkdown.App.Services;
+using AirMarkdown.Core.Documents;
 
 namespace AirMarkdown.App.Preview;
 
@@ -41,11 +42,39 @@ public sealed record PreviewContext(
     string Language,
     Action<string> OnLink,
     Action<string> OnCopy,
+    Action<MarkdownBlock> OnToggleTask,
+    bool ReadOnly,
     RemoteImageLoader RemoteImages)
 {
     public string HtmlHint => Language == "zh-CN"
         ? "内联 HTML 未渲染，按文本显示。"
         : "Inline HTML is shown as text, not rendered.";
+
+    public string FrontMatterLabel => Language == "zh-CN" ? "前置元数据" : "Front matter";
+
+    public string FootnotesLabel => Language == "zh-CN" ? "脚注" : "Footnotes";
+
+    public string AlertLabel(AlertKind kind) => Language == "zh-CN"
+        ? kind switch
+        {
+            AlertKind.Note => "注意",
+            AlertKind.Tip => "提示",
+            AlertKind.Important => "重要",
+            AlertKind.Warning => "警告",
+            AlertKind.Caution => "小心",
+            _ => "注意"
+        }
+        : kind switch
+        {
+            AlertKind.Note => "NOTE",
+            AlertKind.Tip => "TIP",
+            AlertKind.Important => "IMPORTANT",
+            AlertKind.Warning => "WARNING",
+            AlertKind.Caution => "CAUTION",
+            _ => "NOTE"
+        };
+
+    public string TaskToggleHint => Language == "zh-CN" ? "点击切换完成状态" : "Toggle the task";
 
     public string RemoteImageHint => Language == "zh-CN" ? "远程图片不加载" : "Remote images are not loaded";
 

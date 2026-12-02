@@ -48,13 +48,14 @@ public sealed class MarkdownSupportMatrixTests
     }
 
     [Fact]
-    public void FootnoteSyntaxDoesNotCreateASpecialBlock()
+    public void FootnoteSyntaxCreatesDefinitionsAndReferences()
     {
         var document = Parse("Text with a footnote.[^1]\n\n[^1]: note\n");
 
-        Assert.DoesNotContain(document.Blocks, block =>
-            block.Kind is BlockKind.Table or BlockKind.HtmlBlock);
-        Assert.Contains(document.Blocks, block => block.Kind == BlockKind.Paragraph);
+        Assert.Contains(document.Blocks, block => block.Kind == BlockKind.FootnoteDefinition);
+        Assert.Contains(
+            document.Blocks.SelectMany(block => block.Inlines),
+            run => run.Kind == InlineKind.FootnoteRef);
     }
 
     [Fact]
@@ -69,15 +70,6 @@ public sealed class MarkdownSupportMatrixTests
     }
 
     [Fact]
-    public void FrontMatterLeavesTheBodyHeadingIntact()
-    {
-        var document = Parse("---\ntitle: Test\n---\n\n# Body\n");
-
-        Assert.NotEmpty(document.Blocks);
-        Assert.Contains(document.Blocks, block => block.Kind == BlockKind.Heading);
-    }
-
-    [Fact]
     public void SetextHeadingIsAH2()
     {
         var document = Parse("Title\n=====\n");
@@ -85,30 +77,6 @@ public sealed class MarkdownSupportMatrixTests
 
         Assert.Equal(BlockKind.Heading, heading.Kind);
         Assert.Equal(1, heading.Level);
-    }
-
-    [Fact]
-    public void FootnoteDefinitionIsDroppedInsteadOfRendered()
-    {
-        var document = Parse("Text[^1]\n\n[^1]: note\n");
-        var paragraph = Assert.Single(document.Blocks);
-
-        // Markdig reads the second line as a link reference definition, so the visible text
-        // loses its brackets and the definition itself never becomes a block.
-        Assert.Equal(BlockKind.Paragraph, paragraph.Kind);
-        Assert.Equal("Text^1", string.Concat(paragraph.Inlines.Select(run => run.Text)));
-        Assert.DoesNotContain(paragraph.Inlines, run => run.Text.Contains("note", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void FrontMatterWithoutBlankLinesBecomesASetextHeading()
-    {
-        var document = Parse("---\ntitle: Test\n---\n\n# Body\n");
-
-        Assert.Equal(BlockKind.ThematicBreak, document.Blocks[0].Kind);
-        Assert.Equal(BlockKind.Heading, document.Blocks[1].Kind);
-        Assert.Equal(2, document.Blocks[1].Level);
-        Assert.Equal("title: Test", document.Blocks[1].HeadingText);
     }
 
     [Fact]

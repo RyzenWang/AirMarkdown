@@ -1,6 +1,6 @@
 # 架构
 
-AirMarkdown 0.2 的目标很小：打开一个文件夹，写一个 `.md`，存回原处。所有设计都为这条路径服务，而不是做一个 Markdown IDE。
+AirMarkdown 0.3 的目标很小：打开一个文件夹，写一个 `.md`，存回原处。所有设计都为这条路径服务，而不是做一个 Markdown IDE。
 
 ## 分层
 
@@ -23,6 +23,15 @@ AirMarkdown.sln
 5. `PreviewFactory` 把块实例化为 Avalonia 控件。
 
 块模型保存 `Start` / `Length` / `Hash` / 标题层级 / 引用深度 / 列表深度 / 表格单元格等字段。预览不复制 Markdown 文本，编辑器仍是唯一数据源。
+
+### Markdown 扩展的拍平
+
+- front matter：Markdig 的 `YamlFrontMatterBlock` 变成一个 `FrontMatter` 块，预览画成元信息卡片，导出时跳过并用 `title:` 作为 HTML 标题。
+- 脚注：`FootnoteGroup` 里的每个 `Footnote` 变成 `FootnoteDefinition` 块（编号、正文），正文里的 `FootnoteLink` 变成 `FootnoteRef` 行内；回链忽略。
+- 定义列表：`DefinitionList` 拍平成 `DefinitionTerm` 和若干个 `DefinitionItem`，导出时再包回 `<dl>`。
+- GitHub alerts：`AlertBlock` 是带类型的引用，拍平时把 `AlertKind` 写到内部所有块上，并用 `AlertStart` / `AlertEnd` 标出首尾，预览据此只画一次标签和左边框。
+- 锚点：解析后统一把标题转成 GitHub 风格 slug，重名追加序号；`Outline` 一并保存锚点，供目录和导出使用。
+- HTML 注释：块级和行内注释直接丢弃，不进入块模型。
 
 ## 文件保存
 
@@ -90,7 +99,7 @@ AirMarkdown.sln
 
 ## 测试
 
-- Core 74 个：解析、语法边界（脚注、前置元数据、内联图片）、文件读写、设置/草稿、HTML 导出、远程图片镜像、自然排序、图片粘贴命名、文件监听。
-- App 22 个：headless 渲染、主题切换、滚动、最近文件、窄窗口、设置/帮助/关于、标题居中、多标签。
-- 共 96 个 xUnit 测试（0.2.0 发布时是 93 个）。
+- Core 133 个：解析、语法扩展（front matter、脚注、定义列表、alerts、锚点、注释）、文件读写、设置/草稿、HTML 导出、远程图片镜像、自然排序、图片粘贴命名、文件监听、代码高亮。
+- App 25 个：headless 渲染、主题切换、滚动、最近文件、窄窗口、设置/帮助/关于、标题居中、多标签、扩展块渲染、目录插入、任务框写回。
+- 共 158 个 xUnit 测试。
 - 渲染测试的截图写入 `artifacts/screenshots/`；常规 `dotnet test` 不改工作区。要刷新 `docs/images/mainwindow.png`，先设 `AIRMARKDOWN_UPDATE_DOCS=1` 再跑 App 测试，然后 review 图片再提交。

@@ -1,9 +1,14 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using Markdig;
+using Markdig.Extensions.Alerts;
+using Markdig.Extensions.DefinitionLists;
 using Markdig.Extensions.EmphasisExtras;
+using Markdig.Extensions.Footnotes;
 using Markdig.Extensions.Tables;
 using Markdig.Extensions.TaskLists;
+using Markdig.Extensions.Yaml;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
@@ -25,6 +30,10 @@ public sealed class MarkdownParser
             .UsePipeTables()
             .UseTaskLists()
             .UseAutoLinks()
+            .UseAlertBlocks()
+            .UseFootnotes()
+            .UseDefinitionLists()
+            .UseYamlFrontMatter()
             .Build();
     }
 
@@ -42,6 +51,14 @@ public sealed class MarkdownParser
             Visit(document[i], quoteDepth: 0, list: null, context);
         }
 
+        AssignAnchors(blocks);
+        MarkAlertStarts(blocks);
+        MarkFootnoteStart(blocks);
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            blocks[i] = blocks[i] with { Hash = ComputeHash(blocks[i]) };
+        }
+
         stopwatch.Stop();
         return new BlockDocument(blocks, text.Length, stopwatch.Elapsed.TotalMilliseconds);
     }
@@ -50,6 +67,10 @@ public sealed class MarkdownParser
     {
         switch (block)
         {
+            case AlertBlock alert:
+                VisitAlert(alert, quoteDepth, list, context);
+                break;
+
             case HeadingBlock heading:
                 AddHeading(heading, quoteDepth, list, context);
                 break;
@@ -75,6 +96,10 @@ public sealed class MarkdownParser
                 AddList(listBlock, quoteDepth, list, context);
                 break;
 
+            case YamlFrontMatterBlock frontMatter:
+                AddFrontMatter(frontMatter, context);
+                break;
+
             case FencedCodeBlock fenced:
                 AddCode(fenced, quoteDepth, list, fenced.Info, context);
                 break;
@@ -84,7 +109,7 @@ public sealed class MarkdownParser
                 break;
 
             case ThematicBreakBlock:
-                Add(new MarkdownBlock
+                Add(context, new MarkdownBlock
                 {
                     Kind = BlockKind.ThematicBreak,
                     Start = SpanStart(block),
@@ -95,15 +120,19 @@ public sealed class MarkdownParser
                 break;
 
             case HtmlBlock html:
-                Add(new MarkdownBlock
-                {
-                    Kind = BlockKind.HtmlBlock,
-                    Start = SpanStart(block),
-                    Length = SpanLength(block),
-                    QuoteDepth = quoteDepth,
-                    ListDepth = list?.Depth ?? 0,
-                    Text = TrimTrailingNewline(html.Lines.ToString())
-                });
+                AddHtmlBlock(html, quoteDepth, list, context);
+                break;
+
+            case FootnoteGroup footnotes:
+                AddFootnotes(footnotes, quoteDepth, context);
+                break;
+
+            case DefinitionList definitionList:
+                AddDefinitionList(definitionList, quoteDepth, list, context);
+                break;
+
+            case DefinitionTerm term:
+                AddDefinitionTerm(term, quoteDepth, context);
                 break;
 
             case Table table:
@@ -118,14 +147,161 @@ public sealed class MarkdownParser
 
                 break;
         }
+    }
 
-        return;
+    private static void Add(FlattenContext context, MarkdownBlock block) =>
+        context.Blocks.Add(block with { Alert = context.Alert });
 
-        void Add(MarkdownBlock value)
+    /// <summary>
+    /// GitHub style alerts arrive as a quote with a kind; the marker line is already removed
+    /// from the children by Markdig, so the blocks only need the flavour copied onto them.
+    /// </summary>
+    private static void VisitAlert(AlertBlock alert, int quoteDepth, ListContext? list, FlattenContext context)
+    {
+        var kind = ParseAlertKind(alert.Kind.ToString());
+        var previous = context.Alert;
+        context.Alert = kind;
+        foreach (var child in alert)
         {
-            var hash = ComputeHash(value);
-            context.Blocks.Add(value with { Hash = hash });
+            Visit(child, quoteDepth + 1, list, context);
         }
+
+        context.Alert = previous;
+    }
+
+    private static AlertKind ParseAlertKind(string? kind) => kind?.Trim().ToUpperInvariant() switch
+    {
+        "NOTE" => AlertKind.Note,
+        "TIP" => AlertKind.Tip,
+        "IMPORTANT" => AlertKind.Important,
+        "WARNING" => AlertKind.Warning,
+        "CAUTION" => AlertKind.Caution,
+        _ => AlertKind.None
+    };
+
+    private static void AddFrontMatter(YamlFrontMatterBlock frontMatter, FlattenContext context)
+    {
+        Add(context, new MarkdownBlock
+        {
+            Kind = BlockKind.FrontMatter,
+            Start = SpanStart(frontMatter),
+            Length = SpanLength(frontMatter),
+            Text = TrimTrailingNewline(frontMatter.Lines.ToString())
+        });
+    }
+
+    private static void AddHtmlBlock(HtmlBlock html, int quoteDepth, ListContext? list, FlattenContext context)
+    {
+        var text = TrimTrailingNewline(html.Lines.ToString());
+
+        // Comments are invisible where the HTML would render them; keep them out of the
+        // preview instead of printing the source in the middle of the document.
+        if (text.TrimStart().StartsWith("<!--", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        Add(context, new MarkdownBlock
+        {
+            Kind = BlockKind.HtmlBlock,
+            Start = SpanStart(html),
+            Length = SpanLength(html),
+            QuoteDepth = quoteDepth,
+            ListDepth = list?.Depth ?? 0,
+            Text = text
+        });
+    }
+
+    private static void AddFootnotes(FootnoteGroup group, int quoteDepth, FlattenContext context)
+    {
+        foreach (var child in group)
+        {
+            if (child is not Footnote footnote)
+            {
+                continue;
+            }
+
+            var runs = new List<InlineRun>();
+            foreach (var block in footnote)
+            {
+                if (block is LeafBlock { Inline: not null } leaf)
+                {
+                    if (runs.Count > 0)
+                    {
+                        runs.Add(InlineRun.Plain(" "));
+                    }
+
+                    runs.AddRange(FlattenInlines(leaf.Inline));
+                }
+            }
+
+            var number = footnote.Order > 0 ? footnote.Order : context.FootnoteCount + 1;
+            Add(context, new MarkdownBlock
+            {
+                Kind = BlockKind.FootnoteDefinition,
+                Start = SpanStart(footnote),
+                Length = SpanLength(footnote),
+                QuoteDepth = quoteDepth,
+                FootnoteNumber = number,
+                Marker = number.ToString(CultureInfo.InvariantCulture),
+                Inlines = runs,
+                HasInlineHtml = runs.Any(static run => run.Kind == InlineKind.Html)
+            });
+            context.FootnoteCount++;
+        }
+    }
+
+    private static void AddDefinitionList(DefinitionList definitionList, int quoteDepth, ListContext? parent, FlattenContext context)
+    {
+        foreach (var child in definitionList)
+        {
+            if (child is not DefinitionItem item)
+            {
+                Visit(child, quoteDepth, parent, context);
+                continue;
+            }
+
+            foreach (var itemChild in item)
+            {
+                switch (itemChild)
+                {
+                    case DefinitionTerm term:
+                        AddDefinitionTerm(term, quoteDepth, context);
+                        break;
+
+                    case ParagraphBlock paragraph:
+                        Add(context, new MarkdownBlock
+                        {
+                            Kind = BlockKind.DefinitionItem,
+                            Start = SpanStart(paragraph),
+                            Length = SpanLength(paragraph),
+                            QuoteDepth = quoteDepth,
+                            ListDepth = 0,
+                            Inlines = FlattenInlines(paragraph.Inline),
+                            HasInlineHtml = paragraph.Inline?.Descendants<HtmlInline>().Any() == true
+                        });
+                        break;
+
+                    default:
+                        Visit(itemChild, quoteDepth, parent, context);
+                        break;
+                }
+            }
+        }
+    }
+
+    private static void AddDefinitionTerm(DefinitionTerm term, int quoteDepth, FlattenContext context)
+    {
+        var runs = FlattenInlines(term.Inline);
+        Add(context, new MarkdownBlock
+        {
+            Kind = BlockKind.DefinitionTerm,
+            Start = SpanStart(term),
+            Length = SpanLength(term),
+            QuoteDepth = quoteDepth,
+            Inlines = runs,
+            HasInlineHtml = runs.Any(static run => run.Kind == InlineKind.Html)
+        });
     }
 
     private static void AddHeading(HeadingBlock heading, int quoteDepth, ListContext? list, FlattenContext context)
@@ -143,7 +319,7 @@ public sealed class MarkdownParser
             HeadingText = BlockText.ToPlainText(runs),
             HasInlineHtml = runs.Any(static run => run.Kind == InlineKind.Html)
         };
-        context.Blocks.Add(block with { Hash = ComputeHash(block) });
+        Add(context, block);
     }
 
     private static void AddParagraph(
@@ -178,7 +354,7 @@ public sealed class MarkdownParser
                 ImageAlt = image.Text,
                 Inlines = [image]
             };
-            context.Blocks.Add(imageBlock with { Hash = ComputeHash(imageBlock) });
+            Add(context, imageBlock);
             return;
         }
 
@@ -198,7 +374,7 @@ public sealed class MarkdownParser
             Inlines = runs,
             HasInlineHtml = runs.Any(static run => run.Kind == InlineKind.Html)
         };
-        context.Blocks.Add(block with { Hash = ComputeHash(block) });
+        Add(context, block);
     }
 
     private static void AddList(ListBlock listBlock, int quoteDepth, ListContext? parent, FlattenContext context)
@@ -276,7 +452,7 @@ public sealed class MarkdownParser
             Info = language,
             Text = text
         };
-        context.Blocks.Add(value with { Hash = ComputeHash(value) });
+        Add(context, value);
     }
 
     private static void AddTable(Table table, int quoteDepth, ListContext? list, FlattenContext context)
@@ -364,7 +540,7 @@ public sealed class MarkdownParser
             HasInlineHtml = rows.Any(static row => row.Cells.Any(static cell =>
                 cell.Inlines.Any(static run => run.Kind == InlineKind.Html)))
         };
-        context.Blocks.Add(block with { Hash = ComputeHash(block) });
+        Add(context, block);
     }
 
     private static List<InlineRun> FlattenInlines(ContainerInline? container)
@@ -455,10 +631,31 @@ public sealed class MarkdownParser
                     break;
 
                 case HtmlInline html:
+                    // Comments never render in HTML; showing the source would just add noise.
+                    if (html.Tag.StartsWith("<!--", StringComparison.Ordinal))
+                    {
+                        break;
+                    }
+
                     runs.Add(new InlineRun
                     {
                         Kind = InlineKind.Html,
                         Text = html.Tag
+                    });
+                    break;
+
+                case FootnoteLink footnoteLink:
+                    if (footnoteLink.IsBackLink)
+                    {
+                        break;
+                    }
+
+                    var number = footnoteLink.Index;
+                    runs.Add(new InlineRun
+                    {
+                        Kind = InlineKind.FootnoteRef,
+                        Text = number.ToString(CultureInfo.InvariantCulture),
+                        Url = "#fn" + number.ToString(CultureInfo.InvariantCulture)
                     });
                     break;
 
@@ -609,6 +806,12 @@ public sealed class MarkdownParser
             .Append(block.ImageAlt).Append('|')
             .Append(block.Text).Append('|')
             .Append(block.HeadingText).Append('|')
+            .Append((int)block.Alert).Append('|')
+            .Append(block.AlertStart ? '1' : '0').Append('|')
+            .Append(block.AlertEnd ? '1' : '0').Append('|')
+            .Append(block.Anchor).Append('|')
+            .Append(block.FootnoteNumber).Append('|')
+            .Append(block.FootnoteStart ? '1' : '0').Append('|')
             .Append(BlockText.Canonical(block.Inlines)).Append('|');
 
         foreach (var row in block.Rows)
@@ -635,9 +838,121 @@ public sealed class MarkdownParser
         return hash.ToString("x16");
     }
 
+    /// <summary>
+    /// Gives every heading a unique URL fragment. The slug is lowercase, punctuation is
+    /// dropped and whitespace collapses to a dash, which is what GitHub style anchors look
+    /// like; duplicates get -2, -3 and so on.
+    /// </summary>
+    private static void AssignAnchors(List<MarkdownBlock> blocks)
+    {
+        var used = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            if (blocks[i].Kind != BlockKind.Heading)
+            {
+                continue;
+            }
+
+            var slug = Slug(blocks[i].HeadingText);
+            if (used.TryGetValue(slug, out var count))
+            {
+                used[slug] = count + 1;
+                slug = slug + "-" + (count + 1).ToString(CultureInfo.InvariantCulture);
+            }
+            else
+            {
+                used[slug] = 1;
+            }
+
+            blocks[i] = blocks[i] with { Anchor = slug };
+        }
+    }
+
+    internal static string Slug(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return "section";
+        }
+
+        var builder = new StringBuilder(text.Length);
+        var pendingDash = false;
+        foreach (var rune in text.Trim().EnumerateRunes())
+        {
+            if (Rune.IsLetterOrDigit(rune))
+            {
+                if (pendingDash && builder.Length > 0)
+                {
+                    builder.Append('-');
+                }
+
+                pendingDash = false;
+                foreach (var character in rune.ToString().ToLowerInvariant())
+                {
+                    builder.Append(character);
+                }
+            }
+            else if (rune.Value is '-' or '_')
+            {
+                builder.Append((char)rune.Value);
+                pendingDash = false;
+            }
+            else
+            {
+                pendingDash = true;
+            }
+        }
+
+        var slug = builder.ToString().Trim('-');
+        return slug.Length == 0 ? "section" : slug;
+    }
+
+    private static void MarkAlertStarts(List<MarkdownBlock> blocks)
+    {
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            var block = blocks[i];
+            if (block.Alert == AlertKind.None)
+            {
+                continue;
+            }
+
+            var previous = i > 0 ? blocks[i - 1] : null;
+            var starts = previous is null || previous.Alert != block.Alert || previous.QuoteDepth != block.QuoteDepth;
+            if (starts)
+            {
+                blocks[i] = blocks[i] with { AlertStart = true };
+            }
+
+            var next = i + 1 < blocks.Count ? blocks[i + 1] : null;
+            var ends = next is null || next.Alert != block.Alert || next.QuoteDepth != block.QuoteDepth;
+            if (ends)
+            {
+                blocks[i] = blocks[i] with { AlertEnd = true };
+            }
+        }
+    }
+
+    private static void MarkFootnoteStart(List<MarkdownBlock> blocks)
+    {
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            if (blocks[i].Kind == BlockKind.FootnoteDefinition)
+            {
+                blocks[i] = blocks[i] with { FootnoteStart = true };
+                return;
+            }
+        }
+    }
+
     private sealed class FlattenContext(List<MarkdownBlock> blocks)
     {
         public List<MarkdownBlock> Blocks { get; } = blocks;
+
+        /// <summary>Set while flattening the children of a GitHub style alert.</summary>
+        public AlertKind Alert { get; set; }
+
+        public int FootnoteCount { get; set; }
     }
 
     private readonly record struct ListContext(int Depth, string? Marker, bool IsOrdered, bool IsLoose);

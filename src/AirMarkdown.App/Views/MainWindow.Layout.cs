@@ -1079,6 +1079,8 @@ public sealed partial class MainWindow
         _services.Localization.Language,
         OpenLinkFromPreview,
         CopyCodeToClipboard,
+        ToggleTaskFromPreview,
+        _readOnly || _editor.IsReadOnly,
         _services.RemoteImages);
 
     private void OnPreviewPointerWheel(object? sender, PointerWheelEventArgs e)

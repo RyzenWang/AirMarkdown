@@ -124,6 +124,209 @@ public static class CodeHighlighter
         supportsXml: false,
         caseInsensitiveKeywords: true);
 
+    private static readonly LanguageProfile Yaml = new(
+        "yaml",
+        ["true", "false", "null", "yes", "no", "on", "off"],
+        [],
+        lineComment: "#",
+        supportsXml: false,
+        caseInsensitiveKeywords: true);
+
+    private static readonly LanguageProfile Toml = new(
+        "toml",
+        ["true", "false", "inf", "nan"],
+        [],
+        lineComment: "#",
+        supportsXml: false);
+
+    private static readonly LanguageProfile Rust = new(
+        "rust",
+        [
+            "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum",
+            "extern", "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod",
+            "move", "mut", "pub", "ref", "return", "self", "Self", "static", "struct", "super",
+            "trait", "true", "type", "unsafe", "use", "where", "while", "yield", "union",
+            "macro_rules"
+        ],
+        ["//"],
+        lineComment: "//",
+        supportsXml: false,
+        blockCommentStart: "/*",
+        blockCommentEnd: "*/");
+
+    private static readonly LanguageProfile Go = new(
+        "go",
+        [
+            "break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough",
+            "for", "func", "go", "goto", "if", "import", "interface", "map", "package", "range",
+            "return", "select", "struct", "switch", "type", "var", "nil", "true", "false", "iota"
+        ],
+        ["//"],
+        lineComment: "//",
+        supportsXml: false,
+        blockCommentStart: "/*",
+        blockCommentEnd: "*/");
+
+    private static readonly LanguageProfile Java = new(
+        "java",
+        [
+            "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class",
+            "const", "continue", "default", "do", "double", "else", "enum", "extends", "final",
+            "finally", "float", "for", "goto", "if", "implements", "import", "instanceof", "int",
+            "interface", "long", "native", "new", "package", "private", "protected", "public",
+            "return", "short", "static", "strictfp", "super", "switch", "synchronized", "this",
+            "throw", "throws", "transient", "try", "void", "volatile", "while", "true", "false",
+            "null", "var", "record", "sealed", "permits", "yield"
+        ],
+        ["//"],
+        lineComment: "//",
+        supportsXml: false,
+        blockCommentStart: "/*",
+        blockCommentEnd: "*/");
+
+    private static readonly LanguageProfile Kotlin = new(
+        "kotlin",
+        [
+            "abstract", "actual", "annotation", "as", "break", "by", "catch", "class", "companion",
+            "const", "constructor", "continue", "crossinline", "data", "delegate", "do", "dynamic",
+            "else", "enum", "expect", "external", "false", "field", "file", "final", "finally",
+            "for", "fun", "get", "if", "import", "in", "infix", "init", "inline", "inner",
+            "interface", "internal", "is", "lateinit", "noinline", "null", "object", "open",
+            "operator", "out", "override", "package", "param", "private", "property", "protected",
+            "public", "receiver", "reified", "return", "sealed", "set", "setparam", "super",
+            "suspend", "tailrec", "this", "throw", "true", "try", "typealias", "typeof", "val",
+            "value", "var", "vararg", "when", "where", "while"
+        ],
+        ["//"],
+        lineComment: "//",
+        supportsXml: false,
+        blockCommentStart: "/*",
+        blockCommentEnd: "*/");
+
+    private static readonly LanguageProfile Swift = new(
+        "swift",
+        [
+            "actor", "any", "as", "associatedtype", "async", "await", "break", "case", "catch",
+            "class", "continue", "default", "defer", "deinit", "do", "else", "enum", "extension",
+            "fallthrough", "false", "fileprivate", "for", "func", "guard", "if", "import", "in",
+            "init", "inout", "internal", "is", "let", "nil", "open", "operator", "private",
+            "protocol", "public", "repeat", "rethrows", "return", "self", "Self", "some", "static",
+            "struct", "subscript", "super", "switch", "throw", "throws", "true", "try", "typealias",
+            "var", "where", "while"
+        ],
+        ["//"],
+        lineComment: "//",
+        supportsXml: false,
+        blockCommentStart: "/*",
+        blockCommentEnd: "*/");
+
+    private static readonly LanguageProfile Php = new(
+        "php",
+        [
+            "abstract", "and", "array", "as", "break", "callable", "case", "catch", "class", "clone",
+            "const", "continue", "declare", "default", "do", "echo", "else", "elseif", "empty",
+            "enddeclare", "endfor", "endforeach", "endif", "endswitch", "endwhile", "enum",
+            "extends", "false", "final", "finally", "fn", "for", "foreach", "function", "global",
+            "goto", "if", "implements", "include", "include_once", "instanceof", "insteadof",
+            "interface", "isset", "list", "match", "namespace", "new", "null", "or", "parent",
+            "print", "private", "protected", "public", "readonly", "require", "require_once",
+            "return", "self", "static", "switch", "this", "throw", "trait", "true", "try", "unset",
+            "use", "var", "while", "xor", "yield"
+        ],
+        ["//"],
+        lineComment: "//",
+        supportsXml: false,
+        blockCommentStart: "/*",
+        blockCommentEnd: "*/",
+        caseInsensitiveKeywords: true);
+
+    private static readonly LanguageProfile Ruby = new(
+        "ruby",
+        [
+            "BEGIN", "END", "alias", "and", "begin", "break", "case", "class", "def", "defined",
+            "do", "else", "elsif", "end", "ensure", "false", "for", "if", "in", "module", "next",
+            "nil", "not", "or", "redo", "rescue", "retry", "return", "self", "super", "then",
+            "true", "undef", "unless", "until", "when", "while", "yield", "require",
+            "attr_accessor", "attr_reader", "attr_writer", "puts"
+        ],
+        [],
+        lineComment: "#",
+        supportsXml: false);
+
+    private static readonly LanguageProfile C = new(
+        "c",
+        [
+            "_Bool", "_Complex", "_Imaginary", "NULL", "auto", "break", "case", "char", "const",
+            "continue", "default", "do", "double", "else", "enum", "extern", "false", "float",
+            "for", "goto", "if", "inline", "int", "long", "register", "restrict", "return",
+            "short", "signed", "sizeof", "static", "struct", "switch", "true", "typedef", "union",
+            "unsigned", "void", "volatile", "while"
+        ],
+        ["//"],
+        lineComment: "//",
+        supportsXml: false,
+        blockCommentStart: "/*",
+        blockCommentEnd: "*/");
+
+    private static readonly LanguageProfile Cpp = new(
+        "cpp",
+        [
+            "alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor", "bool",
+            "break", "case", "catch", "char", "char8_t", "char16_t", "char32_t", "class",
+            "co_await", "co_return", "co_yield", "compl", "concept", "const", "consteval",
+            "constexpr", "constinit", "const_cast", "continue", "decltype", "default", "delete",
+            "do", "double", "dynamic_cast", "else", "enum", "explicit", "export", "extern", "false",
+            "final", "float", "for", "friend", "goto", "if", "import", "inline", "int", "long",
+            "module", "mutable", "namespace", "new", "noexcept", "not", "not_eq", "nullptr",
+            "operator", "or", "or_eq", "override", "private", "protected", "public", "register",
+            "reinterpret_cast", "requires", "return", "short", "signed", "sizeof", "static",
+            "static_assert", "static_cast", "struct", "switch", "template", "this", "thread_local",
+            "throw", "true", "try", "typedef", "typeid", "typename", "union", "unsigned", "using",
+            "virtual", "void", "volatile", "wchar_t", "while", "xor", "xor_eq"
+        ],
+        ["//"],
+        lineComment: "//",
+        supportsXml: false,
+        blockCommentStart: "/*",
+        blockCommentEnd: "*/");
+
+    private static readonly LanguageProfile Powershell = new(
+        "powershell",
+        [
+            "begin", "break", "catch", "class", "configuration", "continue", "data", "do",
+            "dynamicparam", "else", "elseif", "end", "enum", "exit", "false", "filter", "finally",
+            "for", "foreach", "from", "function", "hidden", "if", "in", "null", "parallel", "param",
+            "process", "return", "sequence", "static", "switch", "throw", "trap", "true", "try",
+            "until", "using", "while", "workflow"
+        ],
+        [],
+        lineComment: "#",
+        supportsXml: false,
+        caseInsensitiveKeywords: true);
+
+    private static readonly LanguageProfile Dockerfile = new(
+        "dockerfile",
+        [
+            "ADD", "ARG", "AS", "CMD", "COPY", "ENTRYPOINT", "ENV", "EXPOSE", "FROM",
+            "HEALTHCHECK", "LABEL", "MAINTAINER", "ONBUILD", "RUN", "SHELL", "STOPSIGNAL", "USER",
+            "VOLUME", "WORKDIR"
+        ],
+        [],
+        lineComment: "#",
+        supportsXml: false);
+
+    private static readonly LanguageProfile Ini = new(
+        "ini",
+        [],
+        [],
+        lineComment: ";",
+        supportsXml: false);
+
+    private static readonly LanguageProfile Diff = new("diff", [], [], lineComment: null, supportsXml: false)
+    {
+        Mode = ProfileMode.Diff
+    };
+
     private static readonly LanguageProfile Markdown = new("markdown", [], [], lineComment: null, supportsXml: false)
     {
         Mode = ProfileMode.Markdown
@@ -150,6 +353,9 @@ public static class CodeHighlighter
                 break;
             case ProfileMode.Xml:
                 TokenizeXml(code, tokens);
+                break;
+            case ProfileMode.Diff:
+                TokenizeDiff(code, tokens);
                 break;
             default:
                 TokenizeGeneric(code, profile, tokens);
@@ -180,6 +386,20 @@ public static class CodeHighlighter
             "css" or "scss" or "less" => "css",
             "sql" => "sql",
             "yaml" or "yml" => "yaml",
+            "toml" => "toml",
+            "rust" or "rs" => "rust",
+            "go" or "golang" => "go",
+            "java" => "java",
+            "kotlin" or "kt" or "kts" => "kotlin",
+            "swift" => "swift",
+            "php" => "php",
+            "ruby" or "rb" => "ruby",
+            "c" => "c",
+            "cpp" or "c++" or "cc" or "h" or "hpp" => "cpp",
+            "powershell" or "ps1" or "pwsh" => "powershell",
+            "dockerfile" or "docker" => "dockerfile",
+            "ini" or "cfg" or "conf" => "ini",
+            "diff" or "patch" => "diff",
             _ => value
         };
     }
@@ -193,6 +413,21 @@ public static class CodeHighlighter
         "bash" => Bash,
         "python" => Python,
         "sql" => Sql,
+        "yaml" => Yaml,
+        "toml" => Toml,
+        "rust" => Rust,
+        "go" => Go,
+        "java" => Java,
+        "kotlin" => Kotlin,
+        "swift" => Swift,
+        "php" => Php,
+        "ruby" => Ruby,
+        "c" => C,
+        "cpp" => Cpp,
+        "powershell" => Powershell,
+        "dockerfile" => Dockerfile,
+        "ini" => Ini,
+        "diff" => Diff,
         "markdown" => Markdown,
         "html" or "xml" => Xml,
         _ => Plain
@@ -461,6 +696,60 @@ public static class CodeHighlighter
         return index;
     }
 
+    /// <summary>
+    /// Diff output is line oriented, so line prefixes rather than keywords decide the colour.
+    /// There are no diff-specific token kinds, so added lines reuse Keyword, removed lines reuse
+    /// Comment, hunk headers reuse Number and file headers reuse Tag.
+    /// </summary>
+    private static void TokenizeDiff(string code, List<CodeToken> tokens)
+    {
+        var index = 0;
+        while (index < code.Length)
+        {
+            var lineEnd = code.IndexOf('\n', index);
+            if (lineEnd < 0)
+            {
+                lineEnd = code.Length;
+            }
+
+            var line = code[index..lineEnd];
+            if (line.Length > 0)
+            {
+                tokens.Add(new CodeToken(line, ClassifyDiffLine(line)));
+            }
+
+            if (lineEnd < code.Length)
+            {
+                AddPlain(tokens, "\n");
+            }
+
+            index = lineEnd + 1;
+        }
+    }
+
+    private static CodeTokenKind ClassifyDiffLine(string line)
+    {
+        if (line.StartsWith("@@", StringComparison.Ordinal))
+        {
+            return CodeTokenKind.Number;
+        }
+
+        if (line.StartsWith("diff ", StringComparison.Ordinal) ||
+            line.StartsWith("index ", StringComparison.Ordinal) ||
+            line.StartsWith("+++", StringComparison.Ordinal) ||
+            line.StartsWith("---", StringComparison.Ordinal))
+        {
+            return CodeTokenKind.Tag;
+        }
+
+        if (line.StartsWith('+'))
+        {
+            return CodeTokenKind.Keyword;
+        }
+
+        return line.StartsWith('-') ? CodeTokenKind.Comment : CodeTokenKind.Plain;
+    }
+
     private static void TokenizeMarkdown(string code, List<CodeToken> tokens)
     {
         var index = 0;
@@ -657,7 +946,8 @@ public static class CodeHighlighter
     {
         Generic,
         Markdown,
-        Xml
+        Xml,
+        Diff
     }
 
     private sealed class LanguageProfile
