@@ -18,6 +18,8 @@ The only published artifact so far is a Windows x64 portable zip:
 AirMarkdown-0.2.0-win-x64.zip
 ```
 
+Download it from the [v0.2.0 release](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.2.0); `SHA256SUMS.txt` sits next to it.
+
 Unzip it and run `AirMarkdown.exe`. The portable build does not register file associations and does not take over `.md` files. Local validation packs only this zip; MSIX is built only for Microsoft Store submission (`store.yml`), not by the local pack script.
 
 The package is unsigned. Windows SmartScreen will warn on first launch; choose “More info → Run anyway” only if you trust the download.

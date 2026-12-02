@@ -18,6 +18,8 @@
 AirMarkdown-0.2.0-win-x64.zip
 ```
 
+从 [v0.2.0 Release](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.2.0) 下载，旁边有 `SHA256SUMS.txt`。
+
 解压后运行 `AirMarkdown.exe`。便携版不注册文件关联，也不会抢占 `.md` 的默认程序。本地验证只打这个 zip；MSIX 只在提交 Microsoft Store 时由 `store.yml` 构建，本地打包脚本不生成。
 
 包未签名，Windows SmartScreen 首次运行会拦一次。确认来源后选「更多信息 → 仍要运行」。

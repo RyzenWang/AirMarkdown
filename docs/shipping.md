@@ -7,7 +7,8 @@
 - Release 构建 0 警告。
 - `dotnet test -c Release` 通过：Core 71 个、App 22 个，共 93 个。
 - Windows x64 NativeAOT 发布成功并启动。
-- `AirMarkdown-0.2.0-win-x64.zip` 生成，18.71 MiB；解压后 `--version` 输出 `AirMarkdown 0.2.0`，带文件启动窗口标题正确。
+- `AirMarkdown-0.2.0-win-x64.zip` 生成：本机 18.71 MiB，GitHub Release（CI 打包）19.41 MiB；解压后 `--version` 输出 `AirMarkdown 0.2.0`，带文件启动窗口标题正确。
+- GitHub Release `v0.2.0` 已发布，资产为 `AirMarkdown-0.2.0-win-x64.zip` 与 `SHA256SUMS.txt`；校验和与文件一致，下载后解压运行 `--version` 正确。
 - 本地验证只打便携 zip；MSIX 不在本地打包流程里。
 - 单实例转发、路径启动、版本输出、bench 输出手工验证。
 - Windows 上验证：主题切换、最近文件、打开文件、打开文件夹取消/重开。
