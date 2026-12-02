@@ -86,4 +86,38 @@ public sealed class MarkdownSupportMatrixTests
         Assert.Equal(BlockKind.Heading, heading.Kind);
         Assert.Equal(1, heading.Level);
     }
+
+    [Fact]
+    public void FootnoteDefinitionIsDroppedInsteadOfRendered()
+    {
+        var document = Parse("Text[^1]\n\n[^1]: note\n");
+        var paragraph = Assert.Single(document.Blocks);
+
+        // Markdig reads the second line as a link reference definition, so the visible text
+        // loses its brackets and the definition itself never becomes a block.
+        Assert.Equal(BlockKind.Paragraph, paragraph.Kind);
+        Assert.Equal("Text^1", string.Concat(paragraph.Inlines.Select(run => run.Text)));
+        Assert.DoesNotContain(paragraph.Inlines, run => run.Text.Contains("note", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void FrontMatterWithoutBlankLinesBecomesASetextHeading()
+    {
+        var document = Parse("---\ntitle: Test\n---\n\n# Body\n");
+
+        Assert.Equal(BlockKind.ThematicBreak, document.Blocks[0].Kind);
+        Assert.Equal(BlockKind.Heading, document.Blocks[1].Kind);
+        Assert.Equal(2, document.Blocks[1].Level);
+        Assert.Equal("title: Test", document.Blocks[1].HeadingText);
+    }
+
+    [Fact]
+    public void InlineImageStaysAnInlineRun()
+    {
+        var document = Parse("Before ![alt](a.png) after\n");
+        var paragraph = Assert.Single(document.Blocks);
+
+        Assert.Equal(BlockKind.Paragraph, paragraph.Kind);
+        Assert.Contains(paragraph.Inlines, run => run.Kind == InlineKind.Image && run.Text == "alt");
+    }
 }
