@@ -75,7 +75,7 @@ Other languages are shown as plain text. Highlighting is a simple per-language l
 ## Link rules
 
 - `http://`, `https://`, `mailto:`: handed to the system shell; the app itself makes no request.
-- Right-clicking a link in preview opens http/https/mailto links in the system browser as well; left-click keeps the behavior below.
+- Left-clicking a link in preview opens http/https/mailto links in the system browser; relative Markdown files and `#anchors` keep the behavior below.
 - `#heading-anchor`: scrolls to the corresponding heading or footnote in preview and moves the editor caret to that block.
 - A relative path whose target is a Markdown file: opened inside the app (going through the unsaved-changes confirmation); other relative paths (such as PDF) are not handled.
 - Protocols other than http/https/mailto, such as `javascript:`: ignored entirely.

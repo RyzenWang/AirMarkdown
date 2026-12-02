@@ -1102,7 +1102,6 @@ public sealed partial class MainWindow
         _path is not null ? Path.GetDirectoryName(_path) : _folder,
         _services.Localization.Language,
         OpenLinkFromPreview,
-        OpenLinkExternally,
         CopyCodeToClipboard,
         ToggleTaskFromPreview,
         _readOnly || _editor.IsReadOnly,

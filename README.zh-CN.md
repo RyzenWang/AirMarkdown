@@ -48,7 +48,7 @@ macOS、Linux、Windows arm64 的产物没有在本地构建或启动验证，�
 - 单文件 HTML 导出：内联 CSS，小图片 base64，语义化嵌套列表、脚注及回链、定义列表、alerts、标题 id、图片尺寸，无脚本。
 - 代码高亮覆盖 26 种语言，包括 YAML、TOML、Rust、Go、Java、Kotlin、Swift、PHP、Ruby、C/C++、PowerShell、diff。
 - 中英即时切换；浅色 / 深色。
-- 预览里的链接左键打开；右键会把 http/https/mailto 链接交给系统浏览器。
+- 预览里的链接左键打开：http/https/mailto 交给系统浏览器，相对路径的 Markdown 文件在应用内打开，`#锚点` 滚动到对应位置。
 - 第二次启动会把文件路径转给已运行的窗口。
 
 ## 快捷键

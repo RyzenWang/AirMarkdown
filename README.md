@@ -48,7 +48,7 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 - Single-file HTML export: inline CSS, small images as base64, semantic nested lists, footnotes with backlinks, definition lists, alerts, heading ids, image sizes, no scripts.
 - Code highlighting covers 26 languages, including YAML, TOML, Rust, Go, Java, Kotlin, Swift, PHP, Ruby, C/C++, PowerShell and diff.
 - Chinese and English at runtime; light / dark.
-- Preview links open with left-click; right-click sends http/https/mailto links to the system browser.
+- Preview links open on left-click: http/https/mailto go to the system browser, relative Markdown files open inside the app, and `#anchors` scroll.
 - A second launch forwards its file path to the running window.
 
 ## Shortcuts

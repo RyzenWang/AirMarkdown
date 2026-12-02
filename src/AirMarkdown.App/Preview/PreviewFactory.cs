@@ -887,7 +887,6 @@ public static class PreviewFactory
             context.Palette,
             runs,
             context.OnLink,
-            context.OnExternalLink,
             run => CreateInlineImage(run, context))
         {
             FontFamily = context.Palette.UiFont,

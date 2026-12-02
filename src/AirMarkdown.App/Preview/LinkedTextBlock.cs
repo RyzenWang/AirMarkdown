@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using AirMarkdown.App.Services;
 using AirMarkdown.Core.Documents;
@@ -18,7 +19,6 @@ public sealed class LinkedTextBlock : SelectableTextBlock
     private static readonly Cursor HandCursor = new(StandardCursorType.Hand);
     private readonly List<LinkRange> _links = [];
     private readonly Action<string> _onLink;
-    private readonly Action<string> _onExternalLink;
     private readonly Func<InlineRun, Control?>? _inlineImage;
     private Point _pressedPoint;
     private int _textOffset;
@@ -28,18 +28,18 @@ public sealed class LinkedTextBlock : SelectableTextBlock
         PreviewPalette palette,
         IReadOnlyList<InlineRun> runs,
         Action<string> onLink,
-        Action<string>? onExternalLink = null,
         Func<InlineRun, Control?>? inlineImage = null)
     {
         _onLink = onLink;
-        _onExternalLink = onExternalLink ?? onLink;
         _inlineImage = inlineImage;
         TextWrapping = TextWrapping.Wrap;
         Build(palette, runs);
 
         PointerMoved += OnPointerMoved;
-        PointerPressed += OnPointerPressed;
-        PointerReleased += OnPointerReleased;
+        // SelectableTextBlock marks pointer events handled while it manages selection, so
+        // these two must run even for handled events or a left-click never reaches the link.
+        AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         PointerExited += OnPointerExited;
     }
 
@@ -208,18 +208,6 @@ public sealed class LinkedTextBlock : SelectableTextBlock
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.InitialPressMouseButton == MouseButton.Right)
-        {
-            var rightLink = HitTestLink(e.GetPosition(this));
-            if (rightLink is not null)
-            {
-                e.Handled = true;
-                _onExternalLink(rightLink.Value.Url);
-            }
-
-            return;
-        }
-
         if (e.InitialPressMouseButton != MouseButton.Left)
         {
             return;
