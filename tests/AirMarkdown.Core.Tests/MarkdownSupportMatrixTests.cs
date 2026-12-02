@@ -69,7 +69,7 @@ public sealed class MarkdownSupportMatrixTests
     }
 
     [Fact]
-    public void FrontMatterIsParsedAsOrdinaryTextWithoutCrashing()
+    public void FrontMatterLeavesTheBodyHeadingIntact()
     {
         var document = Parse("---\ntitle: Test\n---\n\n# Body\n");
 
