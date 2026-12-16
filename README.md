@@ -10,17 +10,17 @@ Source and preview sit side by side. There is no WYSIWYG. Remote images referenc
 
 ![AirMarkdown dark theme](docs/images/mainwindow-dark.png)
 
-This is 0.3, an early build for daily trial. It does not try to out-feature Typora; it tries to win on startup, package size, remote-image preview and clean Markdown source.
+This is 0.3.1, an early build for daily trial. It does not try to out-feature Typora; it tries to win on startup, package size, remote-image preview and clean Markdown source.
 
 ## Run it
 
-The 0.3 release is a Windows x64 portable zip:
+The current version is 0.3.1. Its Windows x64 portable zip is:
 
 ```text
-AirMarkdown-0.3.0-win-x64.zip
+AirMarkdown-0.3.1-win-x64.zip
 ```
 
-Download it from the [v0.3 release](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.3); `SHA256SUMS.txt` sits next to it.
+0.3.1 has not been published to GitHub Releases yet; from an x64 Visual Studio Build Tools environment, build the zip locally with `pwsh packaging/scripts/pack.ps1 -Rid win-x64`, which also writes `SHA256SUMS.txt` under `artifacts/`. The latest published release is [v0.3](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.3), which ships 0.3.0.
 
 Unzip it and run `AirMarkdown.exe`. The portable build does not register file associations and does not take over `.md` files. Local validation packs only this zip; MSIX is built only for Microsoft Store submission (`store.yml`), not by the local pack script.
 
@@ -28,7 +28,7 @@ The package is unsigned. Windows SmartScreen will warn on first launch; choose â
 
 macOS, Linux and Windows arm64 builds have not been built or launched locally, so they are not in a release.
 
-## What 0.3 does
+## What 0.3.1 does
 
 - Opens `.md` / `.markdown` / `.mdown` / `.mkd` from the command line, drag and drop, a file picker, and a 10-item recent list.
 - Folder sidebar: Markdown files and subfolders only, natural order (`ch2` before `ch10`), refreshed automatically when the folder changes; `F5` forces it.
@@ -155,12 +155,12 @@ Unhandled exceptions, and exceptions observed on abandoned tasks, are appended t
 ## Known limitations
 
 - No WYSIWYG. Source and preview are separate by design.
-- No math, Mermaid or abbreviations.
+- No math or Mermaid.
   - Math and Mermaid fences render as ordinary code blocks.
-- Inline HTML is shown as text; HTML comments are hidden.
+- Inline HTML outside the supported subset (`mark`, `sub`, `sup`, `kbd`, `u`, `s` / `del`) is shown as text; HTML comments are hidden.
 - Tabs are a flat list: no split panes, no drag to reorder, no session restore beyond the last file.
 - The sidebar is fixed at 240 px; it is not draggable.
-- No PDF export, printing, cloud sync, accounts, collaboration, telemetry, crash reporting, update checks, plugins, mobile or web version.
+- No built-in PDF export (`Ctrl+P` opens the browser print view); no cloud sync, accounts, collaboration, telemetry, crash reporting, update checks, plugins, mobile or web version.
 - Remote images are downloaded over HTTPS. A GitHub raw URL is first resolved to a local checkout when the repository sits next to the document (offline mirror); otherwise it is fetched. On failure the preview keeps the URL in a placeholder. HTML export does not fetch remote images and keeps a placeholder for them.
 - No cross-block selection; select inside a block only.
 - Watching is per document and per sidebar folder, one level deep. A renamed or deleted file still needs a manual reload.

@@ -10,17 +10,17 @@
 
 ![AirMarkdown 深色界面](docs/images/mainwindow-dark.png)
 
-这是 0.3，一个可以日常试用的早期版本。它不追求替代 Typora，先把启动、体积、Markdown 源码编辑和远程图片预览做好。
+这是 0.3.1，一个可以日常试用的早期版本。它不追求替代 Typora，先把启动、体积、Markdown 源码编辑和远程图片预览做好。
 
 ## 下载与运行
 
-0.3 的发布物是 Windows x64 便携包：
+当前版本是 0.3.1，Windows x64 便携包为：
 
 ```text
-AirMarkdown-0.3.0-win-x64.zip
+AirMarkdown-0.3.1-win-x64.zip
 ```
 
-从 [v0.3 Release](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.3) 下载，旁边有 `SHA256SUMS.txt`。
+0.3.1 尚未发布到 GitHub Releases；在 x64 Visual Studio Build Tools 环境中用 `pwsh packaging/scripts/pack.ps1 -Rid win-x64` 在本地构建，脚本也会在 `artifacts/` 下生成 `SHA256SUMS.txt`。最近一次已发布的是 [v0.3 Release](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.3)，对应 0.3.0。
 
 解压后运行 `AirMarkdown.exe`。便携版不注册文件关联，也不会抢占 `.md` 的默认程序。本地验证只打这个 zip；MSIX 只在提交 Microsoft Store 时由 `store.yml` 构建，本地打包脚本不生成。
 
@@ -28,7 +28,7 @@ AirMarkdown-0.3.0-win-x64.zip
 
 macOS、Linux、Windows arm64 的产物没有在本地构建或启动验证，因此不在发布里。
 
-## 0.3 能做什么
+## 0.3.1 能做什么
 
 - 打开 `.md` / `.markdown` / `.mdown` / `.mkd`：命令行、拖放、文件选择器、最近 10 个文件。
 - 文件夹侧栏：只列 Markdown 文件和子文件夹，自然排序（`ch2` 排在 `ch10` 前）；文件夹变化自动刷新，`F5` 强制刷新。
@@ -155,12 +155,12 @@ Windows 11 26300，AMD Ryzen 9 5900X（12 核），32 GB，NativeAOT。完整方
 ## 已知限制
 
 - 不做所见即所得；源码与预览按设计分开。
-- 不做数学公式、Mermaid 或缩写。
+- 不做数学公式或 Mermaid。
   - 数学公式和 Mermaid 围栏按普通代码块渲染。
-- 内联 HTML 按文本显示；HTML 注释会隐藏。
+- 内联 HTML 只渲染 `mark`、`sub`、`sup`、`kbd`、`u`、`s` / `del` 子集，其余按文本显示；HTML 注释会隐藏。
 - 标签是扁平列表：没有分屏、不能拖动排序、除最近文件外没有会话恢复。
 - 侧栏固定 240 px，不能拖动。
-- 没有 PDF 导出、打印、云同步、账号、协作、遥测、崩溃上报、更新检查、插件、移动端或 Web 版。
+- 没有内置 PDF 导出（`Ctrl+P` 用浏览器打开打印视图）；没有云同步、账号、协作、遥测、崩溃上报、更新检查、插件、移动端或 Web 版。
 - 远程图片通过 HTTPS 下载。GitHub raw 地址如果指向文档附近的本机同名仓库，会先读本地副本（离线镜像）；否则联网获取。失败时预览保留带 URL 的占位符。HTML 导出不下载远程图片，也保留占位符。
 - 不能跨块选择，只能在块内选择。
 - 监听只覆盖当前文档和侧栏文件夹、一层深。文件被重命名或删除后仍需手动重新打开。

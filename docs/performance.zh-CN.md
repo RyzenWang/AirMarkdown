@@ -94,11 +94,11 @@
 | `AirMarkdown-0.2.0-win-x64.zip`（本机 `pack.ps1`） | 18.71 MiB |
 | `AirMarkdown-0.3.0-win-x64.zip`（GitHub Release，CI 打包） | 19.52 MiB |
 | `AirMarkdown-0.3.0-win-x64.zip`（本机 `pack.ps1`） | 18.82 MiB |
-| `AirMarkdown-0.3.1-win-x64.zip`（本机 `pack.ps1`，未发布） | 18.93 MiB |
+| `AirMarkdown-0.3.1-win-x64.zip`（本机 `pack.ps1`，未发布） | 19.67 MiB |
 
 0.3.0 用 SDK 10.0.404 发布（NativeAOT）。GitHub Release `v0.3` 上的 zip 是 20,468,459 字节，SHA-256 `6430ae7720af5a4c02dd409b8a87fc95f51c7677d7d355f1c1d5f989058a78d1`；本机 `pack.ps1` 打出来是 19,731,730 字节，SHA-256 `c9fb55b91061512a284ac481bab61418240fa0a5e39e7f24fb2d00bafd8dd9d5`，`--version` 输出 `AirMarkdown 0.3.0`。两边压缩实现不同导致体积差异；重新打包也会得到不同的 SHA（NativeAOT 产物和 zip 时间戳不是字节可复现的），大小可能相差几个字节。
 
-未发布的 0.3.1 本机包是 19,851,704 字节，SHA-256 `cfcbdbf43031421ad1dd1a945df1abc84e31d4648f3f9764d01e09b4e39f9d3c`，`--version` 输出 `AirMarkdown 0.3.1`。打开 104 块的示例文档，3 次中位数：首窗 415 ms、首屏 531 ms、解析 21.2 ms、峰值工作集 164 MB；空状态首窗 453 ms、首屏 486 ms、峰值 152 MB。空状态内存比上一版 0.3.1 包高约 20 MB，来自格式工具栏/侧栏控件和新增的 Markdig 扩展；示例文档内存仍在噪声范围内。
+未发布的 0.3.1 本机包由 `1dfd03e` 构建，大小 20,627,185 字节，SHA-256 `a6711b2b27eee9855a79b4ca3f7cebf641b2015beba83ccaa73c0f95315e1b3c`，`--version` 输出 `AirMarkdown 0.3.1`。打开 104 块的示例文档，3 次中位数：首窗 384 ms、首屏 478 ms、解析 23.4 ms、峰值工作集 163 MB；空状态首窗 378 ms、首屏 407 ms、峰值 151 MB。空状态内存与上一个本机包大致相同，首窗和首屏更快；示例文档内存的变化在噪声范围内。
 
 0.2.0 用 SDK 10.0.404 发布（NativeAOT、Speed、StripSymbols）。GitHub Release 上的 zip 是 20,353,644 字节，SHA-256 `d572016e5e1cc7c7f52a24951c7e4b7e22dfd224e1083e7349c7dc9d4a0398d0`；本机用 Windows PowerShell 的 `Compress-Archive` 打出来是 19,619,323 字节，SHA-256 `3598882d7824d6ec825e0d25a32b8acaa222a9fe6da0e2992a4750deaf25f7a7`。压缩实现不同导致体积差异，两边解压后都是同样四个文件，`--version` 都是 `AirMarkdown 0.2.0`。
 
