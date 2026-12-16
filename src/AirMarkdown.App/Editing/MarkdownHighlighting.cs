@@ -1,4 +1,4 @@
-﻿using System.Xml;
+using System.Xml;
 using AvaloniaEdit;
 using AvaloniaEdit.Highlighting;
 using AvaloniaEdit.Highlighting.Xshd;
@@ -23,11 +23,11 @@ public static class MarkdownHighlighting
 
     private static IHighlightingDefinition Build(bool isDark)
     {
-        var heading = isDark ? "#FF6B4E" : "#B23A2B";
-        var code = isDark ? "#69B3A4" : "#2E6F63";
-        var secondary = isDark ? "#ABA49A" : "#69645C";
-        var tertiary = isDark ? "#9A9288" : "#6F665A";
-        var plain = isDark ? "#F3EFE6" : "#1D232C";
+        var heading = isDark ? "#9AC1FF" : "#2457C4";
+        var code = isDark ? "#73D2E5" : "#0B6880";
+        var secondary = isDark ? "#A1B6D2" : "#5D6F87";
+        var tertiary = isDark ? "#8599B4" : "#66788E";
+        var plain = isDark ? "#E9F1FD" : "#17263B";
 
         var xml = $$"""
             <?xml version="1.0"?>

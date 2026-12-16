@@ -12,6 +12,8 @@ namespace AirMarkdown.Core.Settings;
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(Files.DraftRecord))]
+[JsonSerializable(typeof(Files.HistoryRecord))]
+[JsonSerializable(typeof(SessionTabState))]
 internal sealed partial class SettingsJsonContext : JsonSerializerContext
 {
 }

@@ -25,11 +25,41 @@ public sealed class AppSettings
     /// <summary>Share of the split view used by the editor, 0.25-0.75.</summary>
     public double SplitRatio { get; set; } = 0.5;
 
+    /// <summary>Width of the navigation sidebar in pixels.</summary>
+    public double SidebarWidth { get; set; } = 236;
+
+    public bool SidebarCollapsed { get; set; }
+
+    /// <summary>Line-height multiplier for the editor (1.2-2.0).</summary>
+    public double EditorLineHeight { get; set; } = 1.55;
+
+    public bool ShowContextToolbar { get; set; } = true;
+
+    /// <summary>Keep the caret line vertically centred in focus writing mode.</summary>
+    public bool TypewriterScroll { get; set; } = true;
+
+    /// <summary>Write the current file when the editor has been idle for a moment.</summary>
+    public bool AutoSave { get; set; }
+
+    public bool ReduceMotion { get; set; }
+
+    public bool HighContrast { get; set; }
+
+    public bool ShowReadingProgress { get; set; } = true;
+
     public string? LastFolder { get; set; }
 
     public string? LastFile { get; set; }
 
     public bool RestoreLastFile { get; set; } = true;
+
+    /// <summary>
+    /// Clean tabs remembered for the next launch. Only paths and lightweight position data are
+    /// stored; unsaved text never goes here (drafts own that).
+    /// </summary>
+    public List<SessionTabState> SessionTabs { get; set; } = [];
+
+    public string? ActiveSessionFile { get; set; }
 
     /// <summary>Newest first. Paths only; no file contents are stored here.</summary>
     public List<string> RecentFiles { get; set; } = [];
@@ -55,6 +85,11 @@ public sealed class AppSettings
 
         EditorFontSize = Math.Clamp(double.IsFinite(EditorFontSize) ? EditorFontSize : 13, 9, 36);
         SplitRatio = Math.Clamp(double.IsFinite(SplitRatio) ? SplitRatio : 0.5, 0.25, 0.75);
+        SidebarWidth = Math.Clamp(double.IsFinite(SidebarWidth) ? SidebarWidth : 236, 180, 360);
+        EditorLineHeight = Math.Clamp(
+            double.IsFinite(EditorLineHeight) ? EditorLineHeight : 1.55,
+            1.2,
+            2.0);
         WindowWidth = Math.Clamp(double.IsFinite(WindowWidth) ? WindowWidth : 1200, 640, 10000);
         WindowHeight = Math.Clamp(double.IsFinite(WindowHeight) ? WindowHeight : 800, 480, 10000);
 
@@ -83,6 +118,36 @@ public sealed class AppSettings
         }
 
         RecentFiles = recent;
+
+        var session = new List<SessionTabState>();
+        var seenSessionPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var tab in SessionTabs ?? [])
+        {
+            if (tab is null || string.IsNullOrWhiteSpace(tab.Path))
+            {
+                continue;
+            }
+
+            var path = tab.Path.Trim();
+            if (!seenSessionPaths.Add(path))
+            {
+                continue;
+            }
+
+            session.Add(new SessionTabState
+            {
+                Path = path,
+                CaretOffset = Math.Max(0, tab.CaretOffset),
+                ScrollOffset = Math.Max(0, tab.ScrollOffset)
+            });
+            if (session.Count == 20)
+            {
+                break;
+            }
+        }
+
+        SessionTabs = session;
+        ActiveSessionFile = string.IsNullOrWhiteSpace(ActiveSessionFile) ? null : ActiveSessionFile.Trim();
         return this;
     }
 
@@ -132,4 +197,14 @@ public sealed class AppSettings
         LastFolder = Path.GetFullPath(path.Trim());
         return true;
     }
+}
+
+/// <summary>One remembered tab: enough to reopen the file at the same place.</summary>
+public sealed class SessionTabState
+{
+    public string Path { get; set; } = string.Empty;
+
+    public int CaretOffset { get; set; }
+
+    public double ScrollOffset { get; set; }
 }

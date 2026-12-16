@@ -36,6 +36,18 @@ public static class HoverTip
         Hide();
     }
 
+    /// <summary>
+    /// Stops the shared hover timer and releases the controls of a closed window so a later
+    /// window (or shutdown) cannot keep pointing at stale visual-tree objects.
+    /// </summary>
+    public static void Reset()
+    {
+        Hide();
+        _layer = null;
+        _bubble = null;
+        _text = null;
+    }
+
     /// <summary>Shows <paramref name="text"/> after the usual hover delay.</summary>
     public static void Attach(Control owner, string? text)
     {

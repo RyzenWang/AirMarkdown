@@ -24,6 +24,7 @@ public sealed partial class MainWindow
     private bool _suppressOutlineSelection;
     private bool _pendingBenchmarkMark;
     private bool _isPickingFile;
+    private bool _saving;
 
     private async Task PickAndOpenFileAsync()
     {
@@ -331,6 +332,7 @@ public sealed partial class MainWindow
                 _folderEntries.Add(entry);
             }
 
+            UpdateVisibleFolderEntries();
             SelectFileInList();
             _suppressFileSelection = false;
             UpdateChrome();
@@ -354,7 +356,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        var match = _folderEntries.FirstOrDefault(entry =>
+        var match = _visibleFolderEntries.FirstOrDefault(entry =>
             !entry.IsDirectory && string.Equals(entry.FullPath, _path, StringComparison.OrdinalIgnoreCase));
         if (match is not null)
         {
@@ -370,7 +372,9 @@ public sealed partial class MainWindow
 
     private void OnFileSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_suppressFileSelection || _fileList.SelectedItem is not FolderEntry entry)
+        if (_suppressFileSelection ||
+            _fileList.SelectedItems is { Count: > 1 } ||
+            _fileList.SelectedItem is not FolderEntry entry)
         {
             return;
         }
@@ -594,9 +598,14 @@ public sealed partial class MainWindow
             }
 
             var oldPath = _path;
-            var result = await DocumentFile.SaveAsync(target, GetEditorTextSnapshot(), _encoding, _newline);
+            var savedText = GetEditorTextSnapshot();
+            _saving = true;
+            RefreshStatus();
+            var result = await DocumentFile.SaveAsync(target, savedText, _encoding, _newline);
+            _saving = false;
             if (!result.Success)
             {
+                RefreshStatus();
                 await ShowMessageAsync("L.SaveFailed", _services.Localization.T("L.SaveFailed"), result.Error);
                 return false;
             }
@@ -619,6 +628,15 @@ public sealed partial class MainWindow
             _services.Settings.RememberFile(_path);
             _services.Settings.LastFolder = Path.GetDirectoryName(_path);
             _services.SaveSettings();
+
+            try
+            {
+                await _services.History.RecordAsync(_path, savedText, _encoding, _newline);
+            }
+            catch
+            {
+                // A snapshot is a safety net; a failed write must not fail the save.
+            }
 
             if (oldPath is null || !string.Equals(Path.GetDirectoryName(oldPath), Path.GetDirectoryName(_path), StringComparison.OrdinalIgnoreCase))
             {
@@ -643,6 +661,7 @@ public sealed partial class MainWindow
         }
         finally
         {
+            _saving = false;
             _saveGate.Release();
         }
     }
@@ -1033,7 +1052,12 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (_dirty)
+        if (_saving)
+        {
+            _statusDot.Background = ThemeResources.Brush("Coral", Color.Parse("#3473F2"));
+            _statusText.Text = _services.Localization.T("L.Saving");
+        }
+        else if (_dirty)
         {
             _statusDot.Background = ThemeResources.Brush("Caution", Color.Parse("#B26B1F"));
             _statusText.Text = _services.Localization.T("L.Unsaved");
@@ -1050,8 +1074,12 @@ public sealed partial class MainWindow
         }
         else
         {
-            _statusDot.Background = ThemeResources.Brush("Teal", Color.Parse("#2E6F63"));
-            _statusText.Text = _services.Localization.T("L.Saved");
+            _statusDot.Background = ThemeResources.Brush("Teal", Color.Parse("#0B8AA4"));
+            _statusText.Text = _lastWriteUtc == default
+                ? _services.Localization.T("L.Saved")
+                : _services.Localization.Format(
+                    "L.SavedAt",
+                    _lastWriteUtc.ToLocalTime().ToString("HH:mm"));
         }
 
         _pathText.Text = _path ?? _folder ?? _services.Localization.T("L.NoDocument");

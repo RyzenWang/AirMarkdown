@@ -17,14 +17,21 @@ public sealed class AppServices : IDisposable
     private bool _settingsSaveRunning;
     private Task _settingsSaveTask = Task.CompletedTask;
 
-    public AppServices(string? settingsDirectory = null, string? draftsDirectory = null)
+    public AppServices(
+        string? settingsDirectory = null,
+        string? draftsDirectory = null,
+        string? historyDirectory = null)
     {
         SettingsStore = new SettingsStore(settingsDirectory);
         Settings = SettingsStore.Load();
         Localization = new LocalizationService();
         Localization.Apply(Settings.Language);
         Theme = new ThemeService(Settings.Theme);
+        Theme.SetHighContrast(Settings.HighContrast);
         Drafts = new DraftStore(draftsDirectory);
+        History = new LocalHistory(
+            historyDirectory ??
+            (draftsDirectory is not null ? Path.Combine(draftsDirectory, "history") : null));
         Parser = new MarkdownParser();
         Benchmark = new BenchmarkRecorder();
         RemoteImages = new RemoteImageLoader();
@@ -40,6 +47,8 @@ public sealed class AppServices : IDisposable
     public ThemeService Theme { get; }
 
     public DraftStore Drafts { get; }
+
+    public LocalHistory History { get; }
 
     public MarkdownParser Parser { get; }
 
@@ -159,6 +168,20 @@ public sealed class AppServices : IDisposable
         {
             // A theme change must never take the editor down.
             CrashLog.Write("set-theme", exception);
+        }
+    }
+
+    public void SetHighContrast(bool enabled)
+    {
+        try
+        {
+            Settings.HighContrast = enabled;
+            Theme.SetHighContrast(enabled);
+            SaveSettings();
+        }
+        catch (Exception exception)
+        {
+            CrashLog.Write("set-high-contrast", exception);
         }
     }
 

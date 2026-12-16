@@ -665,6 +665,7 @@ public static class PreviewFactory
         host.Children.Add(loading);
         host.Children.Add(image);
         AttachImageLink(host, block.ImageLink, context);
+        AttachImageZoom(host, image, context, allowSingleClick: string.IsNullOrWhiteSpace(block.ImageLink));
 
         var panel = new StackPanel { Spacing = 6 };
         panel.Children.Add(host);
@@ -764,6 +765,7 @@ public static class PreviewFactory
         host.Children.Add(placeholder);
         host.Children.Add(image);
         AttachImageLink(host, block.ImageLink, context);
+        AttachImageZoom(host, image, context, allowSingleClick: string.IsNullOrWhiteSpace(block.ImageLink));
 
         var panel = new StackPanel { Spacing = 6 };
         panel.Children.Add(host);
@@ -1095,6 +1097,36 @@ public static class PreviewFactory
             }
         };
         HoverTip.Attach(control, link);
+    }
+
+    private static void AttachImageZoom(Control control, Image image, PreviewContext context, bool allowSingleClick)
+    {
+        if (context.OnImageZoom is null)
+        {
+            return;
+        }
+
+        if (allowSingleClick)
+        {
+            control.PointerReleased += (_, e) =>
+            {
+                if (e.InitialPressMouseButton == MouseButton.Left && image.Source is { } source)
+                {
+                    context.OnImageZoom(source);
+                }
+            };
+            control.Cursor = new Cursor(StandardCursorType.Hand);
+        }
+        else
+        {
+            control.DoubleTapped += (_, _) =>
+            {
+                if (image.Source is { } source)
+                {
+                    context.OnImageZoom(source);
+                }
+            };
+        }
     }
 
     private static bool IsRemote(string? url) =>

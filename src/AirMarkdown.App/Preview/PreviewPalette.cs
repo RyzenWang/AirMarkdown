@@ -46,7 +46,8 @@ public sealed record PreviewContext(
     Action<MarkdownBlock> OnEditFrontMatter,
     bool ReadOnly,
     RemoteImageLoader RemoteImages,
-    LocalImageLoader LocalImages)
+    LocalImageLoader LocalImages,
+    Action<IImage>? OnImageZoom = null)
 {
     public string HtmlHint => Language == "zh-CN"
         ? "内联 HTML 未渲染，按文本显示。"

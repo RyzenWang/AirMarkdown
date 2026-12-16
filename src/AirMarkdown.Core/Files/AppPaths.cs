@@ -13,6 +13,8 @@ public static class AppPaths
 
     public static string DraftsDirectory { get; } = ResolveDraftsDirectory();
 
+    public static string HistoryDirectory { get; } = ResolveHistoryDirectory();
+
     public static string SettingsFile => Path.Combine(SettingsDirectory, "settings.json");
 
     public static string DefaultLanguage
@@ -91,6 +93,39 @@ public static class AppPaths
         }
 
         return Path.Combine(local, "AirMarkdown", "drafts");
+    }
+
+    private static string ResolveHistoryDirectory()
+    {
+        var overridden = Environment.GetEnvironmentVariable("AIRMARKDOWN_HISTORY_DIR");
+        if (!string.IsNullOrWhiteSpace(overridden))
+        {
+            return Path.GetFullPath(overridden);
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            return Path.Combine(HomeDirectory(), "Library", "Application Support", "AirMarkdown", "history");
+        }
+
+        if (OperatingSystem.IsLinux())
+        {
+            var cache = Environment.GetEnvironmentVariable("XDG_CACHE_HOME");
+            if (string.IsNullOrWhiteSpace(cache))
+            {
+                cache = Path.Combine(HomeDirectory(), ".cache");
+            }
+
+            return Path.Combine(Path.GetFullPath(cache), "airmarkdown", "history");
+        }
+
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (string.IsNullOrWhiteSpace(local))
+        {
+            local = Path.Combine(HomeDirectory(), "AppData", "Local");
+        }
+
+        return Path.Combine(local, "AirMarkdown", "history");
     }
 
     private static string HomeDirectory() =>

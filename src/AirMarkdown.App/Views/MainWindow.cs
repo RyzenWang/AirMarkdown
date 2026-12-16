@@ -32,6 +32,7 @@ public sealed partial class MainWindow : Window
     private readonly DispatcherTimer _draftTimer;
     private readonly DispatcherTimer _statusTimer;
     private readonly DispatcherTimer _statsTimer;
+    private readonly DispatcherTimer _autoSaveTimer;
 
     private CancellationTokenSource? _parseCancellation;
     private CancellationTokenSource? _folderCancellation;
@@ -91,6 +92,8 @@ public sealed partial class MainWindow : Window
         _statusTimer.Tick += OnStatusTimerTick;
         _statsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
         _statsTimer.Tick += OnStatsTimerTick;
+        _autoSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1600) };
+        _autoSaveTimer.Tick += OnAutoSaveTimerTick;
 
         StartupTrace.Mark("window-ctor");
         ConfigureWindowChrome();
@@ -132,6 +135,10 @@ public sealed partial class MainWindow : Window
 
         _draftTimer.Start();
         _statsTimer.Start();
+        if (_services.Settings.AutoSave)
+        {
+            _autoSaveTimer.Start();
+        }
     }
 
     private void OnOpened(object? sender, EventArgs e)
@@ -174,15 +181,22 @@ public sealed partial class MainWindow : Window
                     await ShowMessageAsync("L.OpenFailed", _services.Localization.Format("L.FileMissing", target));
                 }
             }
-            else if (_services.Settings.RestoreLastFile &&
-                     _services.Settings.LastFile is { } lastFile &&
-                     File.Exists(lastFile))
+            else
             {
-                await OpenFileAsync(lastFile, checkUnsaved: false);
-            }
-            else if (_services.Settings.LastFolder is { } lastFolder && Directory.Exists(lastFolder))
-            {
-                await OpenFolderAsync(lastFolder);
+                var restored = _services.Settings.RestoreLastFile && await RestoreSessionAsync();
+                if (!restored &&
+                    _services.Settings.RestoreLastFile &&
+                    _services.Settings.LastFile is { } lastFile &&
+                    File.Exists(lastFile))
+                {
+                    await OpenFileAsync(lastFile, checkUnsaved: false);
+                }
+                else if (!restored &&
+                         _services.Settings.LastFolder is { } lastFolder &&
+                         Directory.Exists(lastFolder))
+                {
+                    await OpenFolderAsync(lastFolder);
+                }
             }
 
             await OfferDraftRecoveryAsync();
@@ -330,6 +344,7 @@ public sealed partial class MainWindow : Window
         }
 
         _services.Settings.SplitRatio = _splitRatio;
+        PersistSession();
         _services.SaveSettings();
     }
 
@@ -400,6 +415,42 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void OnAutoSaveTimerTick(object? sender, EventArgs e)
+    {
+        _autoSaveTimer.Stop();
+        if (!_services.Settings.AutoSave ||
+            !_dirty ||
+            _path is null ||
+            _readOnly ||
+            _tooLarge ||
+            _saving ||
+            _loadingDocument)
+        {
+            return;
+        }
+
+        if (HasFileChangedOnDisk())
+        {
+            // Never overwrite a file that changed outside the editor silently.
+            return;
+        }
+
+        _ = AutoSaveAsync();
+    }
+
+    private async Task AutoSaveAsync()
+    {
+        if (!await SaveAsync(saveAs: false))
+        {
+            return;
+        }
+
+        if (_services.Settings.AutoSave)
+        {
+            SetStatusMessage(_services.Localization.T("L.AutoSaved"), success: true);
+        }
+    }
+
     private void OnStatusTimerTick(object? sender, EventArgs e)
     {
         _statusTimer.Stop();
@@ -418,9 +469,15 @@ public sealed partial class MainWindow : Window
         _editor.ShowLineNumbers = _services.Settings.ShowLineNumbers;
         ApplyWordWrap();
         _editor.FontSize = _services.Settings.EditorFontSize;
+        _editor.Options.LineHeightFactor = _services.Settings.EditorLineHeight;
         if (_preeditText is not null)
         {
             _preeditText.FontSize = _services.Settings.EditorFontSize;
+        }
+
+        if (_readingProgressText is not null)
+        {
+            _readingProgressText.IsVisible = _services.Settings.ShowReadingProgress;
         }
 
         ApplyEditorTheme();
@@ -443,6 +500,11 @@ public sealed partial class MainWindow : Window
     private void ApplyEditorTheme()
     {
         MarkdownHighlighting.Apply(_editor, _services.Theme.IsDark);
+        if (_paragraphRenderer is not null)
+        {
+            _paragraphRenderer.Background = ThemeResources.Brush("CoralSoft", Color.Parse("#E7F0FF"));
+        }
+
         var ink = ThemeResources.Brush("Ink", Color.Parse("#1D232C"));
         _editor.Foreground = ink;
         _editor.TextArea.Foreground = ink;
@@ -459,17 +521,11 @@ public sealed partial class MainWindow : Window
         var name = _path is null ? localization.T("L.Untitled") : Path.GetFileName(_path);
         var dirtyMark = _dirty ? " •" : string.Empty;
         Title = $"{name}{dirtyMark} — AirMarkdown";
-        _fileNameText.Text = name;
-        _fileNameText.FontWeight = _dirty ? FontWeight.SemiBold : FontWeight.Medium;
-        _dirtyDot.IsVisible = _dirty;
-        HoverTip.Attach(_fileNameText, _path ?? localization.T("L.Untitled"));
-
         _folderNameText.Text = _folder is null
             ? localization.T("L.NoFolder")
             : Path.GetFileName(_folder) is { Length: > 0 } folderName ? folderName : _folder;
         HoverTip.Attach(_folderNameText, _folder ?? localization.T("L.NoFolder"));
-
-        _languageButton.Content = localization.Language == LocalizationService.ChineseSimplified ? "EN" : "中";
+        _folderPathText.Text = _folder ?? string.Empty;
 
         UpdateSegmentStates();
 
@@ -480,30 +536,25 @@ public sealed partial class MainWindow : Window
             _ => localization.T("L.Split")
         };
 
-        UpdateEmptyState();
+        UpdateEditorVisibility();
+        RefreshStartRecentPanel();
         UpdateStatusMessage();
         RefreshStatus();
         UpdateOutline();
         UpdateTabStrip();
-    }
-
-    private void UpdateEmptyState()
-    {
-        var hasDocument = _path is not null || _editor.Document.TextLength > 0;
-        _emptyState.IsVisible = !hasDocument;
-        _editor.IsVisible = hasDocument;
-        _previewEmpty.IsVisible = !hasDocument || _blocks.Count == 0;
+        Dispatcher.UIThread.Post(UpdateReadingProgress, DispatcherPriority.Loaded);
     }
 
     private void UpdateEditorVisibility()
     {
         var visible = _path is not null || _editor.Document.TextLength > 0;
+        _mainCard.IsVisible = visible;
         _emptyState.IsVisible = !visible;
         _editor.IsVisible = visible;
         if (_fileListHost.Tag is TextBlock folderHint)
         {
             folderHint.Text = _services.Localization.T("L.FolderEmpty");
-            folderHint.IsVisible = _folder is not null && _folderEntries.Count == 0;
+            folderHint.IsVisible = _folder is not null && _visibleFolderEntries.Count == 0;
         }
     }
 
@@ -515,25 +566,20 @@ public sealed partial class MainWindow : Window
         }
 
         var width = Bounds.Width > 0 ? Bounds.Width : Width;
-        var narrow = width < 980;
         var compact = width < 820;
-        if (!_focusMode)
-        {
-            var sidebarWidth = compact ? 200 : narrow ? 220 : 240;
-            _sidebar.Width = sidebarWidth;
-            _bodyGrid.ColumnDefinitions[0].Width = new GridLength(sidebarWidth);
-        }
+        ApplySidebarLayout();
 
-        _titleCenter.IsVisible = width >= 1080;
-        _fileNameText.MaxWidth = Math.Clamp(width - 960, 120, 380);
+        _commandTrigger.IsVisible = width >= 1080;
         _pathText.MaxWidth = width < 820 ? 180 : 460;
         _wordsText.IsVisible = !compact;
         _charsText.IsVisible = !compact;
         _encodingText.IsVisible = !compact;
         _newlineText.IsVisible = !compact;
-        _githubButton.IsVisible = width >= 840;
-        _aboutButton.IsVisible = width >= 980;
         _exportButton.IsVisible = width >= 780;
+        if (_readingProgressText is not null)
+        {
+            _readingProgressText.IsVisible = _services.Settings.ShowReadingProgress && width >= 900;
+        }
     }
 
     private void ConfigureDragAndDrop()

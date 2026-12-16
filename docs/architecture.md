@@ -2,7 +2,7 @@
 
 **English** | [中文](architecture.zh-CN.md)
 
-AirMarkdown 0.3.1 has a small goal: open a folder, write one `.md`, save it back where it was. Every design decision serves that path rather than building a Markdown IDE.
+AirMarkdown 0.4.0 has a small goal: open a folder, write one `.md`, save it back where it was. Every design decision serves that path rather than building a Markdown IDE.
 
 ## Layering
 

@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using AvaloniaEdit.Document;
 using AirMarkdown.App.Services;
 using AirMarkdown.Core.Files;
@@ -46,6 +48,11 @@ public sealed partial class MainWindow
     private readonly List<DocumentTab> _tabs = [];
     private DocumentTab? _activeTab;
     private StackPanel? _tabStrip;
+    private DocumentTab? _tabDragTab;
+    private IPointer? _tabDragPointer;
+    private Point _tabDragStart;
+    private bool _tabDragging;
+    private bool _suppressNextTabClick;
 
     internal int TabCountForTest => _tabs.Count;
 
@@ -208,6 +215,16 @@ public sealed partial class MainWindow
         _editor.Focus();
     }
 
+    private async Task CloseOtherTabsAsync(DocumentTab keep)
+    {
+        foreach (var tab in _tabs.Where(tab => !ReferenceEquals(tab, keep)).ToArray())
+        {
+            await CloseTabAsync(tab);
+        }
+
+        await ActivateTabAsync(keep);
+    }
+
     private async Task CycleTabAsync(int delta)
     {
         if (_tabs.Count < 2 || _activeTab is null)
@@ -234,23 +251,27 @@ public sealed partial class MainWindow
             VerticalAlignment = VerticalAlignment.Center
         };
 
+        _tabStrip.AddHandler(PointerPressedEvent, OnTabStripPointerPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        _tabStrip.AddHandler(PointerMovedEvent, OnTabStripPointerMoved, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        _tabStrip.AddHandler(PointerReleasedEvent, OnTabStripPointerReleased, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+
         var scroller = new ScrollViewer
         {
             Content = _tabStrip,
-            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
 
         var host = new Border
         {
-            Height = 34,
-            Padding = new Thickness(10, 0, 10, 0),
-            Background = ThemeResources.Brush("SurfaceAlt", Color.Parse("#F6F2EB")),
-            BorderBrush = ThemeResources.Brush("Border", Color.Parse("#E0D9CD")),
-            BorderThickness = new Thickness(0, 0, 0, 1),
+            Height = 40,
+            Padding = new Thickness(14, 0, 14, 0),
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
             Child = scroller
         };
         host.Classes.Add("tabstrip");
+        _tabStripHost = host;
         return host;
     }
 
@@ -270,6 +291,13 @@ public sealed partial class MainWindow
         }
 
         strip.Children.Add(BuildNewTabButton());
+        UpdateTabOverflow();
+    }
+
+    private void UpdateTabOverflow()
+    {
+        // The strip lives in a horizontal ScrollViewer, so any overflow stays reachable
+        // with the wheel or the tab keys. This hook is intentionally kept small.
     }
 
     private Control BuildTabButton(DocumentTab tab)
@@ -279,59 +307,96 @@ public sealed partial class MainWindow
             ? _services.Localization.T("L.Untitled")
             : Path.GetFileName(tab.Path);
 
+        var content = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"),
+            ColumnSpacing = 5,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        var icon = CreateIcon("IconDocument", 13, active ? "Coral" : "InkTertiary");
+        content.Children.Add(icon);
+
         var label = new TextBlock
         {
-            Text = tab.Dirty ? "• " + title : title,
+            Text = title,
             FontSize = 12.5,
             MaxWidth = 180,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center,
-            Foreground = ThemeResources.Brush(
-                active ? "Ink" : "InkSecondary",
-                Color.Parse(active ? "#1D232C" : "#69645C"))
+            VerticalAlignment = VerticalAlignment.Center
         };
+        ThemeResources.SetDynamic(label, TextBlock.ForegroundProperty, active ? "Ink" : "InkSecondary");
+        Grid.SetColumn(label, 1);
+        content.Children.Add(label);
 
+        var dirty = new Border
+        {
+            Width = 5,
+            Height = 5,
+            CornerRadius = new CornerRadius(3),
+            Background = ThemeResources.Brush("Coral", Color.Parse("#3473F2")),
+            IsVisible = tab.Dirty,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(dirty, 2);
+        content.Children.Add(dirty);
+
+        var closeLabel = new TextBlock
+        {
+            Text = "×",
+            FontSize = 13,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        ThemeResources.SetDynamic(closeLabel, TextBlock.ForegroundProperty, "InkTertiary");
         var close = new Button
         {
-            Content = "×",
-            FontSize = 13,
+            Content = closeLabel,
             Width = 18,
             Height = 18,
             Padding = new Thickness(0),
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
-            Foreground = ThemeResources.Brush("InkTertiary", Color.Parse("#6F665A")),
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(4, 0, 0, 0)
+            CornerRadius = new CornerRadius(5),
+            VerticalAlignment = VerticalAlignment.Center
         };
-        HoverTip.Attach(close, _services.Localization.T("L.Close"));
+        close.Classes.Add("icon");
+        HoverTip.Attach(close, _services.Localization.T("L.CloseTab"));
         close.Click += async (_, e) =>
         {
             e.Handled = true;
             await CloseTabAsync(tab);
         };
-
-        var content = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        content.Children.Add(label);
+        Grid.SetColumn(close, 3);
         content.Children.Add(close);
 
         var button = new Button
         {
             Content = content,
-            Height = 26,
-            Padding = new Thickness(10, 0, 6, 0),
-            Background = ThemeResources.Brush(
-                active ? "Surface" : "SurfaceAlt",
-                Color.Parse(active ? "#FBFAF7" : "#F6F2EB")),
+            Tag = tab,
+            Height = 30,
+            Padding = new Thickness(9, 0, 6, 0),
+            Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(7)
+            CornerRadius = new CornerRadius(9),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch
         };
+        button.Classes.Add("tabButton");
+        if (active)
+        {
+            button.Classes.Add("active");
+        }
+
         HoverTip.Attach(button, tab.Path ?? title);
-        button.Click += async (_, _) => await ActivateTabAsync(tab);
+        button.Click += async (_, _) =>
+        {
+            if (_suppressNextTabClick)
+            {
+                _suppressNextTabClick = false;
+                return;
+            }
+
+            await ActivateTabAsync(tab);
+        };
         return button;
     }
 
@@ -345,10 +410,158 @@ public sealed partial class MainWindow
             Padding = new Thickness(0),
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
-            Foreground = ThemeResources.Brush("InkSecondary", Color.Parse("#69645C"))
+            CornerRadius = new CornerRadius(8),
+            Foreground = ThemeResources.Brush("InkSecondary", Color.Parse("#5D6F87"))
         };
         HoverTip.Attach(button, _services.Localization.T("L.NewTab"));
         button.Click += async (_, _) => await NewTabAsync();
         return button;
+    }
+
+    private void OnTabStripPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source is not Visual source ||
+            FindTabButton(source) is not { Tag: DocumentTab tab } button)
+        {
+            return;
+        }
+
+        var point = e.GetCurrentPoint(button);
+        if (point.Properties.IsRightButtonPressed)
+        {
+            e.Handled = true;
+            ShowTabContextMenu(button, tab);
+            return;
+        }
+
+        if (point.Properties.IsMiddleButtonPressed)
+        {
+            e.Handled = true;
+            _ = CloseTabAsync(tab);
+            return;
+        }
+
+        if (!point.Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        _suppressNextTabClick = false;
+        _tabDragTab = tab;
+        _tabDragPointer = e.Pointer;
+        _tabDragStart = e.GetPosition(_tabStrip);
+        _tabDragging = false;
+    }
+
+    private void OnTabStripPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_tabDragTab is null || _tabStrip is null)
+        {
+            return;
+        }
+
+        if (!e.GetCurrentPoint(_tabStrip).Properties.IsLeftButtonPressed)
+        {
+            ResetTabDrag();
+            return;
+        }
+
+        var position = e.GetPosition(_tabStrip);
+        if (!_tabDragging)
+        {
+            if (Math.Abs(position.X - _tabDragStart.X) < 6)
+            {
+                return;
+            }
+
+            _tabDragging = true;
+            e.Pointer.Capture(_tabStrip);
+        }
+
+        e.Handled = true;
+        var from = _tabs.IndexOf(_tabDragTab);
+        if (from < 0)
+        {
+            return;
+        }
+
+        var target = from;
+        for (var i = 0; i < _tabStrip.Children.Count; i++)
+        {
+            if (_tabStrip.Children[i] is not Button { Tag: DocumentTab } candidate ||
+                ReferenceEquals(candidate, _tabDragTab))
+            {
+                continue;
+            }
+
+            var bounds = candidate.Bounds;
+            if (bounds.Width <= 0)
+            {
+                continue;
+            }
+
+            var center = bounds.X + bounds.Width / 2;
+            if (i < from && position.X < center)
+            {
+                target = Math.Min(target, i);
+            }
+            else if (i > from && position.X > center)
+            {
+                target = Math.Max(target, i);
+            }
+        }
+
+        if (target != from)
+        {
+            _tabs.RemoveAt(from);
+            _tabs.Insert(target, _tabDragTab);
+            UpdateTabStrip();
+        }
+    }
+
+    private void OnTabStripPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_tabDragTab is null || !_tabDragging)
+        {
+            ResetTabDrag();
+            return;
+        }
+
+        e.Handled = true;
+        _suppressNextTabClick = true;
+        ResetTabDrag();
+    }
+
+    private void ResetTabDrag()
+    {
+        if (_tabDragging && _tabDragPointer is not null)
+        {
+            _tabDragPointer.Capture(null);
+        }
+
+        _tabDragging = false;
+        _tabDragTab = null;
+        _tabDragPointer = null;
+    }
+
+    private Button? FindTabButton(Visual source)
+    {
+        if (source is Button { Tag: DocumentTab } direct)
+        {
+            return direct;
+        }
+
+        return source.GetVisualAncestors().OfType<Button>()
+            .FirstOrDefault(candidate => candidate.Tag is DocumentTab);
+    }
+
+    private void ShowTabContextMenu(Button button, DocumentTab tab)
+    {
+        var loc = _services.Localization;
+        ShowMenu(button, new List<MenuEntry>
+        {
+            new(loc.T("L.CloseTab"), () => _ = CloseTabAsync(tab), "Ctrl+W"),
+            new(loc.T("L.CloseOthers"), () => _ = CloseOtherTabsAsync(tab))
+        });
     }
 }

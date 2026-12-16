@@ -36,7 +36,7 @@
   <Style Selector="Window">
     <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
     <Setter Property="FontSize" Value="15" />
-    <Setter Property="Background" Value="{DynamicResource Paper}" />
+    <Setter Property="Background" Value="{DynamicResource AppBackground}" />
     <Setter Property="Foreground" Value="{DynamicResource Ink}" />
   </Style>
 
@@ -77,23 +77,22 @@
   </Style>
 
   <Style Selector="Border.titlebar">
-    <Setter Property="Height" Value="44" />
-    <Setter Property="Background" Value="{DynamicResource Paper}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Height" Value="54" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
 
   <Style Selector="Border.sidebar">
-    <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
-    <Setter Property="BorderThickness" Value="0,0,1,0" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="16" />
   </Style>
 
   <Style Selector="Border.statusbar">
-    <Setter Property="Height" Value="28" />
-    <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
 
   <Style Selector="Border.editorHost">
@@ -108,7 +107,69 @@
     <Setter Property="Background" Value="{DynamicResource Surface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="CornerRadius" Value="16" />
+  </Style>
+
+  <Style Selector="Border.mainCard">
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+
+  <Style Selector="Button.commandTrigger">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="11,0,8,0" />
+    <Setter Property="MinWidth" Value="310" />
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="Foreground" Value="{DynamicResource InkSecondary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="11" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.commandTrigger:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderStrong}" />
+  </Style>
+
+  <Style Selector="Button.tabButton">
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Padding" Value="9,0,6,0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource InkSecondary}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.tabButton:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+  </Style>
+
+  <Style Selector="Button.tabButton.active">
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <Style Selector="Button.tabButton.active:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+  </Style>
+
+  <Style Selector="Button.menuItem:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+  </Style>
+
+  <Style Selector="Button.menuItem:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SurfacePressed}" />
   </Style>
 
   <Style Selector="Button.icon">
@@ -288,8 +349,14 @@
   </Style>
 
   <Style Selector="ListBox.sidebar ListBoxItem:selected /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="Background" Value="{DynamicResource CoralSoft}" />
     <Setter Property="TextElement.Foreground" Value="{DynamicResource Ink}" />
+  </Style>
+
+  <Style Selector="ListBox.sidebar ListBoxItem.dropTarget /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CoralSoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Coral}" />
+    <Setter Property="BorderThickness" Value="1" />
   </Style>
 
   <Style Selector="ListBox.preview">

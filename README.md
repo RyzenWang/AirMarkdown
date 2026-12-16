@@ -10,17 +10,17 @@ Source and preview sit side by side. There is no WYSIWYG. Remote images referenc
 
 ![AirMarkdown dark theme](docs/images/mainwindow-dark.png)
 
-This is 0.3.1, an early build for daily trial. It does not try to out-feature Typora; it tries to win on startup, package size, remote-image preview and clean Markdown source.
+This is 0.4.0, an early build for daily trial. It does not try to out-feature Typora; it tries to win on startup, package size, remote-image preview and clean Markdown source.
 
 ## Run it
 
-The current version is 0.3.1. Its Windows x64 portable zip is:
+The current version is 0.4.0. Its Windows x64 portable zip is:
 
 ```text
-AirMarkdown-0.3.1-win-x64.zip
+AirMarkdown-0.4.0-win-x64.zip
 ```
 
-0.3.1 has not been published to GitHub Releases yet; from an x64 Visual Studio Build Tools environment, build the zip locally with `pwsh packaging/scripts/pack.ps1 -Rid win-x64`, which also writes `SHA256SUMS.txt` under `artifacts/`. The latest published release is [v0.3](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.3), which ships 0.3.0.
+0.4.0 is tagged `v0.4`; from an x64 Visual Studio Build Tools environment, build the zip locally with `pwsh packaging/scripts/pack.ps1 -Rid win-x64`, which also writes `SHA256SUMS.txt` under `artifacts/`. The latest GitHub Release is [v0.3](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.3), which ships 0.3.0.
 
 Unzip it and run `AirMarkdown.exe`. The portable build does not register file associations and does not take over `.md` files. Local validation packs only this zip; MSIX is built only for Microsoft Store submission (`store.yml`), not by the local pack script.
 
@@ -28,7 +28,7 @@ The package is unsigned. Windows SmartScreen will warn on first launch; choose �
 
 macOS, Linux and Windows arm64 builds have not been built or launched locally, so they are not in a release.
 
-## What 0.3.1 does
+## What 0.4.0 does
 
 - Opens `.md` / `.markdown` / `.mdown` / `.mkd` from the command line, drag and drop, a file picker, and a 10-item recent list.
 - Folder sidebar: Markdown files and subfolders only, natural order (`ch2` before `ch10`), refreshed automatically when the folder changes; `F5` forces it.
@@ -57,6 +57,16 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 - Chinese and English at runtime; light / dark.
 - Preview links open on left-click: http/https/mailto go to the system browser, relative Markdown files open inside the app, other relative files go to the system application, and `#anchors` scroll.
 - A second launch forwards its file path to the running window.
+- Clear Air visual refresh: blue gradient accents, floating sidebar and main cards, a centred command trigger, and quieter hierarchy throughout.
+- Command palette (`Ctrl+Shift+P`) covers files, recent files and commands; folder search (`Ctrl+Shift+F`) shows matches across Markdown files and jumps to the line.
+- Sidebar tabs for Files / Outline / Recent / Search: collapse or drag it wider, filter files, create/rename/delete files and folders, and drag a file onto a folder to move it.
+- The format bar is grouped into paragraph style, text and insert menus; selecting text shows a compact format toolbar; typing `/` at the start of a line opens the insert menu.
+- Find bar supports match case, whole word, regular expressions, selection-only scope, replace, replace all and match counts.
+- Tabs can be dragged to reorder, closed with the middle mouse button or via “close others”; the next launch restores open tabs with their caret and scroll positions.
+- Focus writing (`F11`) hides chrome, centres the caret and highlights the current paragraph; `Esc` exits. Reading progress appears in the preview header, images click to zoom, and code blocks already copy with one click.
+- Local history keeps up to 20 saved snapshots per file for restoring a previous version; auto-save is optional; the status chip shows the saved time.
+- Settings is grouped into cards: theme, language, high contrast, reduced motion, font size and line height with a live sample, autosave, session restore, context toolbar, reading progress and export options.
+- The start page combines drag/drop, open actions, recent files and shortcut hints.
 
 ## Shortcuts
 
@@ -68,6 +78,9 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 | `Ctrl+S` / `Ctrl+Shift+S` | Save / save as |
 | `Ctrl+W` | Close tab |
 | `Ctrl+F` / `Ctrl+H` | Find / replace |
+| `Ctrl+Shift+F` | Search in folder |
+| `Ctrl+Shift+P` | Command palette |
+| `Ctrl+P` | Print / PDF view in the browser |
 | `F3` / `Shift+F3` | Next / previous match |
 | `Ctrl+E` | Edit, split, preview |
 | `Ctrl+B` / `Ctrl+I` | Bold / italic |
@@ -158,8 +171,8 @@ Unhandled exceptions, and exceptions observed on abandoned tasks, are appended t
 - No math or Mermaid.
   - Math and Mermaid fences render as ordinary code blocks.
 - Inline HTML outside the supported subset (`mark`, `sub`, `sup`, `kbd`, `u`, `s` / `del`) is shown as text; HTML comments are hidden.
-- Tabs are a flat list: no split panes, no drag to reorder, no session restore beyond the last file.
-- The sidebar is fixed at 240 px; it is not draggable.
+- Tabs are a flat list: no split panes; tabs can be reordered by dragging and the last session is restored.
+- The sidebar can be collapsed and resized, but cannot be docked to the right.
 - No built-in PDF export (`Ctrl+P` opens the browser print view); no cloud sync, accounts, collaboration, telemetry, crash reporting, update checks, plugins, mobile or web version.
 - Remote images are downloaded over HTTPS. A GitHub raw URL is first resolved to a local checkout when the repository sits next to the document (offline mirror); otherwise it is fetched. On failure the preview keeps the URL in a placeholder. HTML export does not fetch remote images and keeps a placeholder for them.
 - No cross-block selection; select inside a block only.
@@ -169,7 +182,7 @@ Unhandled exceptions, and exceptions observed on abandoned tasks, are appended t
 - The IME preedit client and underline overlay are implemented; the full six-item manual IME matrix (Windows / Linux / macOS) has not been run. Please include platform, IME and steps in a report.
 - The portable Windows build is unsigned and has no file associations.
 - Local images may use relative paths, absolute paths or `file://`; `http/https` images are downloaded.
-- No separate high-contrast theme; light and dark only.
+- High contrast is an option layered over light and dark, not a separate palette.
 
 ## Data and privacy
 

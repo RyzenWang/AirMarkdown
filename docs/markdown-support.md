@@ -124,9 +124,9 @@ Pressing Enter in a list item continues the same marker; pressing Enter on an em
 
 ## Changes in 0.3
 
-## 0.3.1 changes
+## 0.4.0 changes
 
-0.3.1 adds the format bar, sidebar file creation/rename/delete (`F2` / `Delete`), key/value front matter editing, automatic table-of-contents refresh, image titles as captions, the inline HTML subset, automatic opening of non-Markdown relative links, table editing and grid tables, HTML paste conversion, heading `{#id .class}`, smart punctuation, browser print/PDF and the embed-all-images export option, and light/dark-only theme switching.
+0.4.0 adds the format bar, sidebar file creation/rename/delete (`F2` / `Delete`), key/value front matter editing, automatic table-of-contents refresh, image titles as captions, the inline HTML subset, automatic opening of non-Markdown relative links, table editing and grid tables, HTML paste conversion, heading `{#id .class}`, smart punctuation, browser print/PDF and the embed-all-images export option, and light/dark-only theme switching.
 
 0.3 rolled all the work since v0.2 into one release: front matter, footnotes (multi-paragraph/list fidelity + backlinks), definition lists (nested blocks), GitHub alerts, heading anchors and table of contents (updatable), copying heading anchors, images inside paragraphs, absolute path / `file://` images, image size and alignment (pixels/percentage), link-wrapped images, inline superscript/subscript/highlight/insert, Emoji shortcodes, task checkbox clicking and keyboard operation, hidden HTML comments, `<br>` in table cells, semantic nested list export, editing commands, dragged images, list continuation, and 26 code-highlighting languages.
 

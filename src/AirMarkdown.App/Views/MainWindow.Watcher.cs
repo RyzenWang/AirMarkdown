@@ -1,4 +1,7 @@
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
+using AirMarkdown.App.Services;
 using AirMarkdown.Core.Files;
 
 namespace AirMarkdown.App.Views;
@@ -91,7 +94,57 @@ public sealed partial class MainWindow
 
     protected override void OnClosed(EventArgs e)
     {
+        _previewDebounce.Stop();
+        _draftTimer.Stop();
+        _statusTimer.Stop();
+        _statsTimer.Stop();
+        _autoSaveTimer.Stop();
+        _folderSearchDebounce.Stop();
+        _scrollSyncTimer.Stop();
+        _parseCancellation?.Cancel();
+        _folderCancellation?.Cancel();
+        HoverTip.Reset();
+
+        var palette = _commandPalette;
+        _commandPalette = null;
+        try
+        {
+            palette?.Close();
+        }
+        catch
+        {
+            // The owned palette may already have been closed as part of tearing down its owner.
+        }
+
         _fileWatcher.Dispose();
         base.OnClosed(e);
+
+        // OnMainWindowClose usually shuts the lifetime down for us. If an orphaned top-level
+        // window made that shutdown cancel, close the loop explicitly so no windowless process
+        // is left behind in Task Manager.
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
+            ReferenceEquals(desktop.MainWindow, this))
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                try
+                {
+                    desktop.Shutdown();
+                }
+                catch
+                {
+                    // The lifetime may already have completed the same shutdown.
+                }
+            }, DispatcherPriority.Background);
+
+            // Hard stop for the pathological case where a platform-level foreground resource
+            // keeps the process alive after the UI thread has already shut down. The normal
+            // path returns from StartWithClassicDesktopLifetime long before this fires.
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3));
+                Environment.Exit(0);
+            });
+        }
     }
 }

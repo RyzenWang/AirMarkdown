@@ -2,7 +2,7 @@
 
 [English](architecture.md) | **中文**
 
-AirMarkdown 0.3.1 的目标很小：打开一个文件夹，写一个 `.md`，存回原处。所有设计都为这条路径服务，而不是做一个 Markdown IDE。
+AirMarkdown 0.4.0 的目标很小：打开一个文件夹，写一个 `.md`，存回原处。所有设计都为这条路径服务，而不是做一个 Markdown IDE。
 
 ## 分层
 

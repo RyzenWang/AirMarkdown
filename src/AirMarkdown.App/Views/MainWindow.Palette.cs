@@ -1,0 +1,120 @@
+using Avalonia.Controls;
+using Avalonia.Threading;
+using AirMarkdown.App.Services;
+using AirMarkdown.Core.Files;
+
+namespace AirMarkdown.App.Views;
+
+public sealed partial class MainWindow
+{
+    private CommandPaletteWindow? _commandPalette;
+
+    private void OpenCommandPalette()
+    {
+        if (_commandPalette is not null)
+        {
+            _commandPalette.Activate();
+            return;
+        }
+
+        var loc = _services.Localization;
+        var items = new List<CommandPaletteItem>();
+        var seenFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (_folder is not null)
+        {
+            foreach (var path in FolderSearch.ListMarkdownFiles(_folder))
+            {
+                if (!seenFiles.Add(path))
+                {
+                    continue;
+                }
+
+                var relative = Path.GetRelativePath(_folder, path);
+                var directory = Path.GetDirectoryName(relative);
+                items.Add(new CommandPaletteItem(
+                    Path.GetFileName(path),
+                    string.IsNullOrEmpty(directory) ? loc.T("L.CommandFiles") : directory,
+                    "IconDocument",
+                    null,
+                    () => _ = OpenPathWithPromptAsync(path)));
+            }
+        }
+
+        foreach (var path in _services.Settings.RecentFiles.ToArray())
+        {
+            if (!File.Exists(path) || !seenFiles.Add(path))
+            {
+                continue;
+            }
+
+            items.Add(new CommandPaletteItem(
+                Path.GetFileName(path),
+                Path.GetDirectoryName(path) ?? loc.T("L.RecentFiles"),
+                "IconHistory",
+                null,
+                () => _ = OpenPathWithPromptAsync(path)));
+        }
+
+        var command = loc.T("L.CommandCommands");
+        items.Add(new CommandPaletteItem(loc.T("L.OpenFile"), command, "IconFilePlus", "Ctrl+O",
+            () => _ = PickAndOpenFileAsync()));
+        items.Add(new CommandPaletteItem(loc.T("L.OpenFolder"), command, "IconFolderOpen", "Ctrl+Shift+O",
+            () => _ = PickAndOpenFolderAsync()));
+        items.Add(new CommandPaletteItem(loc.T("L.NewTab"), command, "IconPlus", "Ctrl+T",
+            () => _ = NewTabAsync()));
+        items.Add(new CommandPaletteItem(loc.T("L.Save"), command, "IconSave", "Ctrl+S",
+            () => _ = SaveAsync(saveAs: false)));
+        items.Add(new CommandPaletteItem(loc.T("L.SaveAs"), command, "IconSave", "Ctrl+Shift+S",
+            () => _ = SaveAsync(saveAs: true)));
+        items.Add(new CommandPaletteItem(loc.T("L.ExportHtml"), command, "IconExport", null,
+            () => _ = ExportHtmlAsync()));
+        items.Add(new CommandPaletteItem(loc.T("L.Print"), command, "IconExport", "Ctrl+P",
+            () => _ = PrintAsync()));
+        items.Add(new CommandPaletteItem(loc.T("L.Find"), loc.T("L.Editor"), "IconSearch", "Ctrl+F",
+            () => OpenFindBar(replace: false)));
+        items.Add(new CommandPaletteItem(loc.T("L.Replace"), loc.T("L.Editor"), "IconSearch", "Ctrl+H",
+            () => OpenFindBar(replace: true)));
+        items.Add(new CommandPaletteItem(loc.T("L.SearchTab"), loc.T("L.Files"), "IconSearch", "Ctrl+Shift+F",
+            OpenFolderSearch));
+        items.Add(new CommandPaletteItem(loc.T("L.Edit"), loc.T("L.View"), "IconEdit", null,
+            () => SetViewMode(ViewEdit)));
+        items.Add(new CommandPaletteItem(loc.T("L.Split"), loc.T("L.View"), "IconSplit", "Ctrl+E",
+            () => SetViewMode(ViewSplit)));
+        items.Add(new CommandPaletteItem(loc.T("L.Preview"), loc.T("L.View"), "IconPreview", null,
+            () => SetViewMode(ViewPreview)));
+        items.Add(new CommandPaletteItem(loc.T("L.FocusMode"), loc.T("L.View"), "IconFocus", "F11",
+            ToggleFocusMode));
+        items.Add(new CommandPaletteItem(loc.T("L.ToggleSidebar"), loc.T("L.View"), "IconSidebar", null,
+            ToggleSidebar));
+        items.Add(new CommandPaletteItem(loc.T("L.Theme"), loc.T("L.Appearance"), "IconMoon", null,
+            ToggleTheme));
+        items.Add(new CommandPaletteItem(loc.T("L.Language"), loc.T("L.Appearance"), "IconInfo", "Ctrl+Shift+L",
+            ToggleLanguage));
+        items.Add(new CommandPaletteItem(loc.T("L.LocalHistory"), loc.T("L.Behavior"), "IconHistory", null,
+            ShowLocalHistory));
+        items.Add(new CommandPaletteItem(loc.T("L.Settings"), loc.T("L.CommandCommands"), "IconSettings", null,
+            () => _ = SettingsWindow.ShowAsync(this, _services)));
+        items.Add(new CommandPaletteItem(loc.T("L.Shortcuts"), loc.T("L.CommandCommands"), "IconInfo", "F1",
+            () => _ = HelpWindow.ShowAsync(this, _services)));
+        items.Add(new CommandPaletteItem(loc.T("L.About"), loc.T("L.CommandCommands"), "IconInfo", null,
+            () => _ = AboutWindow.ShowAsync(this, _services)));
+
+        var window = new CommandPaletteWindow(this, loc, items);
+        _commandPalette = window;
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_commandPalette, window))
+            {
+                _commandPalette = null;
+            }
+        };
+        window.Show(this);
+    }
+
+    private void OpenFolderSearch()
+    {
+        SetSidebarMode(3);
+        Dispatcher.UIThread.Post(() => _folderSearchBox?.Focus(), DispatcherPriority.Input);
+    }
+}

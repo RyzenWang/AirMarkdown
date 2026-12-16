@@ -10,7 +10,9 @@ using Avalonia.VisualTree;
 using AirMarkdown.App.Preview;
 using AirMarkdown.App.Services;
 using AirMarkdown.Core.Documents;
+using AirMarkdown.App.Editing;
 using AvaloniaEdit.Editing;
+using AvaloniaEdit.Rendering;
 
 namespace AirMarkdown.App.Views;
 
@@ -21,6 +23,7 @@ public sealed partial class MainWindow
     private ScrollViewer? _previewScrollViewer;
     private DateTime _previewProgrammaticScrollUntil;
     private bool _previewPointerDown;
+    private CurrentParagraphRenderer? _paragraphRenderer;
 
     /// <summary>Set when the text changed, cleared once the preview reflects it.</summary>
     private bool _previewDirty = true;
@@ -61,6 +64,7 @@ public sealed partial class MainWindow
         _editor.TextArea.LostFocus += OnEditorLostFocus;
         _editor.TextArea.TextEntered += OnTextEntered;
         _editor.TextArea.TextView.LayoutUpdated += OnEditorLayoutUpdated;
+        _editor.TextArea.SelectionChanged += (_, _) => UpdateContextToolbar();
         _editor.AddHandler(KeyDownEvent, OnEditorKeyDown, RoutingStrategies.Tunnel);
         _scrollSyncTimer.Tick += (_, _) =>
         {
@@ -97,6 +101,7 @@ public sealed partial class MainWindow
             if (_previewScrollViewer is not null)
             {
                 _previewScrollViewer.PropertyChanged += OnPreviewScrollViewerChanged;
+                UpdateReadingProgress();
             }
         }
     }
@@ -110,6 +115,7 @@ public sealed partial class MainWindow
 
         _scrollSyncTimer.Stop();
         _scrollSyncTimer.Start();
+        Dispatcher.UIThread.Post(UpdateActiveOutlineFromViewport, DispatcherPriority.Background);
     }
 
     private void OnPreviewScrollViewerChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -121,9 +127,11 @@ public sealed partial class MainWindow
 
         if (DateTime.UtcNow < _previewProgrammaticScrollUntil)
         {
+            UpdateReadingProgress();
             return;
         }
 
+        UpdateReadingProgress();
         MarkPreviewUserScroll();
     }
 
@@ -331,6 +339,11 @@ public sealed partial class MainWindow
         _previewDirty = true;
         _previewDebounce.Stop();
         _previewDebounce.Start();
+        if (_services.Settings.AutoSave)
+        {
+            _autoSaveTimer.Stop();
+            _autoSaveTimer.Start();
+        }
         _statsTimer.Stop();
         _statsTimer.Start();
         RefreshStatus();
@@ -346,6 +359,12 @@ public sealed partial class MainWindow
         }
 
         UpdateActiveOutline(_editor.CaretOffset);
+        UpdateFocusParagraph();
+        UpdateContextToolbar();
+        if (_focusMode && _services.Settings.TypewriterScroll)
+        {
+            Dispatcher.UIThread.Post(CenterCaretLine, DispatcherPriority.Loaded);
+        }
     }
 
     private void UpdateActiveOutline(int offset)
@@ -376,6 +395,115 @@ public sealed partial class MainWindow
         }
     }
 
+    private void UpdateActiveOutlineFromViewport()
+    {
+        if (_outline.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var textView = _editor.TextArea.TextView;
+            if (textView.VisualLines.Count == 0)
+            {
+                return;
+            }
+
+            var line = textView.VisualLines[0].FirstDocumentLine;
+            UpdateActiveOutline(line.Offset);
+        }
+        catch
+        {
+            // A transient layout state must not break scrolling.
+        }
+    }
+
+    private void UpdateReadingProgress()
+    {
+        if (_readingProgressText is null || _previewScrollViewer is null)
+        {
+            return;
+        }
+
+        var scrollable = _previewScrollViewer.Extent.Height - _previewScrollViewer.Viewport.Height;
+        var percent = scrollable <= 1
+            ? 100
+            : Math.Clamp(_previewScrollViewer.Offset.Y / scrollable * 100, 0, 100);
+        _readingProgressText.Text = _services.Localization.Format(
+            "L.ReadingProgressFormat",
+            (int)Math.Round(percent));
+    }
+
+    private void UpdateFocusParagraph()
+    {
+        if (_paragraphRenderer is null)
+        {
+            return;
+        }
+
+        var enabled = _focusMode && _viewMode != ViewPreview && _editor.Document.TextLength > 0;
+        if (!enabled)
+        {
+            if (_paragraphRenderer.Enabled)
+            {
+                _paragraphRenderer.Enabled = false;
+                _editor.TextArea.TextView.InvalidateLayer(KnownLayer.Background);
+            }
+
+            return;
+        }
+
+        var document = _editor.Document;
+        var line = document.GetLineByOffset(Math.Clamp(_editor.CaretOffset, 0, document.TextLength));
+        var first = line.LineNumber;
+        var last = line.LineNumber;
+        while (first > 1 && !string.IsNullOrWhiteSpace(document.GetText(document.GetLineByNumber(first - 1))))
+        {
+            first--;
+        }
+
+        while (last < document.LineCount && !string.IsNullOrWhiteSpace(document.GetText(document.GetLineByNumber(last + 1))))
+        {
+            last++;
+        }
+
+        _paragraphRenderer.FirstLine = first;
+        _paragraphRenderer.LastLine = last;
+        _paragraphRenderer.Enabled = true;
+        _editor.TextArea.TextView.InvalidateLayer(KnownLayer.Background);
+    }
+
+    private void CenterCaretLine()
+    {
+        if (_editorScrollViewer is null || !_editor.TextArea.TextView.VisualLinesValid)
+        {
+            return;
+        }
+
+        try
+        {
+            var caretLine = _editor.TextArea.Caret.Line;
+            foreach (var visualLine in _editor.TextArea.TextView.VisualLines)
+            {
+                if (caretLine < visualLine.FirstDocumentLine.LineNumber ||
+                    caretLine > visualLine.LastDocumentLine.LineNumber)
+                {
+                    continue;
+                }
+
+                var viewport = _editorScrollViewer.Viewport.Height;
+                var target = visualLine.VisualTop - Math.Max(0, (viewport - visualLine.Height) / 2);
+                _editorScrollViewer.Offset = new Vector(_editorScrollViewer.Offset.X, Math.Max(0, target));
+                return;
+            }
+        }
+        catch
+        {
+            // Layout may not have produced visual lines yet.
+        }
+    }
+
     private void OnEditorLayoutUpdated(object? sender, EventArgs e)
     {
         UpdatePreeditPosition();
@@ -392,6 +520,10 @@ public sealed partial class MainWindow
     {
         // The committed text is in the document now; drop the underlined preview.
         _preeditText.IsVisible = false;
+        if (e.Text == "/")
+        {
+            OnSlashTyped();
+        }
     }
 
     private void OnPreeditChanged(string text)
@@ -538,6 +670,7 @@ public sealed partial class MainWindow
     {
         _viewMode = Math.Clamp(mode, ViewEdit, ViewPreview);
         ApplyViewLayout();
+        UpdateContextToolbar();
         UpdateChrome();
         if (persist)
         {
@@ -570,14 +703,6 @@ public sealed partial class MainWindow
         if (_formatBar is not null)
         {
             _formatBar.IsVisible = _viewMode != ViewPreview;
-        }
-
-        if (_focusMode)
-        {
-            _contentGrid.ColumnDefinitions[0].Width = new GridLength(0);
-            _contentGrid.ColumnDefinitions[1].Width = new GridLength(0);
-            _contentGrid.ColumnDefinitions[2].Width = new GridLength(1, GridUnitType.Star);
-            return;
         }
 
         switch (_viewMode)
@@ -658,17 +783,29 @@ public sealed partial class MainWindow
         }
 
         _focusMode = !_focusMode;
-        var root = (Grid)Content!;
         _titleBar.IsVisible = !_focusMode;
+        if (_tabStripHost is not null)
+        {
+            _tabStripHost.IsVisible = !_focusMode;
+        }
         _statusBar.IsVisible = !_focusMode;
-        _sidebar.IsVisible = !_focusMode;
-        _bodyGrid.ColumnDefinitions[0].Width = _focusMode ? new GridLength(0) : new GridLength(240);
-        root.RowDefinitions[0].Height = _focusMode ? new GridLength(0) : new GridLength(44);
-        root.RowDefinitions[2].Height = _focusMode ? new GridLength(0) : new GridLength(28);
-        _splitHandle.IsVisible = !_focusMode && _viewMode == ViewSplit;
+        _rootGrid.RowDefinitions[0].Height = _focusMode ? new GridLength(0) : new GridLength(54);
+        _rootGrid.RowDefinitions[1].Height = _focusMode ? new GridLength(0) : new GridLength(40);
+        _rootGrid.RowDefinitions[3].Height = _focusMode ? new GridLength(0) : new GridLength(30);
+        ApplySidebarLayout();
+        _splitHandle.IsVisible = _viewMode == ViewSplit;
         ApplyViewLayout();
         UpdateResponsiveLayout();
+        UpdateFocusParagraph();
+        if (_focusMode && _services.Settings.TypewriterScroll)
+        {
+            Dispatcher.UIThread.Post(CenterCaretLine, DispatcherPriority.Loaded);
+        }
         RefreshStatus();
+        if (!_focusMode)
+        {
+            _editor.Focus();
+        }
     }
 
     private void ToggleTheme()
@@ -702,15 +839,17 @@ public sealed partial class MainWindow
 
         _editorHost.Background = editorBackground;
         _editorHost.BorderBrush = border;
-        _previewHost.Background = editorBackground;
+        _previewHost.Background = ThemeResources.Brush("PreviewBackground", Color.Parse("#FBFDFF"));
         _previewHost.BorderBrush = border;
         _splitLine.Background = border;
-        _emptyState.Background = editorBackground;
+        _emptyState.Background = ThemeResources.Brush("Surface", Color.Parse("#FFFFFF"));
         _emptyHint.Foreground = inkSecondary;
         _emptyShortcut.Foreground = inkTertiary;
         _previewEmptyText.Foreground = inkTertiary;
-        _dirtyDot.Background = ThemeResources.Brush("Caution", Color.Parse("#B26B1F"));
         _folderNameText.Foreground = inkSecondary;
+        _folderPathText.Foreground = inkTertiary;
+        _readingProgressText.Foreground = inkTertiary;
+        _startRecentEmpty.Foreground = inkTertiary;
         _statusText.Foreground = inkSecondary;
         _pathText.Foreground = inkTertiary;
         _lineColText.Foreground = inkTertiary;
@@ -720,15 +859,26 @@ public sealed partial class MainWindow
         _newlineText.Foreground = inkTertiary;
         _viewText.Foreground = inkTertiary;
         _dropOverlay.BorderBrush = ThemeResources.Brush("BorderStrong", Color.Parse("#C7BEB0"));
-        _dropOverlay.Background = new SolidColorBrush(Color.FromArgb(0x14, 0xE3, 0x56, 0x3B));
-        _dropText.Foreground = ThemeResources.Brush("Ink", Color.Parse("#1D232C"));
+        _dropOverlay.Background = new SolidColorBrush(Color.FromArgb(0x14, 0x34, 0x73, 0xF2));
+        _dropText.Foreground = ThemeResources.Brush("Ink", Color.Parse("#17263B"));
+        UpdateContextToolbar();
         UpdateSegmentStates();
         RefreshStatus();
     }
 
     private void OnSettingsChanged(object? sender, EventArgs e)
     {
+        if (_services.Settings.AutoSave)
+        {
+            _autoSaveTimer.Start();
+        }
+        else
+        {
+            _autoSaveTimer.Stop();
+        }
+
         ApplySettingsToEditor();
         UpdateChrome();
+        UpdateResponsiveLayout();
     }
 }

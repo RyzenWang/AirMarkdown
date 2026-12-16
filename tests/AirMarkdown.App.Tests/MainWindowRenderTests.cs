@@ -564,7 +564,7 @@ public sealed class MainWindowRenderTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task DocumentTitleIsCenteredInWindow()
+    public async Task CommandTriggerIsCenteredInWindow()
     {
         var sample = TestSample.Create(_root);
         var services = new AppServices(Path.Combine(_root, "settings-center"), Path.Combine(_root, "drafts-center"));
@@ -574,11 +574,11 @@ public sealed class MainWindowRenderTests : IDisposable
         await Task.Delay(250);
         Dispatcher.UIThread.RunJobs();
 
-        var field = typeof(MainWindow).GetField("_fileNameText", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-        var name = (TextBlock)field.GetValue(window)!;
-        var point = name.TranslatePoint(new Point(0, 0), window);
+        var trigger = window.CommandTriggerForTest;
+        Assert.True(trigger.IsVisible);
+        var point = trigger.TranslatePoint(new Point(0, 0), window);
         Assert.NotNull(point);
-        var center = point.Value.X + name.Bounds.Width / 2;
+        var center = point.Value.X + trigger.Bounds.Width / 2;
         Assert.InRange(center, window.Bounds.Width / 2 - 1, window.Bounds.Width / 2 + 1);
 
         window.Close();

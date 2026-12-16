@@ -94,6 +94,10 @@ public sealed partial class MainWindow
                     e.Handled = true;
                     _ = SaveAsync(saveAs: false);
                     return;
+                case Key.P when shift:
+                    e.Handled = true;
+                    OpenCommandPalette();
+                    return;
                 case Key.P:
                     e.Handled = true;
                     _ = PrintAsync();
@@ -105,6 +109,10 @@ public sealed partial class MainWindow
                         _ = CloseTabAsync(_activeTab);
                     }
 
+                    return;
+                case Key.F when shift:
+                    e.Handled = true;
+                    OpenFolderSearch();
                     return;
                 case Key.F:
                     e.Handled = true;
@@ -193,7 +201,7 @@ public sealed partial class MainWindow
         {
             case Key.F3:
                 e.Handled = true;
-                _editor.SearchPanel.FindNext(shift ? -1 : 1);
+                FindNextInEditor(backwards: shift);
                 return;
             case Key.F5:
                 e.Handled = true;
@@ -212,6 +220,11 @@ public sealed partial class MainWindow
                 {
                     e.Handled = true;
                     ToggleFocusMode();
+                }
+                else if (_findBar is { IsVisible: true })
+                {
+                    e.Handled = true;
+                    CloseFindBar();
                 }
                 else if (_editor.SearchPanel.IsOpened)
                 {
@@ -269,9 +282,7 @@ public sealed partial class MainWindow
 
     private void OpenSearch(bool replace)
     {
-        _editor.SearchPanel.Open();
-        _editor.SearchPanel.IsReplaceMode = replace;
-        _editor.SearchPanel.Reactivate();
+        OpenFindBar(replace);
     }
 
     private void ChangeFontSize(int delta)
@@ -556,6 +567,40 @@ public sealed partial class MainWindow
                 else
                 {
                     document.Insert(line.Offset + indent, prefix);
+                }
+            }
+        }
+
+        _editor.Focus();
+    }
+
+    /// <summary>Removes the ATX heading marker from every selected line.</summary>
+    private void ClearHeading()
+    {
+        if (_editor.IsReadOnly)
+        {
+            return;
+        }
+
+        var document = _editor.Document;
+        var (first, last) = SelectedLineNumbers();
+        using (document.RunUpdate())
+        {
+            for (var number = last; number >= first; number--)
+            {
+                var line = document.GetLineByNumber(number);
+                var text = document.GetText(line);
+                var indent = text.Length - text.TrimStart().Length;
+                var body = text[indent..];
+                var hashes = 0;
+                while (hashes < body.Length && body[hashes] == '#')
+                {
+                    hashes++;
+                }
+
+                if (hashes is >= 1 and <= 6 && hashes < body.Length && body[hashes] == ' ')
+                {
+                    document.Remove(line.Offset + indent, hashes + 1);
                 }
             }
         }

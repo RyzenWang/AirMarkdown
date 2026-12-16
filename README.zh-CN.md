@@ -10,17 +10,17 @@
 
 ![AirMarkdown 深色界面](docs/images/mainwindow-dark.png)
 
-这是 0.3.1，一个可以日常试用的早期版本。它不追求替代 Typora，先把启动、体积、Markdown 源码编辑和远程图片预览做好。
+这是 0.4.0，一个可以日常试用的早期版本。它不追求替代 Typora，先把启动、体积、Markdown 源码编辑和远程图片预览做好。
 
 ## 下载与运行
 
-当前版本是 0.3.1，Windows x64 便携包为：
+当前版本是 0.4.0，Windows x64 便携包为：
 
 ```text
-AirMarkdown-0.3.1-win-x64.zip
+AirMarkdown-0.4.0-win-x64.zip
 ```
 
-0.3.1 尚未发布到 GitHub Releases；在 x64 Visual Studio Build Tools 环境中用 `pwsh packaging/scripts/pack.ps1 -Rid win-x64` 在本地构建，脚本也会在 `artifacts/` 下生成 `SHA256SUMS.txt`。最近一次已发布的是 [v0.3 Release](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.3)，对应 0.3.0。
+0.4.0 对应 `v0.4` 标签；在 x64 Visual Studio Build Tools 环境中用 `pwsh packaging/scripts/pack.ps1 -Rid win-x64` 在本地构建，脚本也会在 `artifacts/` 下生成 `SHA256SUMS.txt`。最近一次 GitHub Release 是 [v0.3 Release](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.3)，对应 0.3.0。
 
 解压后运行 `AirMarkdown.exe`。便携版不注册文件关联，也不会抢占 `.md` 的默认程序。本地验证只打这个 zip；MSIX 只在提交 Microsoft Store 时由 `store.yml` 构建，本地打包脚本不生成。
 
@@ -28,7 +28,7 @@ AirMarkdown-0.3.1-win-x64.zip
 
 macOS、Linux、Windows arm64 的产物没有在本地构建或启动验证，因此不在发布里。
 
-## 0.3.1 能做什么
+## 0.4.0 能做什么
 
 - 打开 `.md` / `.markdown` / `.mdown` / `.mkd`：命令行、拖放、文件选择器、最近 10 个文件。
 - 文件夹侧栏：只列 Markdown 文件和子文件夹，自然排序（`ch2` 排在 `ch10` 前）；文件夹变化自动刷新，`F5` 强制刷新。
@@ -57,6 +57,16 @@ macOS、Linux、Windows arm64 的产物没有在本地构建或启动验证，�
 - 中英即时切换；浅色 / 深色。
 - 预览里的链接左键打开：http/https/mailto 交给系统浏览器，相对路径的 Markdown 文件在应用内打开，其他相对文件交给系统程序，`#锚点` 滚动到对应位置。
 - 第二次启动会把文件路径转给已运行的窗口。
+- B「清透晴空」视觉刷新：蓝色渐变点色、悬浮侧栏与主卡、居中的命令入口，整体层级更克制清晰。
+- 命令面板（`Ctrl+Shift+P`）覆盖文件、最近文件和命令；文件夹搜索（`Ctrl+Shift+F`）在 Markdown 间查找并跳到对应行。
+- 侧栏统一为 文件 / 大纲 / 最近 / 搜索：可折叠、可拖动调宽、筛选文件，支持新建/重命名/删除文件和文件夹，并可把文件拖到文件夹上移动。
+- 格式条按段落样式、文字、插入分组；选中文字会浮出紧凑格式条；在行首输入 `/` 打开插入菜单。
+- 查找条支持区分大小写、全词、正则、仅选区、替换、全部替换与匹配计数。
+- 标签可拖动排序、中键关闭，也能“关闭其他标签”；下次启动会恢复打开的标签及光标、滚动位置。
+- 专注写作（`F11`）隐藏周围界面、光标行居中并高亮当前段落，`Esc` 退出；预览页头显示阅读进度，图片点击放大，代码块仍可一键复制。
+- 本地历史为每个文件保留最多 20 个快照，可恢复旧版本；自动保存可选；状态条显示保存时间。
+- 设置页改为分组卡片：主题、语言、高对比度、减少动效、字号与行高实时预览、自动保存、会话恢复、上下文工具条、阅读进度和导出选项。
+- 开始页合并了拖放、打开按钮、最近文件和快捷键提示。
 
 ## 快捷键
 
@@ -68,6 +78,9 @@ macOS、Linux、Windows arm64 的产物没有在本地构建或启动验证，�
 | `Ctrl+S` / `Ctrl+Shift+S` | 保存 / 另存为 |
 | `Ctrl+W` | 关闭标签 |
 | `Ctrl+F` / `Ctrl+H` | 查找 / 替换 |
+| `Ctrl+Shift+F` | 在文件夹中搜索 |
+| `Ctrl+Shift+P` | 命令面板 |
+| `Ctrl+P` | 在浏览器中打开打印 / PDF 视图 |
 | `F3` / `Shift+F3` | 下一个 / 上一个匹配 |
 | `Ctrl+E` | 编辑、双栏、预览 |
 | `Ctrl+B` / `Ctrl+I` | 粗体 / 斜体 |
@@ -158,8 +171,8 @@ Windows 11 26300，AMD Ryzen 9 5900X（12 核），32 GB，NativeAOT。完整方
 - 不做数学公式或 Mermaid。
   - 数学公式和 Mermaid 围栏按普通代码块渲染。
 - 内联 HTML 只渲染 `mark`、`sub`、`sup`、`kbd`、`u`、`s` / `del` 子集，其余按文本显示；HTML 注释会隐藏。
-- 标签是扁平列表：没有分屏、不能拖动排序、除最近文件外没有会话恢复。
-- 侧栏固定 240 px，不能拖动。
+- 标签仍是扁平列表：没有分屏；标签可拖动排序，启动时会恢复上次会话。
+- 侧栏可折叠、可拖动调宽，但不能停靠到右侧。
 - 没有内置 PDF 导出（`Ctrl+P` 用浏览器打开打印视图）；没有云同步、账号、协作、遥测、崩溃上报、更新检查、插件、移动端或 Web 版。
 - 远程图片通过 HTTPS 下载。GitHub raw 地址如果指向文档附近的本机同名仓库，会先读本地副本（离线镜像）；否则联网获取。失败时预览保留带 URL 的占位符。HTML 导出不下载远程图片，也保留占位符。
 - 不能跨块选择，只能在块内选择。
@@ -169,7 +182,7 @@ Windows 11 26300，AMD Ryzen 9 5900X（12 核），32 GB，NativeAOT。完整方
 - 输入法预编辑客户端和下划线浮层已实现；Windows / Linux / macOS 的六项手工输入法矩阵还没跑完。反馈时请附平台、输入法和步骤。
 - Windows 便携版未签名，没有文件关联。
 - 本地图片支持相对路径、绝对路径和 `file://`；`http/https` 图片会下载。
-- 没有单独的高对比度主题，只有浅色和深色。
+- 高对比度是叠加在浅色 / 深色之上的选项，不是单独色板。
 
 ## 数据与隐私
 
