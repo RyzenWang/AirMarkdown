@@ -60,28 +60,71 @@ public sealed class SettingsStore
         {
             try
             {
-                settings.Normalize();
-                Directory.CreateDirectory(SettingsDirectory);
-                if (File.Exists(SettingsPath))
-                {
-                    try
-                    {
-                        File.Copy(SettingsPath, BackupPath, overwrite: true);
-                    }
-                    catch
-                    {
-                        // A missing backup only weakens recovery; keep writing.
-                    }
-                }
-
-                var json = JsonSerializer.Serialize(settings, SettingsJsonContext.Default.AppSettings);
-                AtomicFileWriter.WriteAllText(SettingsPath, json, Utf8NoBom, keepBackupOnFallback: true);
+                var bytes = SerializeLocked(settings);
+                WriteSerializedLocked(bytes);
             }
             catch
             {
                 // Preferences must never keep the editor from working.
             }
         }
+    }
+
+    /// <summary>Serializes a snapshot on the caller thread so it can be written in the background.</summary>
+    public byte[] SerializeSnapshot(AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        lock (_gate)
+        {
+            return SerializeLocked(settings);
+        }
+    }
+
+    /// <summary>Writes bytes produced by <see cref="SerializeSnapshot"/> with backup and atomic replace.</summary>
+    public void WriteSerialized(byte[] bytes)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        lock (_gate)
+        {
+            try
+            {
+                WriteSerializedLocked(bytes);
+            }
+            catch
+            {
+                // Preferences must never keep the editor from working.
+            }
+        }
+    }
+
+    private byte[] SerializeLocked(AppSettings settings)
+    {
+        settings.Normalize();
+        return Utf8NoBom.GetBytes(JsonSerializer.Serialize(settings, SettingsJsonContext.Default.AppSettings));
+    }
+
+    private void WriteSerializedLocked(byte[] bytes)
+    {
+        Directory.CreateDirectory(SettingsDirectory);
+        if (File.Exists(SettingsPath))
+        {
+            try
+            {
+                File.Copy(SettingsPath, BackupPath, overwrite: true);
+            }
+            catch
+            {
+                // A missing backup only weakens recovery; keep writing.
+            }
+        }
+
+        // Settings are small and rewritten often; the atomic rename still protects
+        // against half-written files, and skipping the fsync avoids blocking typing.
+        AtomicFileWriter.WriteAllBytes(
+            SettingsPath,
+            bytes,
+            keepBackupOnFallback: true,
+            flushToDisk: false);
     }
 
     public Task SaveAsync(AppSettings settings, CancellationToken cancellationToken = default) =>

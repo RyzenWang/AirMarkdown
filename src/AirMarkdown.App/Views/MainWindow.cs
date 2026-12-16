@@ -410,7 +410,7 @@ public sealed partial class MainWindow : Window
     private void OnStatsTimerTick(object? sender, EventArgs e)
     {
         _statsTimer.Stop();
-        UpdateStatistics();
+        _ = RefreshStatisticsAsync();
     }
 
     private void ApplySettingsToEditor()

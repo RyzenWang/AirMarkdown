@@ -23,41 +23,39 @@ namespace AirMarkdown.Core.Documents;
 /// </summary>
 public sealed class MarkdownParser
 {
-    private readonly MarkdownPipeline _pipeline;
-
-    public MarkdownParser()
-    {
-        _pipeline = new MarkdownPipelineBuilder()
-            .UsePreciseSourceLocation()
-            .UseEmphasisExtras(
-                EmphasisExtraOptions.Strikethrough |
-                EmphasisExtraOptions.Superscript |
-                EmphasisExtraOptions.Subscript |
-                EmphasisExtraOptions.Marked |
-                EmphasisExtraOptions.Inserted)
-            .UsePipeTables()
-            .UseGridTables()
-            .UseTaskLists()
-            .UseAutoLinks()
-            .UseEmojiAndSmiley()
-            .UseSmartyPants()
-            .UseCitations()
-            .UseFigures()
-            .UseAbbreviations()
-            .UseAlertBlocks()
-            .UseFootnotes()
-            .UseDefinitionLists()
-            .UseYamlFrontMatter()
-            .Build();
-    }
+    // Markdig pipelines are immutable after Build and safe to share across parses; building
+    // one per parser instance used to repeat extension discovery and lookup table setup.
+    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+        .UsePreciseSourceLocation()
+        .UseEmphasisExtras(
+            EmphasisExtraOptions.Strikethrough |
+            EmphasisExtraOptions.Superscript |
+            EmphasisExtraOptions.Subscript |
+            EmphasisExtraOptions.Marked |
+            EmphasisExtraOptions.Inserted)
+        .UsePipeTables()
+        .UseGridTables()
+        .UseTaskLists()
+        .UseAutoLinks()
+        .UseEmojiAndSmiley()
+        .UseSmartyPants()
+        .UseCitations()
+        .UseFigures()
+        .UseAbbreviations()
+        .UseAlertBlocks()
+        .UseFootnotes()
+        .UseDefinitionLists()
+        .UseYamlFrontMatter()
+        .Build();
 
     public BlockDocument Parse(string text, CancellationToken cancellationToken = default)
     {
         text ??= string.Empty;
         var stopwatch = Stopwatch.StartNew();
-        var document = Markdown.Parse(text, _pipeline);
+        var document = Markdown.Parse(text, Pipeline);
+        cancellationToken.ThrowIfCancellationRequested();
         var blocks = new List<MarkdownBlock>(document.Count);
-        var context = new FlattenContext(blocks);
+        var context = new FlattenContext(blocks, cancellationToken);
 
         for (var i = 0; i < document.Count; i++)
         {
@@ -79,6 +77,7 @@ public sealed class MarkdownParser
 
     private static void Visit(Block block, int quoteDepth, ListContext? list, FlattenContext context)
     {
+        context.CancellationToken.ThrowIfCancellationRequested();
         switch (block)
         {
             case AlertBlock alert:
@@ -1118,56 +1117,113 @@ public sealed class MarkdownParser
 
     private static string ComputeHash(MarkdownBlock block)
     {
-        var builder = new StringBuilder(64);
-        builder.Append((int)block.Kind).Append('|')
-            .Append(block.Level).Append('|')
-            .Append(block.QuoteDepth).Append('|')
-            .Append(block.ListDepth).Append('|')
-            .Append(block.Marker).Append('|')
-            .Append(block.IsOrdered).Append('|')
-            .Append(block.IsLoose).Append('|')
-            .Append(block.IsTask).Append('|')
-            .Append(block.TaskChecked).Append('|')
-            .Append(block.Info).Append('|')
-            .Append(block.ImageUrl).Append('|')
-            .Append(block.ImageAlt).Append('|')
-            .Append(block.ImageTitle).Append('|')
-            .Append(block.Text).Append('|')
-            .Append(block.HeadingText).Append('|')
-            .Append((int)block.Alert).Append('|')
-            .Append(block.AlertStart ? '1' : '0').Append('|')
-            .Append(block.AlertEnd ? '1' : '0').Append('|')
-            .Append(block.Anchor).Append('|')
-            .Append(block.FootnoteNumber).Append('|')
-            .Append(block.FootnoteStart ? '1' : '0').Append('|')
-            .Append(block.FootnoteContinuation ? '1' : '0').Append('|')
-            .Append(block.DefinitionContinuation ? '1' : '0').Append('|')
-            .Append(block.ImageLink).Append('|')
-            .Append(block.ImageWidth).Append('x').Append(block.ImageHeight).Append('p').Append(block.ImageWidthPercent).Append((int)block.ImageAlignment).Append('|')
-            .Append(BlockText.Canonical(block.Inlines)).Append('|');
+        var hash = 14695981039346656037UL;
+        AppendInt(ref hash, (int)block.Kind);
+        AppendInt(ref hash, block.Level);
+        AppendInt(ref hash, block.QuoteDepth);
+        AppendInt(ref hash, block.ListDepth);
+        AppendString(ref hash, block.Marker);
+        AppendBool(ref hash, block.IsOrdered);
+        AppendBool(ref hash, block.IsLoose);
+        AppendBool(ref hash, block.IsTask);
+        AppendBool(ref hash, block.TaskChecked);
+        AppendString(ref hash, block.Info);
+        AppendString(ref hash, block.ImageUrl);
+        AppendString(ref hash, block.ImageAlt);
+        AppendString(ref hash, block.ImageTitle);
+        AppendString(ref hash, block.Text);
+        AppendString(ref hash, block.HeadingText);
+        AppendInt(ref hash, (int)block.Alert);
+        AppendBool(ref hash, block.AlertStart);
+        AppendBool(ref hash, block.AlertEnd);
+        AppendString(ref hash, block.Anchor);
+        AppendInt(ref hash, block.FootnoteNumber);
+        AppendBool(ref hash, block.FootnoteStart);
+        AppendBool(ref hash, block.FootnoteContinuation);
+        AppendBool(ref hash, block.DefinitionContinuation);
+        AppendString(ref hash, block.ImageLink);
+        AppendInt(ref hash, block.ImageWidth);
+        AppendInt(ref hash, block.ImageHeight);
+        AppendInt(ref hash, block.ImageWidthPercent);
+        AppendInt(ref hash, (int)block.ImageAlignment);
+        AppendRuns(ref hash, block.Inlines);
 
         foreach (var row in block.Rows)
         {
-            builder.Append(row.IsHeader ? 'H' : 'B');
+            AppendBool(ref hash, row.IsHeader);
             foreach (var cell in row.Cells)
             {
-                builder.Append((int)cell.Alignment).Append('\u001f')
-                    .Append(cell.Text).Append('\u001f')
-                    .Append(BlockText.Canonical(cell.Inlines))
-                    .Append('\u001e');
+                AppendInt(ref hash, (int)cell.Alignment);
+                AppendString(ref hash, cell.Text);
+                AppendRuns(ref hash, cell.Inlines);
+                AppendInt(ref hash, 0x1E);
             }
 
-            builder.Append('\u001d');
-        }
-
-        ulong hash = 14695981039346656037UL;
-        foreach (var character in builder.ToString())
-        {
-            hash ^= character;
-            hash *= 1099511628211UL;
+            AppendInt(ref hash, 0x1D);
         }
 
         return hash.ToString("x16");
+
+        static void AppendByte(ref ulong state, byte value)
+        {
+            state ^= value;
+            state *= 1099511628211UL;
+        }
+
+        static void AppendInt(ref ulong state, int value)
+        {
+            AppendByte(ref state, (byte)value);
+            AppendByte(ref state, (byte)(value >> 8));
+            AppendByte(ref state, (byte)(value >> 16));
+            AppendByte(ref state, (byte)(value >> 24));
+        }
+
+        static void AppendBool(ref ulong state, bool value) => AppendByte(ref state, value ? (byte)1 : (byte)0);
+
+        static void AppendString(ref ulong state, string? value)
+        {
+            if (value is null)
+            {
+                AppendInt(ref state, -1);
+                return;
+            }
+
+            AppendInt(ref state, value.Length);
+            foreach (var character in value)
+            {
+                AppendByte(ref state, (byte)character);
+                AppendByte(ref state, (byte)(character >> 8));
+            }
+        }
+
+        static void AppendRuns(ref ulong state, IReadOnlyList<InlineRun> runs)
+        {
+            AppendInt(ref state, runs.Count);
+            foreach (var run in runs)
+            {
+                AppendInt(ref state, (int)run.Kind);
+                AppendBool(ref state, run.Bold);
+                AppendBool(ref state, run.Italic);
+                AppendBool(ref state, run.Strikethrough);
+                AppendBool(ref state, run.Superscript);
+                AppendBool(ref state, run.Subscript);
+                AppendBool(ref state, run.Marked);
+                AppendBool(ref state, run.Inserted);
+                AppendBool(ref state, run.Underline);
+                AppendBool(ref state, run.Keyboard);
+                AppendBool(ref state, run.Abbreviation);
+                AppendBool(ref state, run.HardBreak);
+                AppendBool(ref state, run.Checked);
+                AppendString(ref state, run.Url);
+                AppendString(ref state, run.LinkUrl);
+                AppendInt(ref state, run.ImageWidth);
+                AppendInt(ref state, run.ImageHeight);
+                AppendInt(ref state, run.ImageWidthPercent);
+                AppendInt(ref state, (int)run.ImageAlignment);
+                AppendString(ref state, run.Text);
+                AppendInt(ref state, 0x1E);
+            }
+        }
     }
 
     /// <summary>
@@ -1279,9 +1335,11 @@ public sealed class MarkdownParser
         }
     }
 
-    private sealed class FlattenContext(List<MarkdownBlock> blocks)
+    private sealed class FlattenContext(List<MarkdownBlock> blocks, CancellationToken cancellationToken)
     {
         public List<MarkdownBlock> Blocks { get; } = blocks;
+
+        public CancellationToken CancellationToken { get; } = cancellationToken;
 
         /// <summary>Set while flattening the children of a GitHub style alert.</summary>
         public AlertKind Alert { get; set; }

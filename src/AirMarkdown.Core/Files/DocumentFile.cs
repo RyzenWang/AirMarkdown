@@ -61,22 +61,36 @@ public static class DocumentFile
             throw new FileNotFoundException("The file does not exist.", fullPath);
         }
 
-        var bytes = File.ReadAllBytes(fullPath);
+        cancellationToken.ThrowIfCancellationRequested();
+        var length = info.Length;
+        var lastWrite = info.LastWriteTimeUtc;
+        var readOnly = (info.Attributes & FileAttributes.ReadOnly) != 0;
+
+        using var stream = new FileStream(
+            fullPath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete,
+            bufferSize: 64 * 1024,
+            FileOptions.SequentialScan);
+        var prefix = new byte[(int)Math.Min(PrefixLength, length)];
+        stream.ReadExactly(prefix);
+        var (encoding, bomLength) = DetectEncoding(prefix);
+        stream.Position = Math.Min(bomLength, length);
+        using var reader = CreateReader(stream, encoding);
+        var text = reader.ReadToEnd();
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (encoding, bomLength) = DetectEncoding(bytes);
-        var text = Decode(bytes, bomLength, encoding);
         var newline = NewlineText.Detect(text);
-        var readOnly = (info.Attributes & FileAttributes.ReadOnly) != 0;
-        var tooLarge = bytes.LongLength > EditableByteLimit;
+        var tooLarge = length > EditableByteLimit;
 
         return new LoadedDocument(
             fullPath,
             text,
             encoding,
             newline,
-            info.Length,
-            info.LastWriteTimeUtc,
+            length,
+            lastWrite,
             readOnly,
             tooLarge);
     }
@@ -91,23 +105,49 @@ public static class DocumentFile
             throw new FileNotFoundException("The file does not exist.", fullPath);
         }
 
-        var bytes = await File.ReadAllBytesAsync(fullPath, cancellationToken).ConfigureAwait(false);
-
-        var (encoding, bomLength) = DetectEncoding(bytes);
-        var text = Decode(bytes, bomLength, encoding);
-        var newline = NewlineText.Detect(text);
+        var length = info.Length;
+        var lastWrite = info.LastWriteTimeUtc;
         var readOnly = (info.Attributes & FileAttributes.ReadOnly) != 0;
-        var tooLarge = bytes.LongLength > EditableByteLimit;
+
+        await using var stream = new FileStream(
+            fullPath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete,
+            bufferSize: 64 * 1024,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        var prefix = new byte[(int)Math.Min(PrefixLength, length)];
+        await stream.ReadExactlyAsync(prefix, cancellationToken).ConfigureAwait(false);
+        var (encoding, bomLength) = DetectEncoding(prefix);
+        stream.Position = Math.Min(bomLength, length);
+        using var reader = CreateReader(stream, encoding);
+        var text = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+
+        var newline = NewlineText.Detect(text);
+        var tooLarge = length > EditableByteLimit;
 
         return new LoadedDocument(
             fullPath,
             text,
             encoding,
             newline,
-            info.Length,
-            info.LastWriteTimeUtc,
+            length,
+            lastWrite,
             readOnly,
             tooLarge);
+    }
+
+    private const int PrefixLength = 4096;
+
+    private static StreamReader CreateReader(Stream stream, TextEncodingKind encoding)
+    {
+        Encoding decoder = encoding switch
+        {
+            TextEncodingKind.Utf16Le => new UnicodeEncoding(bigEndian: false, byteOrderMark: false),
+            TextEncodingKind.Utf16Be => new UnicodeEncoding(bigEndian: true, byteOrderMark: false),
+            _ => new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false)
+        };
+        return new StreamReader(stream, decoder, detectEncodingFromByteOrderMarks: false, bufferSize: 64 * 1024);
     }
 
     public static SaveResult Save(
@@ -245,25 +285,6 @@ public static class DocumentFile
         }
 
         return false;
-    }
-
-    private static string Decode(byte[] bytes, int offset, TextEncodingKind encoding)
-    {
-        if (offset >= bytes.Length)
-        {
-            return string.Empty;
-        }
-
-        var payload = bytes.AsSpan(offset);
-        return encoding switch
-        {
-            TextEncodingKind.Utf16Le => new UnicodeEncoding(bigEndian: false, byteOrderMark: false)
-                .GetString(payload),
-            TextEncodingKind.Utf16Be => new UnicodeEncoding(bigEndian: true, byteOrderMark: false)
-                .GetString(payload),
-            _ => new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false)
-                .GetString(payload)
-        };
     }
 
     private static byte[] Encode(string text, TextEncodingKind encoding)

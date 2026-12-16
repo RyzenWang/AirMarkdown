@@ -367,7 +367,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        var markerOffset = _editor.Text.IndexOf(TocMarker, StringComparison.Ordinal);
+        var markerOffset = GetEditorTextSnapshot().IndexOf(TocMarker, StringComparison.Ordinal);
         if (markerOffset < 0)
         {
             return;
@@ -425,7 +425,7 @@ public sealed partial class MainWindow
 
         var block = BuildTableOfContents();
         var document = _editor.Document;
-        var markerOffset = _editor.Text.IndexOf(TocMarker, StringComparison.Ordinal);
+        var markerOffset = GetEditorTextSnapshot().IndexOf(TocMarker, StringComparison.Ordinal);
         if (markerOffset >= 0)
         {
             var startLine = document.GetLineByOffset(markerOffset);

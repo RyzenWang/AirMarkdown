@@ -39,7 +39,7 @@ public partial class MainWindow
 
         try
         {
-            await File.WriteAllTextAsync(path, string.Empty);
+            await AtomicFileWriter.WriteAllBytesAsync(path, ReadOnlyMemory<byte>.Empty, flushToDisk: false);
             await RefreshFolderAsync();
             await OpenPathWithPromptAsync(path);
         }

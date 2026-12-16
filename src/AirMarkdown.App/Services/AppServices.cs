@@ -12,6 +12,10 @@ namespace AirMarkdown.App.Services;
 public sealed class AppServices : IDisposable
 {
     private bool _disposed;
+    private readonly object _settingsSaveGate = new();
+    private byte[]? _pendingSettingsBytes;
+    private bool _settingsSaveRunning;
+    private Task _settingsSaveTask = Task.CompletedTask;
 
     public AppServices(string? settingsDirectory = null, string? draftsDirectory = null)
     {
@@ -24,6 +28,7 @@ public sealed class AppServices : IDisposable
         Parser = new MarkdownParser();
         Benchmark = new BenchmarkRecorder();
         RemoteImages = new RemoteImageLoader();
+        LocalImages = new LocalImageLoader();
     }
 
     public SettingsStore SettingsStore { get; }
@@ -41,6 +46,8 @@ public sealed class AppServices : IDisposable
     public BenchmarkRecorder Benchmark { get; }
 
     public RemoteImageLoader RemoteImages { get; }
+
+    public LocalImageLoader LocalImages { get; }
 
     public bool SaveSettingsOnDispose { get; set; } = true;
 
@@ -65,8 +72,72 @@ public sealed class AppServices : IDisposable
 
     public void SaveSettings()
     {
-        SettingsStore.Save(Settings);
         SettingsChanged?.Invoke(this, EventArgs.Empty);
+        try
+        {
+            ScheduleSettingsWrite(SettingsStore.SerializeSnapshot(Settings));
+        }
+        catch
+        {
+            // Preferences must never keep the editor from working.
+        }
+    }
+
+    /// <summary>
+    /// Coalesces settings writes onto one background worker: dragging the splitter or
+    /// opening files calls SaveSettings repeatedly, and only the latest snapshot matters.
+    /// </summary>
+    private void ScheduleSettingsWrite(byte[] bytes)
+    {
+        lock (_settingsSaveGate)
+        {
+            _pendingSettingsBytes = bytes;
+            if (_settingsSaveRunning)
+            {
+                return;
+            }
+
+            _settingsSaveRunning = true;
+            _settingsSaveTask = Task.Run(PumpSettingsWrites);
+        }
+    }
+
+    private void PumpSettingsWrites()
+    {
+        while (true)
+        {
+            byte[]? bytes;
+            lock (_settingsSaveGate)
+            {
+                bytes = _pendingSettingsBytes;
+                _pendingSettingsBytes = null;
+                if (bytes is null)
+                {
+                    _settingsSaveRunning = false;
+                    return;
+                }
+            }
+
+            SettingsStore.WriteSerialized(bytes);
+        }
+    }
+
+    private void FlushSettingsWrites()
+    {
+        Task task;
+        lock (_settingsSaveGate)
+        {
+            task = _settingsSaveTask;
+        }
+
+        try
+        {
+            task.Wait(TimeSpan.FromSeconds(2));
+        }
+        catch
+        {
+            // Best effort during shutdown.
+        }
     }
 
     public void SetLanguage(string language)
@@ -174,8 +245,10 @@ public sealed class AppServices : IDisposable
             SaveSettings();
         }
 
+        FlushSettingsWrites();
         Theme.Dispose();
         Localization.Dispose();
         RemoteImages.Dispose();
+        LocalImages.Dispose();
     }
 }

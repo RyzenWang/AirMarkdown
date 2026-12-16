@@ -45,7 +45,8 @@ public sealed record PreviewContext(
     Action<MarkdownBlock> OnToggleTask,
     Action<MarkdownBlock> OnEditFrontMatter,
     bool ReadOnly,
-    RemoteImageLoader RemoteImages)
+    RemoteImageLoader RemoteImages,
+    LocalImageLoader LocalImages)
 {
     public string HtmlHint => Language == "zh-CN"
         ? "内联 HTML 未渲染，按文本显示。"
@@ -88,4 +89,8 @@ public sealed record PreviewContext(
     public string RemoteImageFailedHint => Language == "zh-CN" ? "远程图片加载失败" : "Could not load the remote image";
 
     public string MissingImageHint => Language == "zh-CN" ? "找不到图片" : "Image not found";
+
+    public string CopyCodeHint => Language == "zh-CN" ? "复制代码" : "Copy code";
+
+    public string EditLabel => Language == "zh-CN" ? "编辑" : "Edit";
 }

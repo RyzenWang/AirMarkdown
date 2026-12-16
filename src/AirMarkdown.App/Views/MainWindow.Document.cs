@@ -208,6 +208,7 @@ public sealed partial class MainWindow
             _ignoredExternalLength = -1;
 
             _suppressEditorEvents = true;
+            InvalidateTextSnapshot();
             _editor.Document = new TextDocument(loaded.Text);
             if (_activeTab is not null)
             {
@@ -593,7 +594,7 @@ public sealed partial class MainWindow
             }
 
             var oldPath = _path;
-            var result = await DocumentFile.SaveAsync(target, _editor.Text, _encoding, _newline);
+            var result = await DocumentFile.SaveAsync(target, GetEditorTextSnapshot(), _encoding, _newline);
             if (!result.Success)
             {
                 await ShowMessageAsync("L.SaveFailed", _services.Localization.T("L.SaveFailed"), result.Error);
@@ -685,7 +686,7 @@ public sealed partial class MainWindow
 
     private async Task SaveDraftAsync()
     {
-        if (!_dirty || _tooLarge)
+        if (_draftSaving || _tabs.Count == 0)
         {
             return;
         }
@@ -693,7 +694,30 @@ public sealed partial class MainWindow
         _draftSaving = true;
         try
         {
-            _lastDraft = await _services.Drafts.SaveAsync(_path, _editor.Text, _encoding, _newline);
+            // Background tabs keep their own dirty buffers; the active tab's mirror fields
+            // are the authoritative values until the next CaptureActiveTab.
+            foreach (var tab in _tabs.ToArray())
+            {
+                var active = ReferenceEquals(tab, _activeTab);
+                if (active)
+                {
+                    if (!_dirty || _tooLarge)
+                    {
+                        continue;
+                    }
+
+                    await SaveDraftForTabAsync(tab, _path, GetEditorTextSnapshot(), _encoding, _newline);
+                }
+                else
+                {
+                    if (!tab.Dirty || tab.TooLarge)
+                    {
+                        continue;
+                    }
+
+                    await SaveDraftForTabAsync(tab, tab.Path, tab.Document.Text, tab.Encoding, tab.Newline);
+                }
+            }
         }
         catch
         {
@@ -702,6 +726,31 @@ public sealed partial class MainWindow
         finally
         {
             _draftSaving = false;
+        }
+    }
+
+    private async Task SaveDraftForTabAsync(
+        DocumentTab tab,
+        string? path,
+        string text,
+        TextEncodingKind encoding,
+        string newline)
+    {
+        var existing = tab.Draft;
+        if (existing is not null &&
+            string.Equals(existing.Text, text, StringComparison.Ordinal) &&
+            existing.Encoding == encoding &&
+            existing.Newline == newline &&
+            string.Equals(existing.OriginalPath, path, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var saved = await _services.Drafts.SaveAsync(path, text, encoding, newline);
+        tab.Draft = saved;
+        if (ReferenceEquals(tab, _activeTab))
+        {
+            _lastDraft = saved;
         }
     }
 
@@ -757,6 +806,7 @@ public sealed partial class MainWindow
         _dirty = true;
 
         _suppressEditorEvents = true;
+        InvalidateTextSnapshot();
         _editor.Document = new TextDocument(draft.Text);
         if (_activeTab is not null)
         {
@@ -853,7 +903,7 @@ public sealed partial class MainWindow
 
             var documentDirectory = _path is not null ? Path.GetDirectoryName(_path) : _folder;
             var target = Path.Combine(Path.GetTempPath(), "AirMarkdown-print.html");
-            var text = _editor.Text;
+            var text = GetEditorTextSnapshot();
             var language = _services.Localization.Language;
             var fallback = _path is null ? "untitled" : Path.GetFileNameWithoutExtension(_path);
             var result = await Task.Run(() =>
@@ -914,7 +964,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var text = _editor.Text;
+            var text = GetEditorTextSnapshot();
             var documentDirectory = _path is not null ? Path.GetDirectoryName(_path) : _folder;
             var outputDirectory = Path.GetDirectoryName(target) ?? Directory.GetCurrentDirectory();
             var language = _services.Localization.Language;
@@ -1023,13 +1073,34 @@ public sealed partial class MainWindow
         }
     }
 
-    private void UpdateStatistics()
+    private void ApplyStatistics(DocumentStatistics statistics)
     {
-        _statistics = DocumentStatistics.Compute(_editor.Text);
+        _statsGeneration++;
+        _statistics = statistics;
         if (_wordsText is not null)
         {
             _wordsText.Text = _services.Localization.Format("L.Words", _statistics.Words);
             _charsText.Text = _services.Localization.Format("L.Characters", _statistics.Characters);
+        }
+    }
+
+    private async Task RefreshStatisticsAsync()
+    {
+        var generation = ++_statsGeneration;
+        var text = GetEditorTextSnapshot();
+        DocumentStatistics statistics;
+        try
+        {
+            statistics = await Task.Run(() => DocumentStatistics.Compute(text));
+        }
+        catch
+        {
+            return;
+        }
+
+        if (generation == _statsGeneration)
+        {
+            ApplyStatistics(statistics);
         }
     }
 

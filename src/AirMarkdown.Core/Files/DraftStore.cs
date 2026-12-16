@@ -48,12 +48,17 @@ public sealed class DraftStore
         }
 
         var normalized = Path.GetFullPath(originalPath);
-        if (!OperatingSystem.IsWindows())
+        if (OperatingSystem.IsWindows())
         {
+            normalized = normalized.ToLowerInvariant();
+        }
+        else
+        {
+            // Paths are case-sensitive on Linux, so folding them would collide two drafts.
             normalized = normalized.Replace('\\', '/');
         }
 
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(normalized.ToLowerInvariant()));
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(normalized));
         return Convert.ToHexString(hash.AsSpan(0, 12)).ToLowerInvariant();
     }
 
@@ -78,14 +83,15 @@ public sealed class DraftStore
             Text = text
         };
 
-        var json = await Task.Run(
-                () => JsonSerializer.Serialize(record, SettingsJsonContext.Default.DraftRecord),
+        var bytes = await Task.Run(
+                () => Utf8NoBom.GetBytes(JsonSerializer.Serialize(record, SettingsJsonContext.Default.DraftRecord)),
                 cancellationToken)
             .ConfigureAwait(false);
         await AtomicFileWriter.WriteAllBytesAsync(
                 PathFor(id),
-                Utf8NoBom.GetBytes(json),
-                cancellationToken: cancellationToken)
+                bytes,
+                cancellationToken: cancellationToken,
+                flushToDisk: false)
             .ConfigureAwait(false);
         return record;
     }

@@ -24,6 +24,35 @@ public sealed partial class MainWindow
 
     /// <summary>Set when the text changed, cleared once the preview reflects it.</summary>
     private bool _previewDirty = true;
+    private string _snapshotText = string.Empty;
+    private bool _snapshotValid;
+    private int _statsGeneration;
+
+    internal Func<string, CancellationToken, BlockDocument>? ParseHookForTest { get; set; }
+
+    internal Task ParseAndRenderForTestAsync() => ParseAndRenderAsync(immediate: true);
+
+    internal BlockDocument ParsedDocumentForTest => _document;
+
+    internal bool PreviewDirtyForTest => _previewDirty;
+
+    /// <summary>
+    /// Returns one cached full-text copy per edit generation. Parsing, statistics and TOC
+    /// checks all need the text; copying it from the editor each time is expensive on large
+    /// documents and can briefly double memory. Any edit invalidates the cache.
+    /// </summary>
+    private string GetEditorTextSnapshot()
+    {
+        if (!_snapshotValid)
+        {
+            _snapshotText = _editor.Text;
+            _snapshotValid = true;
+        }
+
+        return _snapshotText;
+    }
+
+    private void InvalidateTextSnapshot() => _snapshotValid = false;
 
     private void WireEditorEvents()
     {
@@ -128,7 +157,7 @@ public sealed partial class MainWindow
         }
 
         Profile.Mark("parse-start");
-        var text = _editor.Text;
+        var text = GetEditorTextSnapshot();
         var generation = ++_generation;
         _parseCancellation?.Cancel();
         _parseCancellation?.Dispose();
@@ -136,9 +165,17 @@ public sealed partial class MainWindow
         _parseCancellation = cancellation;
 
         BlockDocument document;
+        DocumentStatistics stats;
         try
         {
-            document = await Task.Run(() => _parser.Parse(text, cancellation.Token), cancellation.Token);
+            (document, stats) = await Task.Run(() =>
+            {
+                var parsed = ParseHookForTest is { } hook
+                    ? hook(text, cancellation.Token)
+                    : _parser.Parse(text, cancellation.Token);
+                var computed = DocumentStatistics.Compute(text);
+                return (parsed, computed);
+            }, cancellation.Token);
             Profile.Mark("parse-returned");
         }
         catch (OperationCanceledException)
@@ -157,6 +194,7 @@ public sealed partial class MainWindow
         }
 
         ApplyDocument(document);
+        ApplyStatistics(stats);
         _previewDirty = false;
         Profile.Mark("applied");
         AutoUpdateTableOfContents();
@@ -204,7 +242,6 @@ public sealed partial class MainWindow
         UpdateOutline();
         Profile.Mark("outline-done");
         UpdatePreviewEmptyState();
-        UpdateStatistics();
         Profile.Mark("stats-done");
         RefreshStatus();
 
@@ -271,6 +308,13 @@ public sealed partial class MainWindow
 
     private void OnEditorTextChanged(object? sender, EventArgs e)
     {
+        InvalidateTextSnapshot();
+        // Any edit makes an in-flight parse stale immediately, not only once the debounce
+        // timer fires. Otherwise a parse that finishes during typing can apply old blocks
+        // and clear _previewDirty, leaving the preview stuck on stale content.
+        _generation++;
+        _parseCancellation?.Cancel();
+
         if (_suppressEditorEvents || _loadingDocument)
         {
             return;

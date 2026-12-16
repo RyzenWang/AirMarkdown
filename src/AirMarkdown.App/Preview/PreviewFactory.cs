@@ -19,6 +19,8 @@ public static class PreviewFactory
 {
     private const double TextWidth = 720;
     private static readonly Thickness PreviewBlockMargin = new(0, 0, 0, 14);
+    private static readonly Dictionary<string, CodeToken[][]> CodeHighlightCache = new(StringComparer.Ordinal);
+    private const int MaxCachedCodeBlocks = 256;
 
     public static Control Create(MarkdownBlock block, PreviewContext context)
     {
@@ -183,11 +185,10 @@ public static class PreviewFactory
             TextWrapping = TextWrapping.NoWrap
         };
 
-        var lines = block.Text.ReplaceLineEndings("\n").Split('\n');
-        for (var lineIndex = 0; lineIndex < lines.Length; lineIndex++)
+        var highlighted = HighlightLines(block);
+        for (var lineIndex = 0; lineIndex < highlighted.Length; lineIndex++)
         {
-            var tokens = CodeHighlighter.Highlight(lines[lineIndex], block.Info);
-            foreach (var token in tokens)
+            foreach (var token in highlighted[lineIndex])
             {
                 var run = new Run(token.Text)
                 {
@@ -205,7 +206,7 @@ public static class PreviewFactory
                 codeText.Inlines!.Add(run);
             }
 
-            if (lineIndex < lines.Length - 1)
+            if (lineIndex < highlighted.Length - 1)
             {
                 codeText.Inlines!.Add(new LineBreak());
             }
@@ -252,7 +253,7 @@ public static class PreviewFactory
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center
         };
-        HoverTip.Attach(copyButton, context.Language == "zh-CN" ? "复制代码" : "Copy code");
+        HoverTip.Attach(copyButton, context.CopyCodeHint);
         copyButton.Click += (_, _) => context.OnCopy(block.Text);
 
         var header = new Grid
@@ -366,6 +367,43 @@ public static class PreviewFactory
         return ApplyContext(scroll, block, context);
     }
 
+    private static CodeToken[][] HighlightLines(MarkdownBlock block)
+    {
+        var key = block.Hash;
+        if (!string.IsNullOrEmpty(key))
+        {
+            lock (CodeHighlightCache)
+            {
+                if (CodeHighlightCache.TryGetValue(key, out var cached))
+                {
+                    return cached;
+                }
+            }
+        }
+
+        var lines = block.Text.ReplaceLineEndings("\n").Split('\n');
+        var result = new CodeToken[lines.Length][];
+        for (var i = 0; i < lines.Length; i++)
+        {
+            result[i] = [.. CodeHighlighter.Highlight(lines[i], block.Info)];
+        }
+
+        if (!string.IsNullOrEmpty(key))
+        {
+            lock (CodeHighlightCache)
+            {
+                if (CodeHighlightCache.Count >= MaxCachedCodeBlocks)
+                {
+                    CodeHighlightCache.Clear();
+                }
+
+                CodeHighlightCache[key] = result;
+            }
+        }
+
+        return result;
+    }
+
     private static Control CreateRule(MarkdownBlock block, PreviewContext context)
     {
         var rule = new Border
@@ -459,7 +497,7 @@ public static class PreviewFactory
             {
                 Content = new TextBlock
                 {
-                    Text = context.Language == "zh-CN" ? "编辑" : "Edit",
+                    Text = context.EditLabel,
                     FontSize = 11
                 },
                 Background = Brushes.Transparent,
@@ -628,30 +666,6 @@ public static class PreviewFactory
         host.Children.Add(image);
         AttachImageLink(host, block.ImageLink, context);
 
-        _ = Task.Run(() =>
-        {
-            Bitmap? bitmap = null;
-            try
-            {
-                using var stream = File.OpenRead(path);
-                bitmap = new Bitmap(stream);
-            }
-            catch
-            {
-                // The placeholder stays.
-            }
-
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (bitmap is not null)
-                {
-                    image.Source = bitmap;
-                    image.Opacity = 1;
-                    loading.IsVisible = false;
-                }
-            });
-        });
-
         var panel = new StackPanel { Spacing = 6 };
         panel.Children.Add(host);
         var caption = string.IsNullOrWhiteSpace(block.ImageTitle) ? block.ImageAlt : block.ImageTitle;
@@ -666,6 +680,7 @@ public static class PreviewFactory
             });
         }
 
+        _ = LoadLocalImageAsync(context, path, image, loading);
         var content = new Border
         {
             Child = panel,
@@ -674,6 +689,47 @@ public static class PreviewFactory
             Margin = new Thickness(0, 0, 0, 20)
         };
         return ApplyContext(content, block, context);
+    }
+
+    private static async Task LoadLocalImageAsync(
+        PreviewContext context,
+        string path,
+        Image image,
+        Control loading)
+    {
+        var released = false;
+        BitmapLease? lease = null;
+        image.DetachedFromVisualTree += (_, _) =>
+        {
+            released = true;
+            image.Source = null;
+            lease?.Dispose();
+            lease = null;
+        };
+
+        BitmapLease? acquired;
+        try
+        {
+            acquired = await context.LocalImages.AcquireAsync(path).ConfigureAwait(false);
+        }
+        catch
+        {
+            acquired = null;
+        }
+
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (released || acquired is null)
+            {
+                acquired?.Dispose();
+                return;
+            }
+
+            lease = acquired;
+            image.Source = acquired.Bitmap;
+            image.Opacity = 1;
+            loading.IsVisible = false;
+        });
     }
 
     private static Control CreateRemoteImage(MarkdownBlock block, PreviewContext context)
@@ -742,16 +798,42 @@ public static class PreviewFactory
         Control placeholder,
         TextBlock placeholderTitle)
     {
-        var bitmap = await context.RemoteImages.LoadAsync(url).ConfigureAwait(false);
+        var released = false;
+        BitmapLease? lease = null;
+        image.DetachedFromVisualTree += (_, _) =>
+        {
+            released = true;
+            image.Source = null;
+            lease?.Dispose();
+            lease = null;
+        };
+
+        BitmapLease? acquired;
+        try
+        {
+            acquired = await context.RemoteImages.AcquireAsync(url).ConfigureAwait(false);
+        }
+        catch
+        {
+            acquired = null;
+        }
+
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            if (bitmap is null)
+            if (released)
+            {
+                acquired?.Dispose();
+                return;
+            }
+
+            if (acquired is null)
             {
                 placeholderTitle.Text = context.RemoteImageFailedHint;
                 return;
             }
 
-            image.Source = bitmap;
+            lease = acquired;
+            image.Source = acquired.Bitmap;
             image.Opacity = 1;
             placeholder.IsVisible = false;
         });

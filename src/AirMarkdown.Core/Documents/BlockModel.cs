@@ -324,12 +324,6 @@ public static class BlockDiff
             return BlockPatch.Empty with { NewBlocks = newBlocks };
         }
 
-        var middle = new List<MarkdownBlock>(added);
-        for (var i = 0; i < added; i++)
-        {
-            middle.Add(newBlocks[prefix + i]);
-        }
-
         return new BlockPatch(prefix, removed, added, newBlocks);
     }
 

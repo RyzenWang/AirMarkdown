@@ -1212,7 +1212,8 @@ public sealed partial class MainWindow
         ToggleTaskFromPreview,
         block => _ = EditFrontMatterAsync(block),
         _readOnly || _editor.IsReadOnly,
-        _services.RemoteImages);
+        _services.RemoteImages,
+        _services.LocalImages);
 
     private void OnPreviewPointerWheel(object? sender, PointerWheelEventArgs e)
     {

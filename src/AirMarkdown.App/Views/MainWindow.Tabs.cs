@@ -99,6 +99,7 @@ public sealed partial class MainWindow
         {
             if (!ReferenceEquals(_editor.Document, tab.Document))
             {
+                InvalidateTextSnapshot();
                 _editor.Document = tab.Document;
             }
 
