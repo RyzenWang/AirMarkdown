@@ -1,7 +1,11 @@
 param(
     [string]$Exe = "artifacts/publish/win-x64/AirMarkdown.exe",
     [int]$TimeoutSeconds = 20,
-    [switch]$KeepTemp
+    [switch]$KeepTemp,
+    # GitHub-hosted Windows runners have no interactive desktop for UI Automation;
+    # they still verify the plain launch -> window -> close -> exit path. The full
+    # command-palette and discard scenarios run locally or in an interactive session.
+    [switch]$PlainOnly
 )
 
 # Process-level regression for the close paths that cannot be covered by headless xUnit:
@@ -177,6 +181,12 @@ try {
         Write-Output "PASS plain close"
     } finally {
         if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+    }
+
+    if ($PlainOnly) {
+        Write-Output "SKIP command palette smoke (-PlainOnly; requires an interactive desktop)"
+        Write-Output "SKIP discard smoke (-PlainOnly; requires an interactive desktop)"
+        return
     }
 
     # 2. Closing the main window while the command palette is open also exits.
