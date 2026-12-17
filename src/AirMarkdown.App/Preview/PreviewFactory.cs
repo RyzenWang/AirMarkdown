@@ -21,6 +21,15 @@ public static class PreviewFactory
     private static readonly Thickness PreviewBlockMargin = new(0, 0, 0, 14);
     private static readonly Dictionary<string, CodeToken[][]> CodeHighlightCache = new(StringComparer.Ordinal);
     private const int MaxCachedCodeBlocks = 256;
+    // Code blocks keep the deep navy surface from the Clear Air design in both themes,
+    // so their text, token colours and chrome use a dedicated light-on-dark palette
+    // instead of the light-theme ink brushes.
+    private static readonly IBrush CodeInk = new SolidColorBrush(Color.Parse("#DCEAFE"));
+    private static readonly IBrush CodeMuted = new SolidColorBrush(Color.Parse("#8CA5C8"));
+    private static readonly IBrush CodeKeyword = new SolidColorBrush(Color.Parse("#8DB6FF"));
+    private static readonly IBrush CodeString = new SolidColorBrush(Color.Parse("#8FE4C3"));
+    private static readonly IBrush CodeNumber = new SolidColorBrush(Color.Parse("#F2C47E"));
+    private static readonly IBrush CodeBorder = new SolidColorBrush(Color.Parse("#18314F"));
 
     public static Control Create(MarkdownBlock block, PreviewContext context)
     {
@@ -181,7 +190,7 @@ public static class PreviewFactory
             FontFamily = palette.MonoFont,
             FontSize = 13,
             LineHeight = 21,
-            Foreground = palette.Ink,
+            Foreground = CodeInk,
             TextWrapping = TextWrapping.NoWrap
         };
 
@@ -192,7 +201,7 @@ public static class PreviewFactory
             {
                 var run = new Run(token.Text)
                 {
-                    Foreground = TokenBrush(token.Kind, palette)
+                    Foreground = TokenBrush(token.Kind)
                 };
                 if (token.Kind == CodeTokenKind.Comment)
                 {
@@ -223,7 +232,7 @@ public static class PreviewFactory
             Text = language,
             FontFamily = palette.MonoFont,
             FontSize = 11,
-            Foreground = palette.InkTertiary,
+            Foreground = CodeMuted,
             LetterSpacing = 1.0,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -231,7 +240,7 @@ public static class PreviewFactory
         var copyIcon = new global::Avalonia.Controls.Shapes.Path
         {
             Data = Services.ThemeResources.Geometry("IconCopy"),
-            Stroke = palette.InkSecondary,
+            Stroke = CodeMuted,
             StrokeThickness = 1.7,
             StrokeLineCap = PenLineCap.Round,
             StrokeJoin = PenLineJoin.Round,
@@ -286,7 +295,7 @@ public static class PreviewFactory
         {
             Child = grid,
             Background = palette.CodeBackground,
-            BorderBrush = palette.Border,
+            BorderBrush = CodeBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
             ClipToBounds = true,
@@ -1024,17 +1033,17 @@ public static class PreviewFactory
         _ => HorizontalAlignment.Left
     };
 
-    private static IBrush TokenBrush(CodeTokenKind kind, PreviewPalette palette) => kind switch
+    private static IBrush TokenBrush(CodeTokenKind kind) => kind switch
     {
-        CodeTokenKind.Keyword or CodeTokenKind.Tag => palette.Coral,
-        CodeTokenKind.String or CodeTokenKind.Code => palette.Teal,
-        CodeTokenKind.Number or CodeTokenKind.Attribute => palette.Caution,
-        CodeTokenKind.Comment => palette.InkTertiary,
-        CodeTokenKind.Operator or CodeTokenKind.Punctuation => palette.InkSecondary,
-        CodeTokenKind.Heading => palette.Ink,
-        CodeTokenKind.Link => palette.Coral,
-        CodeTokenKind.Emphasis => palette.InkSecondary,
-        _ => palette.Ink
+        CodeTokenKind.Keyword or CodeTokenKind.Tag => CodeKeyword,
+        CodeTokenKind.String or CodeTokenKind.Code => CodeString,
+        CodeTokenKind.Number or CodeTokenKind.Attribute => CodeNumber,
+        CodeTokenKind.Comment => CodeMuted,
+        CodeTokenKind.Operator or CodeTokenKind.Punctuation => CodeMuted,
+        CodeTokenKind.Heading => CodeInk,
+        CodeTokenKind.Link => CodeKeyword,
+        CodeTokenKind.Emphasis => CodeInk,
+        _ => CodeInk
     };
 
     private static Control? CreateInlineImage(InlineRun run, PreviewContext context)

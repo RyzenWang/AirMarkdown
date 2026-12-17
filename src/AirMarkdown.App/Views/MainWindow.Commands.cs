@@ -22,6 +22,12 @@ public sealed partial class MainWindow
             return;
         }
 
+        if (TryHandleOverriddenShortcut(e))
+        {
+            e.Handled = true;
+            return;
+        }
+
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) ||
                    (OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Meta));
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);

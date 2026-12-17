@@ -29,6 +29,11 @@ jobs:
       - name: Test
         run: dotnet test AirMarkdown.sln -c Release --no-build --logger "trx;LogFileName=test-results.trx"
 
+      - name: Lifecycle smoke
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: pwsh tools/smoke-lifecycle.ps1 -Exe "src/AirMarkdown.App/bin/Release/net10.0/AirMarkdown.exe"
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4

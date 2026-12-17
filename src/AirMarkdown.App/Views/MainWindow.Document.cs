@@ -234,10 +234,10 @@ public sealed partial class MainWindow
                 }
                 else
                 {
-                    // Selecting the row must not re-enter the open path.
-                    _suppressFileSelection = true;
-                    SelectFileInList();
-                    _suppressFileSelection = false;
+                    // Reveal a file opened from a nested directory (for example through the
+                    // command palette) by expanding its ancestors, then sync the selected row.
+                    ExpandAncestorsOfCurrentFile();
+                    await RefreshFolderAsync();
                 }
             }
 
@@ -316,9 +316,11 @@ public sealed partial class MainWindow
         var cancellation = new CancellationTokenSource();
         _folderCancellation = cancellation;
 
-        try
-        {
-            var entries = await FolderScanner.ScanAsync(_folder, cancellation.Token);
+    try
+    {
+        ExpandAncestorsOfCurrentFile();
+        var expanded = new HashSet<string>(_expandedFolders, StringComparer.OrdinalIgnoreCase);
+        var entries = await FolderScanner.ScanVisibleAsync(_folder, expanded, cancellation.Token);
             Profile.Mark($"folder-scan-done entries={entries.Count}");
             if (cancellation.IsCancellationRequested)
             {

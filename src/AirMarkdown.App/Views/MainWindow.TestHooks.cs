@@ -38,9 +38,23 @@ public sealed partial class MainWindow
 
     internal bool ContextBarVisibleForTest => _contextBar?.IsVisible == true;
 
+    internal Border PaletteScrimForTest => _paletteScrim;
+
     internal void UpdateContextToolbarForTest() => UpdateContextToolbar();
 
     internal TextBlock ReadingProgressForTest => _readingProgressText;
 
     internal Button PreviewFocusForTest => _previewFocusButton;
+
+    internal ListBox PreviewListForTest => _previewList;
+
+    internal Task OpenFolderForTestAsync(string path) => OpenFolderAsync(path);
+
+    internal Task RefreshFolderForTestAsync() => RefreshFolderAsync();
+
+    internal System.Collections.ObjectModel.ObservableCollection<FolderEntry> VisibleFolderEntriesForTest =>
+        _visibleFolderEntries;
+
+    internal HashSet<string> ExpandedFoldersForTest => _expandedFolders;
+
 }

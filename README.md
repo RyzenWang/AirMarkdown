@@ -10,17 +10,17 @@ Source and preview sit side by side. There is no WYSIWYG. Remote images referenc
 
 ![AirMarkdown dark theme](docs/images/mainwindow-dark.png)
 
-This is 0.4.0, an early build for daily trial. It does not try to out-feature Typora; it tries to win on startup, package size, remote-image preview and clean Markdown source.
+This is 0.4.1, an early build for daily trial. It does not try to out-feature Typora; it tries to win on startup, package size, remote-image preview and clean Markdown source.
 
 ## Run it
 
-The current version is 0.4.0. Its Windows x64 portable zip is:
+The current version is 0.4.1. Its Windows x64 portable zip is:
 
 ```text
-AirMarkdown-0.4.0-win-x64.zip
+AirMarkdown-0.4.1-win-x64.zip
 ```
 
-0.4.0 is tagged `v0.4`; from an x64 Visual Studio Build Tools environment, build the zip locally with `pwsh packaging/scripts/pack.ps1 -Rid win-x64`, which also writes `SHA256SUMS.txt` under `artifacts/`. The latest GitHub Release is [v0.3](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.3), which ships 0.3.0.
+0.4.1 is tagged `v0.4.1`; from an x64 Visual Studio Build Tools environment, build the zip locally with `pwsh packaging/scripts/pack.ps1 -Rid win-x64`, which also writes `SHA256SUMS.txt` under `artifacts/`. The previous release is [v0.4](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.4), which ships 0.4.0.
 
 Unzip it and run `AirMarkdown.exe`. The portable build does not register file associations and does not take over `.md` files. Local validation packs only this zip; MSIX is built only for Microsoft Store submission (`store.yml`), not by the local pack script.
 
@@ -28,10 +28,10 @@ The package is unsigned. Windows SmartScreen will warn on first launch; choose �
 
 macOS, Linux and Windows arm64 builds have not been built or launched locally, so they are not in a release.
 
-## What 0.4.0 does
+## What 0.4.1 does
 
 - Opens `.md` / `.markdown` / `.mdown` / `.mkd` from the command line, drag and drop, a file picker, and a 10-item recent list.
-- Folder sidebar: Markdown files and subfolders only, natural order (`ch2` before `ch10`), refreshed automatically when the folder changes; `F5` forces it.
+- Folder sidebar: Markdown files and subfolders only, natural order (`ch2` before `ch10`), refreshed automatically when the folder changes; `F5` forces it. Subfolders expand in place and the current file's folder chain opens automatically.
 - Editor: Markdown highlighting, soft wrap, 4-space indent, undo/redo, find and replace, optional line numbers, font size.
 - Preview: headings, paragraphs, emphasis, strikethrough, inline code, fenced and indented code, quotes, nested lists, task lists, tables, links, local images, autolinks, rules.
 - Markdown extras: YAML front matter as a collapsible metadata card, footnotes (multi-paragraph and lists included, with backlinks), definition lists with nested blocks, GitHub alerts (`> [!NOTE]`), heading anchors with `#link` jumps, and `Ctrl+Shift+T` to insert or update a table of contents.
@@ -59,13 +59,13 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 - A second launch forwards its file path to the running window.
 - Clear Air visual refresh: blue gradient accents, floating sidebar and main cards, a centred command trigger, and quieter hierarchy throughout.
 - Command palette (`Ctrl+Shift+P`) covers files, recent files and commands; folder search (`Ctrl+Shift+F`) shows matches across Markdown files and jumps to the line.
-- Sidebar tabs for Files / Outline / Recent / Search: collapse or drag it wider, filter files, create/rename/delete files and folders, and drag a file onto a folder to move it.
+- Sidebar tabs for Files / Outline / Recent / Search: collapse or drag it wider, filter files, expand/collapse subfolders, create/rename/delete files and folders, and drag a file onto a folder to move it. New folder is also available from the command palette and More menu.
 - The format bar is grouped into paragraph style, text and insert menus; selecting text shows a compact format toolbar; typing `/` at the start of a line opens the insert menu.
 - Find bar supports match case, whole word, regular expressions, selection-only scope, replace, replace all and match counts.
 - Tabs can be dragged to reorder, closed with the middle mouse button or via “close others”; the next launch restores open tabs with their caret and scroll positions.
 - Focus writing (`F11`) hides chrome, centres the caret and highlights the current paragraph; `Esc` exits. Reading progress appears in the preview header, images click to zoom, and code blocks already copy with one click.
 - Local history keeps up to 20 saved snapshots per file for restoring a previous version; auto-save is optional; the status chip shows the saved time.
-- Settings is grouped into cards: theme, language, high contrast, reduced motion, font size and line height with a live sample, autosave, session restore, context toolbar, reading progress and export options.
+- Settings is grouped into cards: theme, language, high contrast, reduced motion (turns off the palette fade), font size and line height with a live sample, autosave, session restore, context toolbar, reading progress and export options. The shortcut editor records, resets and clears core command shortcuts with conflict checks; formatting and table keys stay reserved.
 - The start page combines drag/drop, open actions, recent files and shortcut hints.
 
 ## Shortcuts
@@ -101,6 +101,8 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 | `F5` | Refresh sidebar |
 | `F11` / `Esc` | Focus preview / leave it |
 | `F1` | Shortcut list |
+
+Core commands in this table can be remapped in Settings → Customize shortcuts…. Formatting, table editing and text editing shortcuts are fixed and reserved.
 
 ## Build
 
@@ -171,12 +173,12 @@ Unhandled exceptions, and exceptions observed on abandoned tasks, are appended t
 - No math or Mermaid.
   - Math and Mermaid fences render as ordinary code blocks.
 - Inline HTML outside the supported subset (`mark`, `sub`, `sup`, `kbd`, `u`, `s` / `del`) is shown as text; HTML comments are hidden.
-- Tabs are a flat list: no split panes; tabs can be reordered by dragging and the last session is restored.
+- Tabs are a single group: tabs cannot be moved into separate editor groups; they can be reordered by dragging and the last session is restored.
 - The sidebar can be collapsed and resized, but cannot be docked to the right.
 - No built-in PDF export (`Ctrl+P` opens the browser print view); no cloud sync, accounts, collaboration, telemetry, crash reporting, update checks, plugins, mobile or web version.
 - Remote images are downloaded over HTTPS. A GitHub raw URL is first resolved to a local checkout when the repository sits next to the document (offline mirror); otherwise it is fetched. On failure the preview keeps the URL in a placeholder. HTML export does not fetch remote images and keeps a placeholder for them.
 - No cross-block selection; select inside a block only.
-- Watching is per document and per sidebar folder, one level deep. A renamed or deleted file still needs a manual reload.
+- The sidebar can expand subfolders, but automatic watching is still only for the current document and the top level of the sidebar folder. A renamed or deleted file still needs a manual reload.
 - Files over 10 MB open read-only.
 - Documents over 1 MB can get slow; see the table above.
 - The IME preedit client and underline overlay are implemented; the full six-item manual IME matrix (Windows / Linux / macOS) has not been run. Please include platform, IME and steps in a report.

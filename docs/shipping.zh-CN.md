@@ -41,9 +41,9 @@ AirMarkdown-0.2.0-linux-arm64.zip
 
 工作流分工：
 
-- `build.yml`：Windows + Linux 的 restore / build / test，每次 push 和 PR 都跑，是发版前的信号。
+- `build.yml`：Windows + Linux 的 restore / build / test，每次 push 和 PR 都跑，是发版前的信号；Windows 还会运行真实进程的生命周期冒烟（`tools/smoke-lifecycle.ps1`）。
 - `macos.yml`：macOS 单独一个工作流，best effort。宿主 Apple Silicon runner 容量不足时，作业会排队约 15 分钟后被取消（没有 runner、0 个步骤、没有日志），这是 GitHub 基础设施问题，不是构建失败。它既不影响 `build`，也不影响发版；runner 可用时重跑这个工作流即可。
-- `release.yml`：`v*` 标签触发，只构建 win-x64，然后创建 GitHub Release（上传 zip 与 `SHA256SUMS.txt`）。
+- `release.yml`：`v*` 标签触发，先跑测试和生命周期冒烟，再只构建 win-x64，然后创建 GitHub Release。标题使用标签名，正文从对应标签的 `CHANGELOG.md` 段落生成（`packaging/scripts/release-notes.ps1`），并上传 zip 与 `SHA256SUMS.txt`。
 - `store.yml`：手动触发，构建 MSIX（不挂 Release）。
 
 手动补发一个已经存在的标签：
@@ -58,6 +58,18 @@ gh workflow run release.yml --ref main -f tag=v0.2.0
 
 ```powershell
 pwsh packaging/scripts/pack.ps1 -Rid win-x64
+```
+
+对构建出的应用执行关闭 / 生命周期冒烟：
+
+```powershell
+pwsh tools/smoke-lifecycle.ps1 -Exe "src/AirMarkdown.App/bin/Release/net10.0/AirMarkdown.exe"
+```
+
+只预览某个标签将生成的 Release notes（不操作 GitHub）：
+
+```powershell
+pwsh packaging/scripts/release-notes.ps1 -Tag v0.4.1 -Output release-notes.md
 ```
 
 脚本做三件事：

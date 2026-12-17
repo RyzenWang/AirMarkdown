@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
@@ -29,16 +30,21 @@ public sealed class CommandPaletteWindow : Window
     private readonly ListBox _list;
     private readonly TextBlock _emptyText;
     private readonly LocalizationService _localization;
+    private readonly bool _reduceMotion;
+    private readonly Border _panel;
+    private DispatcherTimer? _deactivationCloseTimer;
 
     internal TextBox SearchBoxForTest => _input;
 
     internal CommandPaletteWindow(
         Window owner,
         LocalizationService localization,
-        IReadOnlyList<CommandPaletteItem> items)
+        IReadOnlyList<CommandPaletteItem> items,
+        bool reduceMotion = false)
     {
         _localization = localization;
         _allItems = items;
+        _reduceMotion = reduceMotion;
 
         Title = localization.T("L.CommandPalette");
         Width = 620;
@@ -134,6 +140,20 @@ public sealed class CommandPaletteWindow : Window
         grid.Children.Add(footer);
 
         panel.Child = grid;
+        _panel = panel;
+        if (!reduceMotion)
+        {
+            panel.Opacity = 0;
+            panel.Transitions =
+            [
+                new DoubleTransition
+                {
+                    Property = OpacityProperty,
+                    Duration = TimeSpan.FromMilliseconds(140)
+                }
+            ];
+        }
+
         Content = panel;
 
         _input.TextChanged += (_, _) => ApplyFilter();
@@ -145,16 +165,38 @@ public sealed class CommandPaletteWindow : Window
         {
             ApplyFilter();
             _input.Focus();
+            if (!_reduceMotion && _panel.Opacity < 1)
+            {
+                Dispatcher.UIThread.Post(() => _panel.Opacity = 1, DispatcherPriority.Background);
+            }
         };
         Deactivated += (_, _) =>
         {
-            // Behave like a real palette: losing focus (clicking the editor, another window
-            // or the desktop) dismisses it just like Escape does.
-            if (IsVisible)
+            // Clicking the owner window both deactivates this window and delivers a pointer
+            // event to the owner's scrim. Delay closing slightly so the scrim can receive
+            // that first click; clicking another app or the desktop still closes after 180 ms.
+            if (!IsVisible)
             {
-                Close();
+                return;
             }
+
+            _deactivationCloseTimer?.Stop();
+            _deactivationCloseTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(180)
+            };
+            _deactivationCloseTimer.Tick += (_, _) =>
+            {
+                _deactivationCloseTimer?.Stop();
+                if (IsVisible && !IsActive)
+                {
+                    Close();
+                }
+            };
+            _deactivationCloseTimer.Start();
         };
+        Activated += (_, _) => _deactivationCloseTimer?.Stop();
+        Closed += (_, _) => _deactivationCloseTimer?.Stop();
         ApplyFilter();
     }
 

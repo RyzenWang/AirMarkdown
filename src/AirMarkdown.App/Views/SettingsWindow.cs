@@ -63,6 +63,26 @@ public sealed class SettingsWindow : Window
             ("English", () => services.SetLanguage(LocalizationService.English), () => services.Localization.Language == LocalizationService.English)));
         appearance.Children.Add(CheckRow("L.HighContrast", () => services.Settings.HighContrast, value => services.SetHighContrast(value)));
         appearance.Children.Add(CheckRow("L.ReduceMotion", () => services.Settings.ReduceMotion, value => services.Settings.ReduceMotion = value));
+        var shortcutsRow = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            Margin = new Thickness(0, 2)
+        };
+        var shortcutsLabel = Text("L.Shortcuts");
+        shortcutsLabel.FontSize = 12.5;
+        shortcutsLabel.VerticalAlignment = VerticalAlignment.Center;
+        shortcutsRow.Children.Add(shortcutsLabel);
+        var shortcutsButton = new Button
+        {
+            Content = Text("L.EditShortcuts"),
+            Height = 30,
+            Padding = new Thickness(10, 0)
+        };
+        shortcutsButton.Classes.Add("ghost");
+        shortcutsButton.Click += (_, _) => _ = ShortcutsWindow.ShowAsync(this, services);
+        Grid.SetColumn(shortcutsButton, 1);
+        shortcutsRow.Children.Add(shortcutsButton);
+        appearance.Children.Add(shortcutsRow);
         content.Children.Add(Card(appearance));
 
         var editor = new StackPanel { Spacing = 8 };

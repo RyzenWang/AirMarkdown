@@ -1,5 +1,10 @@
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using AvaloniaEdit.Document;
@@ -108,6 +113,48 @@ public sealed class NewInteractionTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void WindowKeyboardShortcutOpensTheCommandPalette()
+    {
+        var (window, services) = CreateWindow();
+        window.EditorForTest.Focus();
+        Dispatcher.UIThread.RunJobs();
+
+        window.KeyPress(Key.P, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.P, null);
+        window.KeyRelease(Key.P, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.P, null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.NotNull(window.CommandPaletteForTest);
+        window.CommandPaletteForTest!.Close();
+        Dispatcher.UIThread.RunJobs();
+        window.Close();
+        services.Dispose();
+    }
+
+    [AvaloniaFact]
+    public void CustomShortcutReplacesTheDefaultGesture()
+    {
+        var (window, services) = CreateWindow();
+        services.Settings.ShortcutOverrides["commandPalette"] = "Ctrl+Alt+P";
+        window.EditorForTest.Focus();
+        Dispatcher.UIThread.RunJobs();
+
+        window.KeyPress(Key.P, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.P, null);
+        window.KeyRelease(Key.P, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.P, null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(window.CommandPaletteForTest);
+
+        window.KeyPress(Key.P, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.P, null);
+        window.KeyRelease(Key.P, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.P, null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(window.CommandPaletteForTest);
+
+        window.CommandPaletteForTest!.Close();
+        Dispatcher.UIThread.RunJobs();
+        window.Close();
+        services.Dispose();
+    }
+
+    [AvaloniaFact]
     public void ClosingOwnerAlsoClosesTheCommandPalette()
     {
         var (window, services) = CreateWindow();
@@ -121,6 +168,131 @@ public sealed class NewInteractionTests : IDisposable
 
         Assert.Null(window.CommandPaletteForTest);
         Assert.False(palette!.IsVisible);
+        services.Dispose();
+    }
+
+    [AvaloniaFact]
+    public void PaletteScrimShowsAndSwallowsTheOutsideClick()
+    {
+        var (window, services) = CreateWindow();
+        window.OpenCommandPaletteForTest();
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(window.CommandPaletteForTest);
+        Assert.True(window.PaletteScrimForTest.IsVisible);
+
+        window.MouseDown(new Point(80, 300), MouseButton.Left, RawInputModifiers.None);
+        window.MouseUp(new Point(80, 300), MouseButton.Left, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(window.CommandPaletteForTest);
+        Assert.False(window.PaletteScrimForTest.IsVisible);
+        window.Close();
+        services.Dispose();
+    }
+
+    [AvaloniaFact]
+    public void ReduceMotionTurnsOffThePaletteTransition()
+    {
+        var (window, services) = CreateWindow();
+        window.OpenCommandPaletteForTest();
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(window.PaletteScrimForTest.Transitions);
+        window.CommandPaletteForTest!.Close();
+        Dispatcher.UIThread.RunJobs();
+
+        services.Settings.ReduceMotion = true;
+        window.OpenCommandPaletteForTest();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(window.PaletteScrimForTest.Transitions);
+        Assert.Equal(1, window.PaletteScrimForTest.Opacity);
+        window.CommandPaletteForTest!.Close();
+        Dispatcher.UIThread.RunJobs();
+        window.Close();
+        services.Dispose();
+    }
+
+    [AvaloniaFact]
+    public async Task DiscardingTheClosePromptClosesTheWindow()
+    {
+        var file = Path.Combine(_root, "discard.md");
+        File.WriteAllText(file, "# Original\n");
+        var (window, services) = CreateWindow();
+        await window.OpenFileForTestAsync(file);
+        window.EditorForTest.Document.Insert(0, "changed ");
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(window.IsDirtyForTest);
+
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+        var prompt = window.OwnedWindows.OfType<UnsavedChangesDialog>().FirstOrDefault();
+        Assert.NotNull(prompt);
+        prompt!.ChooseForTest(UnsavedChoice.Discard);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(window.IsVisible);
+        Assert.False(window.IsDirtyForTest);
+        Assert.Equal("# Original\n", File.ReadAllText(file));
+        services.Dispose();
+    }
+
+    [AvaloniaFact]
+    public async Task FolderTreeExpandsChildrenAndRevealsTheCurrentFile()
+    {
+        var sub = Path.Combine(_root, "sub");
+        var deep = Path.Combine(sub, "deep");
+        Directory.CreateDirectory(deep);
+        File.WriteAllText(Path.Combine(_root, "root.md"), "# Root\n");
+        File.WriteAllText(Path.Combine(sub, "sub.md"), "# Sub\n");
+        var deepFile = Path.Combine(deep, "deep.md");
+        File.WriteAllText(deepFile, "# Deep\n");
+
+        var (window, services) = CreateWindow();
+        await window.OpenFolderForTestAsync(_root);
+        Assert.Contains(window.VisibleFolderEntriesForTest, entry =>
+            entry.IsDirectory && entry.Name == "sub" && entry.Depth == 0 && !entry.IsExpanded);
+        Assert.DoesNotContain(window.VisibleFolderEntriesForTest, entry => entry.Name == "sub.md");
+
+        window.ExpandedFoldersForTest.Add(sub);
+        await window.RefreshFolderForTestAsync();
+        Assert.Contains(window.VisibleFolderEntriesForTest, entry =>
+            entry.Name == "sub" && entry.IsDirectory && entry.IsExpanded);
+        Assert.Contains(window.VisibleFolderEntriesForTest, entry =>
+            entry.Name == "sub.md" && entry.Depth == 1);
+        Assert.DoesNotContain(window.VisibleFolderEntriesForTest, entry => entry.Name == "deep.md");
+
+        await window.OpenFileForTestAsync(deepFile);
+        Assert.Contains(deep, window.ExpandedFoldersForTest);
+        Assert.Contains(window.VisibleFolderEntriesForTest, entry =>
+            entry.Name == "deep.md" && entry.Depth == 2);
+
+        window.Close();
+        services.Dispose();
+    }
+
+    [AvaloniaFact]
+    public async Task CodeBlockTextUsesLightInkOnTheDarkSurface()
+    {
+        var file = Path.Combine(_root, "code.md");
+        File.WriteAllText(file, "# Code\n\n```bash\ngit clone example\n```\n");
+        var (window, services) = CreateWindow();
+        await window.OpenFileForTestAsync(file);
+        await Task.Delay(300);
+        Dispatcher.UIThread.RunJobs();
+
+        var codeText = window.PreviewListForTest.GetVisualDescendants()
+            .OfType<SelectableTextBlock>()
+            .FirstOrDefault(text => text.Inlines?.OfType<Run>()
+                .Any(run => run.Text?.Contains("git clone", StringComparison.Ordinal) == true) == true);
+        Assert.NotNull(codeText);
+        var ink = Assert.IsType<SolidColorBrush>(codeText!.Foreground);
+        Assert.Equal(Color.Parse("#DCEAFE"), ink.Color);
+
+        var surface = codeText.GetVisualAncestors().OfType<Border>()
+            .FirstOrDefault(border => border.Background is ISolidColorBrush brush &&
+                                      brush.Color == Color.Parse("#0D2039"));
+        Assert.NotNull(surface);
+
+        window.Close();
         services.Dispose();
     }
 

@@ -94,6 +94,8 @@ public sealed class UnsavedChangesDialog : Window
         Close(_choice);
     }
 
+    internal void ChooseForTest(UnsavedChoice choice) => Finish(choice);
+
     private static TextBlock Text(string key)
     {
         var block = new TextBlock();
@@ -519,20 +521,29 @@ public sealed class HelpWindow : Window
         LocalizationService.BindText(title, "L.HelpTitle");
         grid.Children.Add(title);
 
-        var rows = new (string Key, string Action)[]
+        string Keys(string actionId)
         {
-            ("Ctrl+O / Ctrl+Shift+O", "L.ShortcutOpen"),
-            ("Ctrl+N", "L.ShortcutNew"),
-            ("Ctrl+S / Ctrl+Shift+S", "L.ShortcutSave"),
-("Ctrl+F / Ctrl+H", "L.ShortcutFind"),
-("Ctrl+Shift+P", "L.ShortcutCommand"),
-("Ctrl+Shift+F", "L.ShortcutFolderSearch"),
+            var action = ShortcutCatalog.Actions.First(candidate => candidate.Id == actionId);
+            var gestures = ShortcutCatalog.EffectiveGestures(services.Settings, action);
+            return gestures.Count == 0
+                ? services.Localization.T("L.ShortcutUnbound")
+                : string.Join(" / ", gestures);
+        }
+
+        var rows = new List<(string Key, string Action)>
+        {
+            ($"{Keys("openFile")} / {Keys("openFolder")}", "L.ShortcutOpen"),
+            (Keys("newTab"), "L.ShortcutNew"),
+            ($"{Keys("save")} / {Keys("saveAs")}", "L.ShortcutSave"),
+            ($"{Keys("find")} / {Keys("replace")}", "L.ShortcutFind"),
+            (Keys("commandPalette"), "L.ShortcutCommand"),
+            (Keys("folderSearch"), "L.ShortcutFolderSearch"),
             ("F3 / Shift+F3", "L.ShortcutFind"),
-            ("Ctrl+E", "L.ShortcutView"),
+            (Keys("toggleView"), "L.ShortcutView"),
             ("Ctrl+B / Ctrl+I / Ctrl+K / Ctrl+Shift+K", "L.ShortcutFormat"),
-            ("Ctrl+Shift+L", "L.ShortcutLanguage"),
-            ("Ctrl+Shift+T", "L.ShortcutToc"),
-            ("Ctrl+Shift+A", "L.ShortcutAnchor"),
+            (Keys("toggleLanguage"), "L.ShortcutLanguage"),
+            (Keys("insertToc"), "L.ShortcutToc"),
+            (Keys("copyAnchor"), "L.ShortcutAnchor"),
             ("Alt+Enter / Alt+Backspace", "L.ShortcutTableRow"),
             ("Alt+Right / Alt+Left", "L.ShortcutTableColumn"),
             ("Alt+A", "L.ShortcutTableAlign"),
@@ -545,13 +556,33 @@ public sealed class HelpWindow : Window
             ("Ctrl+Shift+I", "L.ShortcutImage"),
             ("Ctrl+Shift+M", "L.ShortcutTable"),
             ("F5", "L.ShortcutRefresh"),
-            ("Ctrl+P", "L.Print"),
-            ("F11 / Esc", "L.ShortcutFocus"),
-            ("Ctrl+W", "L.ShortcutClose"),
+            (Keys("print"), "L.Print"),
+            ($"{Keys("focusMode")} / Esc", "L.ShortcutFocus"),
+            (Keys("closeTab"), "L.ShortcutClose"),
             ("Ctrl+= / Ctrl+- / Ctrl+0", "L.ShortcutZoom"),
             ("Tab / Shift+Tab", "L.ShortcutTab"),
-            ("F1", "L.ShortcutShortcuts")
+            (Keys("toggleHelp"), "L.ShortcutShortcuts")
         };
+
+        foreach (var extraId in new[] { "toggleSidebar", "localHistory", "toggleTheme" })
+        {
+            var action = ShortcutCatalog.Actions.First(candidate => candidate.Id == extraId);
+            var gestures = ShortcutCatalog.EffectiveGestures(services.Settings, action);
+            if (gestures.Count > 0)
+            {
+                rows.Add((string.Join(" / ", gestures), action.NameKey));
+            }
+        }
+
+        var hint = new TextBlock
+        {
+            FontSize = 12,
+            Foreground = ThemeResources.Brush("InkSecondary", Color.Parse("#69645C")),
+            Margin = new Thickness(0, 6, 0, 0)
+        };
+        LocalizationService.BindText(hint, "L.HelpCustomize");
+        Grid.SetRow(hint, 1);
+        grid.Children.Add(hint);
 
         var list = new StackPanel { Spacing = 0, Margin = new Thickness(0, 18, 0, 12) };
         foreach (var (keys, actionKey) in rows)
@@ -578,6 +609,7 @@ public sealed class HelpWindow : Window
 
         var scroll = new ScrollViewer { Content = list };
         Grid.SetRow(scroll, 1);
+        scroll.Margin = new Thickness(0, 26, 0, 0);
         grid.Children.Add(scroll);
 
         var close = new Button

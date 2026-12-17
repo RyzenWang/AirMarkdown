@@ -1,6 +1,11 @@
 namespace AirMarkdown.Core.Files;
 
-public sealed record FolderEntry(string Name, string FullPath, bool IsDirectory);
+public sealed record FolderEntry(
+    string Name,
+    string FullPath,
+    bool IsDirectory,
+    int Depth = 0,
+    bool IsExpanded = false);
 
 /// <summary>
 /// Natural ordering for file names: ch2 comes before ch10, and 02 before 2 only as a
@@ -147,4 +152,56 @@ public static class FolderScanner
         string folder,
         CancellationToken cancellationToken = default) =>
         await Task.Run(() => Scan(folder, cancellationToken), cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
+    /// Flattens a folder tree to the rows currently visible. Only directories present in
+    /// <paramref name="expandedFolders"/> recurse; each child gets its parent's depth + 1.
+    /// </summary>
+    public static IReadOnlyList<FolderEntry> ScanVisible(
+        string folder,
+        IReadOnlySet<string> expandedFolders,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        ArgumentNullException.ThrowIfNull(expandedFolders);
+        var rows = new List<FolderEntry>();
+        AppendLevel(folder, depth: 0);
+        return rows;
+
+        void AppendLevel(string directory, int depth)
+        {
+            IReadOnlyList<FolderEntry> entries;
+            try
+            {
+                entries = Scan(directory, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                // A folder that vanished or cannot be listed simply contributes no rows.
+                return;
+            }
+
+            foreach (var entry in entries)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var expanded = entry.IsDirectory && expandedFolders.Contains(entry.FullPath);
+                rows.Add(entry with { Depth = depth, IsExpanded = expanded });
+                if (expanded)
+                {
+                    AppendLevel(entry.FullPath, depth + 1);
+                }
+            }
+        }
+    }
+
+    public static async Task<IReadOnlyList<FolderEntry>> ScanVisibleAsync(
+        string folder,
+        IReadOnlySet<string> expandedFolders,
+        CancellationToken cancellationToken = default) =>
+        await Task.Run(() => ScanVisible(folder, expandedFolders, cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
 }

@@ -43,6 +43,7 @@ public sealed partial class MainWindow
     private Button _maxButton = null!;
     private Button _themeButton = null!;
     private Border _dropOverlay = null!;
+    private Border _paletteScrim = null!;
     private TextBlock _dropText = null!;
     private Canvas _tipLayer = null!;
     private Border _tipBubble = null!;
@@ -169,6 +170,23 @@ public sealed partial class MainWindow
         Grid.SetRow(_statusBar, 3);
         root.Children.Add(_statusBar);
 
+        // Catches the first click while the command palette is open, so clicking "outside"
+        // dismisses the palette without also activating the title-bar button or a file row
+        // underneath the pointer.
+        _paletteScrim = new Border
+        {
+            Background = new SolidColorBrush(Color.FromArgb(0x24, 0x0B, 0x1B, 0x33)),
+            IsVisible = false,
+            ZIndex = 40
+        };
+        Grid.SetRowSpan(_paletteScrim, 4);
+        _paletteScrim.PointerPressed += (_, e) =>
+        {
+            _commandPalette?.Close();
+            e.Handled = true;
+        };
+        root.Children.Add(_paletteScrim);
+
         _dropOverlay = new Border
         {
             BorderBrush = ThemeResources.Brush("Coral", Color.Parse("#3473F2")),
@@ -216,9 +234,6 @@ public sealed partial class MainWindow
         root.AddHandler(PointerPressedEvent, (_, _) =>
         {
             HoverTip.Hide();
-            // A click on the owner window is "outside" the floating palette: dismiss it before
-            // the click can be mistaken for an in-palette selection.
-            _commandPalette?.Close();
         }, RoutingStrategies.Tunnel);
 
         Content = root;
@@ -940,8 +955,31 @@ public sealed partial class MainWindow
         {
             Orientation = Orientation.Horizontal,
             Spacing = 7,
+            Margin = new Thickness(entry.Depth * 13, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
+
+        if (entry.IsDirectory)
+        {
+            var toggle = new Border
+            {
+                Width = 18,
+                Height = 22,
+                Background = Brushes.Transparent,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Tag = entry.FullPath,
+                Child = CreateIcon(entry.IsExpanded ? "IconChevronDown" : "IconChevronRight", 10, "InkTertiary")
+            };
+            toggle.Classes.Add("folderToggle");
+            row.Children.Add(toggle);
+        }
+        else
+        {
+            row.Children.Add(new Border { Width = 18, Height = 22 });
+        }
+
         var icon = CreateIcon(entry.IsDirectory ? "IconFolder" : "IconDocument", 14,
             entry.IsDirectory ? "InkTertiary" : "InkSecondary");
         row.Children.Add(icon);

@@ -97,6 +97,44 @@ public sealed class SearchAndHistoryTests : IDisposable
         Assert.Equal(0, settings.SessionTabs[0].CaretOffset);
     }
 
+    [Fact]
+    public void ScanVisibleFlattensOnlyExpandedDirectories()
+    {
+        var nested = Path.Combine(_root, "notes");
+        var deep = Path.Combine(nested, "deep");
+        Directory.CreateDirectory(deep);
+        File.WriteAllText(Path.Combine(_root, "root.md"), "# root\n");
+        File.WriteAllText(Path.Combine(nested, "child.md"), "# child\n");
+        File.WriteAllText(Path.Combine(deep, "deep.md"), "# deep\n");
+
+        var collapsed = FolderScanner.ScanVisible(_root, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        Assert.DoesNotContain(collapsed, entry => entry.Name == "child.md");
+        Assert.Contains(collapsed, entry => entry.Name == "notes" && entry.Depth == 0 && !entry.IsExpanded);
+
+        var expanded = FolderScanner.ScanVisible(
+            _root,
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { nested });
+        Assert.Contains(expanded, entry => entry.Name == "notes" && entry.Depth == 0 && entry.IsExpanded);
+        Assert.Contains(expanded, entry => entry.Name == "child.md" && entry.Depth == 1);
+        Assert.DoesNotContain(expanded, entry => entry.Name == "deep.md");
+    }
+
+    [Fact]
+    public void ShortcutOverridesAreTrimmedAndCaseInsensitive()
+    {
+        var settings = new AppSettings
+        {
+            ShortcutOverrides = new Dictionary<string, string>
+            {
+                [" commandPalette "] = " Ctrl+Alt+P ",
+                ["save"] = ""
+            }
+        }.Normalize();
+
+        Assert.Equal("Ctrl+Alt+P", settings.ShortcutOverrides["COMMANDPALETTE"]);
+        Assert.Equal(string.Empty, settings.ShortcutOverrides["SAVE"]);
+    }
+
     public void Dispose()
     {
         try

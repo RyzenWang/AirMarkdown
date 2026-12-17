@@ -1,3 +1,4 @@
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using AirMarkdown.App.Services;
@@ -63,6 +64,8 @@ public sealed partial class MainWindow
             () => _ = PickAndOpenFolderAsync()));
         items.Add(new CommandPaletteItem(loc.T("L.NewTab"), command, "IconPlus", "Ctrl+T",
             () => _ = NewTabAsync()));
+        items.Add(new CommandPaletteItem(loc.T("L.NewFolder"), command, "IconFolderPlus", null,
+            () => _ = NewFolderAsync()));
         items.Add(new CommandPaletteItem(loc.T("L.Save"), command, "IconSave", "Ctrl+S",
             () => _ = SaveAsync(saveAs: false)));
         items.Add(new CommandPaletteItem(loc.T("L.SaveAs"), command, "IconSave", "Ctrl+Shift+S",
@@ -100,7 +103,7 @@ public sealed partial class MainWindow
         items.Add(new CommandPaletteItem(loc.T("L.About"), loc.T("L.CommandCommands"), "IconInfo", null,
             () => _ = AboutWindow.ShowAsync(this, _services)));
 
-        var window = new CommandPaletteWindow(this, loc, items);
+        var window = new CommandPaletteWindow(this, loc, items, _services.Settings.ReduceMotion);
         _commandPalette = window;
         window.Closed += (_, _) =>
         {
@@ -108,8 +111,38 @@ public sealed partial class MainWindow
             {
                 _commandPalette = null;
             }
+
+            _paletteScrim.IsVisible = false;
+            _paletteScrim.Opacity = 0;
         };
         window.Show(this);
+        ShowPaletteScrim();
+    }
+
+    private void ShowPaletteScrim()
+    {
+        var reduceMotion = _services.Settings.ReduceMotion;
+        _paletteScrim.Transitions = reduceMotion
+            ? null
+            : new Transitions
+            {
+                new DoubleTransition
+                {
+                    Property = OpacityProperty,
+                    Duration = TimeSpan.FromMilliseconds(160)
+                }
+            };
+        _paletteScrim.IsVisible = true;
+        if (reduceMotion)
+        {
+            _paletteScrim.Opacity = 1;
+            return;
+        }
+
+        _paletteScrim.Opacity = 0;
+        Dispatcher.UIThread.Post(
+            () => _paletteScrim.Opacity = 1,
+            DispatcherPriority.Background);
     }
 
     private void OpenFolderSearch()

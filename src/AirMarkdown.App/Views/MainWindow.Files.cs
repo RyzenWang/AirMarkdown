@@ -6,10 +6,42 @@ namespace AirMarkdown.App.Views;
 
 public partial class MainWindow
 {
+    private readonly HashSet<string> _expandedFolders = new(StringComparer.OrdinalIgnoreCase);
+
     private FolderEntry? SelectedFileEntry => _fileList.SelectedItem as FolderEntry;
 
     private List<FolderEntry> SelectedFileEntries =>
         _fileList.SelectedItems?.OfType<FolderEntry>().ToList() ?? [];
+
+    private void ExpandAncestorsOfCurrentFile()
+    {
+        if (_folder is null || _path is null || !IsInside(_path, _folder))
+        {
+            return;
+        }
+
+        var root = Path.GetFullPath(_folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var directory = Path.GetDirectoryName(Path.GetFullPath(_path));
+        while (!string.IsNullOrEmpty(directory) &&
+               IsInside(directory, _folder) &&
+               !string.Equals(directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                   root,
+                   StringComparison.OrdinalIgnoreCase))
+        {
+            _expandedFolders.Add(directory);
+            directory = Path.GetDirectoryName(directory);
+        }
+    }
+
+    private void ToggleFolderExpansion(string path)
+    {
+        if (!_expandedFolders.Add(path))
+        {
+            _expandedFolders.Remove(path);
+        }
+
+        _ = RefreshFolderAsync();
+    }
 
     private async Task NewFileAsync()
     {
@@ -45,6 +77,58 @@ public partial class MainWindow
             await AtomicFileWriter.WriteAllBytesAsync(path, ReadOnlyMemory<byte>.Empty, flushToDisk: false);
             await RefreshFolderAsync();
             await OpenPathWithPromptAsync(path);
+        }
+        catch (Exception exception)
+        {
+            SetStatusMessage(exception.Message, success: false);
+        }
+    }
+
+    private async Task NewFolderAsync()
+    {
+        if (_folder is null)
+        {
+            await PickAndOpenFolderAsync();
+            if (_folder is null)
+            {
+                return;
+            }
+        }
+
+        var name = await TextInputDialog.ShowAsync(this, _services, "L.NewFolder", "new-folder");
+        if (name is null)
+        {
+            return;
+        }
+
+        var trimmed = name.Trim();
+        if (trimmed.Length == 0 ||
+            trimmed is "." or ".." ||
+            trimmed.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            trimmed.Contains('/') ||
+            trimmed.Contains('\\'))
+        {
+            SetStatusMessage(_services.Localization.T("L.InvalidFileName"), success: false);
+            return;
+        }
+
+        var parent = SelectedFileEntries is [FolderEntry { IsDirectory: true } selected] &&
+                     IsInside(selected.FullPath, _folder)
+            ? selected.FullPath
+            : _folder;
+        var target = Path.Combine(parent, trimmed);
+        if (File.Exists(target) || Directory.Exists(target))
+        {
+            SetStatusMessage(_services.Localization.T("L.FileExists"), success: false);
+            return;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(target);
+            _expandedFolders.Add(parent);
+            await RefreshFolderAsync();
+            SetStatusMessage(_services.Localization.T("L.FolderCreated"), success: true);
         }
         catch (Exception exception)
         {
@@ -250,6 +334,15 @@ public partial class MainWindow
             WatchCurrentDocument();
             UpdateChrome();
             UpdateTabStrip();
+        }
+
+        foreach (var expanded in _expandedFolders.Where(path => IsSameOrInside(path, oldPath)).ToArray())
+        {
+            if (ReplacePathPrefix(expanded, oldPath, newPath) is { } updated)
+            {
+                _expandedFolders.Remove(expanded);
+                _expandedFolders.Add(updated);
+            }
         }
 
         var recent = _services.Settings.RecentFiles;

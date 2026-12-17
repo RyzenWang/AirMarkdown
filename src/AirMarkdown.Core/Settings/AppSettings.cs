@@ -47,6 +47,12 @@ public sealed class AppSettings
 
     public bool ShowReadingProgress { get; set; } = true;
 
+    /// <summary>
+    /// User-recorded key gestures keyed by shortcut action id. An empty value disables the
+    /// shortcut; an absent key keeps the action's built-in default.
+    /// </summary>
+    public Dictionary<string, string> ShortcutOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     public string? LastFolder { get; set; }
 
     public string? LastFile { get; set; }
@@ -148,6 +154,22 @@ public sealed class AppSettings
 
         SessionTabs = session;
         ActiveSessionFile = string.IsNullOrWhiteSpace(ActiveSessionFile) ? null : ActiveSessionFile.Trim();
+
+        var shortcuts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (ShortcutOverrides is not null)
+        {
+            foreach (var pair in ShortcutOverrides)
+            {
+                if (string.IsNullOrWhiteSpace(pair.Key) || shortcuts.Count >= 64)
+                {
+                    continue;
+                }
+
+                shortcuts[pair.Key.Trim()] = pair.Value?.Trim() ?? string.Empty;
+            }
+        }
+
+        ShortcutOverrides = shortcuts;
         return this;
     }
 

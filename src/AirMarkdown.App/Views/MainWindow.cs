@@ -107,6 +107,7 @@ public sealed partial class MainWindow : Window
         Classes.Add("shell");
 
         BuildUi();
+        AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         WireEditorEvents();
         ApplySettingsToEditor();
         SetSidebarMode(0);

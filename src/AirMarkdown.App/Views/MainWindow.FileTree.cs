@@ -16,9 +16,24 @@ public sealed partial class MainWindow
 
     private void OnFileListPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(_fileList).Properties.IsLeftButtonPressed ||
-            e.Source is not Visual source ||
-            source.GetVisualAncestors().OfType<Button>().Any())
+        if (e.Source is not Visual source ||
+            !e.GetCurrentPoint(_fileList).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        var toggle = source is Border border && border.Classes.Contains("folderToggle")
+            ? border
+            : source.GetVisualAncestors().OfType<Border>()
+                .FirstOrDefault(candidate => candidate.Classes.Contains("folderToggle"));
+        if (toggle?.Tag is string folderPath)
+        {
+            e.Handled = true;
+            ToggleFolderExpansion(folderPath);
+            return;
+        }
+
+        if (source.GetVisualAncestors().OfType<Button>().Any())
         {
             return;
         }

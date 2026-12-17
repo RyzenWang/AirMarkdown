@@ -29,6 +29,13 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Test
+        run: dotnet test AirMarkdown.sln -c Release
+
+      - name: Lifecycle smoke (win-x64)
+        shell: pwsh
+        run: pwsh tools/smoke-lifecycle.ps1 -Exe "src/AirMarkdown.App/bin/Release/net10.0/AirMarkdown.exe"
+
       # Only Windows x64 is shipped; macOS and Linux are built and tested by their own
       # workflows and never gate a release.
       - name: Publish and package
@@ -67,11 +74,16 @@ jobs:
           sha256sum AirMarkdown-*.zip > SHA256SUMS.txt
           ls -l AirMarkdown-* SHA256SUMS.txt
 
+      - name: Build release notes from CHANGELOG
+        shell: pwsh
+        run: pwsh packaging/scripts/release-notes.ps1 -Tag "${{ inputs.tag || github.ref_name }}" -Output release-notes.md
+
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
+          name: ${{ inputs.tag || github.ref_name }}
+          body_path: release-notes.md
           files: |
             AirMarkdown-*.zip
             SHA256SUMS.txt
-          generate_release_notes: true

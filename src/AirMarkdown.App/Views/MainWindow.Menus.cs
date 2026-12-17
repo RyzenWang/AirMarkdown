@@ -141,6 +141,7 @@ public sealed partial class MainWindow
         {
             new(localization.T("L.Language"), ToggleLanguage, "Ctrl+Shift+L"),
             new(localization.T("L.Print"), () => _ = PrintAsync(), "Ctrl+P"),
+            new(localization.T("L.NewFolder"), () => _ = NewFolderAsync()),
             new(localization.T("L.LocalHistory"), ShowLocalHistory),
             new(localization.T("L.Settings"), () => _ = SettingsWindow.ShowAsync(this, _services)),
             new(localization.T("L.Shortcuts"), () => _ = HelpWindow.ShowAsync(this, _services), "F1"),

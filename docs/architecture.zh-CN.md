@@ -2,7 +2,7 @@
 
 [English](architecture.md) | **中文**
 
-AirMarkdown 0.4.0 的目标很小：打开一个文件夹，写一个 `.md`，存回原处。所有设计都为这条路径服务，而不是做一个 Markdown IDE。
+AirMarkdown 0.4.1 的目标很小：打开一个文件夹，写一个 `.md`，存回原处。所有设计都为这条路径服务，而不是做一个 Markdown IDE。
 
 ## 分层
 
@@ -106,7 +106,7 @@ AirMarkdown.sln
 
 ## 测试
 
-- Core 169 个：解析、语法扩展（front matter、脚注、定义列表、alerts、锚点、标题通用属性、缩写、citation、figure、注释、行内样式、图片属性、图注 title、内联 HTML 子集、smart punctuation、grid table）、示例文档覆盖率、文件读写、设置/草稿、HTML 导出（嵌套列表、脚注回链）、远程图片镜像、自然排序、图片粘贴命名、HTML 粘贴转换、文件监听、代码高亮。
-- App 39 个：headless 渲染、主题切换（仅浅色/深色）、滚动、最近文件、窄窗口、设置/帮助/关于、标题居中、多标签、扩展块渲染、目录插入/更新与自动刷新、锚点、表格编辑、任务框写回与键盘焦点、链接点击、front matter 字段解析、列表续行与标题命令、悬停提示、过期解析失效、多标签草稿、本地/远程图片缓存上限。
-- 共 208 个 xUnit 测试。
+- Core 175 个：解析、语法扩展（front matter、脚注、定义列表、alerts、锚点、标题通用属性、缩写、citation、figure、注释、行内样式、图片属性、图注 title、内联 HTML 子集、smart punctuation、grid table）、示例文档覆盖率、文件读写、设置/草稿/快捷键覆盖、文本与文件夹搜索、本地历史快照、HTML 导出（嵌套列表、脚注回链）、远程图片镜像、自然排序、图片粘贴命名、HTML 粘贴转换、文件监听、代码高亮。
+- App 59 个：headless 渲染、主题切换（仅浅色/深色）、滚动、最近文件、窄窗口、设置/帮助/关于、标题居中、多标签、扩展块渲染、目录插入/更新与自动刷新、锚点、表格编辑、任务框写回与键盘焦点、链接点击、front matter 字段解析、列表续行与标题命令、悬停提示、过期解析失效、多标签草稿、本地/远程图片缓存上限、窗口级快捷键分发与重新绑定、命令面板遮罩关闭、减少动效过渡、关闭时丢弃、可展开目录树扫描、代码块对比度。
+- 共 234 个 xUnit 测试。
 - 渲染测试的截图写入 `artifacts/screenshots/`；常规 `dotnet test` 不改工作区。要刷新 `docs/images/mainwindow.png`，先设 `AIRMARKDOWN_UPDATE_DOCS=1` 再跑 App 测试，然后 review 图片再提交。
