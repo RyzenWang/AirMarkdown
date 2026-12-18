@@ -56,6 +56,10 @@ public sealed partial class MainWindow
                     e.Handled = true;
                     CycleTableAlignment();
                     return;
+                case Key.Up:
+                    e.Handled = true;
+                    _ = OpenParentFolderAsync();
+                    return;
             }
         }
 

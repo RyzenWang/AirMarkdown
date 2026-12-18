@@ -204,4 +204,47 @@ public static class FolderScanner
         CancellationToken cancellationToken = default) =>
         await Task.Run(() => ScanVisible(folder, expandedFolders, cancellationToken), cancellationToken)
             .ConfigureAwait(false);
+
+    /// <summary>Flattens the whole subtree (used while a file filter is active).</summary>
+    public static IReadOnlyList<FolderEntry> ScanAll(
+        string folder,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        var rows = new List<FolderEntry>();
+        Append(folder, depth: 0);
+        return rows;
+
+        void Append(string directory, int depth)
+        {
+            IReadOnlyList<FolderEntry> entries;
+            try
+            {
+                entries = Scan(directory, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                return;
+            }
+
+            foreach (var entry in entries)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                rows.Add(entry with { Depth = depth, IsExpanded = entry.IsDirectory });
+                if (entry.IsDirectory)
+                {
+                    Append(entry.FullPath, depth + 1);
+                }
+            }
+        }
+    }
+
+    public static async Task<IReadOnlyList<FolderEntry>> ScanAllAsync(
+        string folder,
+        CancellationToken cancellationToken = default) =>
+        await Task.Run(() => ScanAll(folder, cancellationToken), cancellationToken).ConfigureAwait(false);
 }

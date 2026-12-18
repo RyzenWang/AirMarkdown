@@ -47,7 +47,8 @@ public sealed record PreviewContext(
     bool ReadOnly,
     RemoteImageLoader RemoteImages,
     LocalImageLoader LocalImages,
-    Action<IImage>? OnImageZoom = null)
+    Action<IImage>? OnImageZoom = null,
+    bool WrapCodeBlocks = false)
 {
     public string HtmlHint => Language == "zh-CN"
         ? "内联 HTML 未渲染，按文本显示。"

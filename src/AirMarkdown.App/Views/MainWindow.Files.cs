@@ -40,7 +40,43 @@ public partial class MainWindow
             _expandedFolders.Remove(path);
         }
 
+        PersistExpandedFolders();
+        _services.SaveSettings();
         _ = RefreshFolderAsync();
+    }
+
+    private string? ParentFolder
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(_folder))
+            {
+                return null;
+            }
+
+            try
+            {
+                return Directory.GetParent(_folder)?.FullName;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
+
+    private async Task OpenParentFolderAsync()
+    {
+        var parent = ParentFolder;
+        if (parent is not null)
+        {
+            await OpenFolderAsync(parent);
+        }
+    }
+
+    private void PersistExpandedFolders()
+    {
+        _services.Settings.ExpandedFolders = _expandedFolders.Take(200).ToList();
     }
 
     private async Task NewFileAsync()
@@ -127,6 +163,8 @@ public partial class MainWindow
         {
             Directory.CreateDirectory(target);
             _expandedFolders.Add(parent);
+            PersistExpandedFolders();
+            _services.SaveSettings();
             await RefreshFolderAsync();
             SetStatusMessage(_services.Localization.T("L.FolderCreated"), success: true);
         }
@@ -236,6 +274,14 @@ public partial class MainWindow
 
             _services.Settings.RecentFiles.RemoveAll(path =>
                 selected.Any(entry => IsSameOrInside(path, entry.FullPath)));
+            foreach (var path in _expandedFolders
+                         .Where(path => selected.Any(entry => IsSameOrInside(path, entry.FullPath)))
+                         .ToArray())
+            {
+                _expandedFolders.Remove(path);
+            }
+
+            PersistExpandedFolders();
             _services.SaveSettings();
             await RefreshFolderAsync();
             SetStatusMessage(_services.Localization.T("L.Deleted"), success: true);
@@ -345,6 +391,7 @@ public partial class MainWindow
             }
         }
 
+        PersistExpandedFolders();
         var recent = _services.Settings.RecentFiles;
         for (var i = 0; i < recent.Count; i++)
         {

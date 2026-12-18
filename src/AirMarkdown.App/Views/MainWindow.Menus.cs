@@ -139,12 +139,13 @@ public sealed partial class MainWindow
         var localization = _services.Localization;
         var entries = new List<MenuEntry>
         {
-            new(localization.T("L.Language"), ToggleLanguage, "Ctrl+Shift+L"),
-            new(localization.T("L.Print"), () => _ = PrintAsync(), "Ctrl+P"),
+            new(localization.T("L.Language"), ToggleLanguage, ShortcutHintOrNull("toggleLanguage")),
+            new(localization.T("L.Print"), () => _ = PrintAsync(), ShortcutHintOrNull("print")),
+            new(localization.T("L.OpenParentFolder"), () => _ = OpenParentFolderAsync(), ShortcutHintOrNull("openParentFolder")),
             new(localization.T("L.NewFolder"), () => _ = NewFolderAsync()),
-            new(localization.T("L.LocalHistory"), ShowLocalHistory),
+            new(localization.T("L.LocalHistory"), ShowLocalHistory, ShortcutHintOrNull("localHistory")),
             new(localization.T("L.Settings"), () => _ = SettingsWindow.ShowAsync(this, _services)),
-            new(localization.T("L.Shortcuts"), () => _ = HelpWindow.ShowAsync(this, _services), "F1"),
+            new(localization.T("L.Shortcuts"), () => _ = HelpWindow.ShowAsync(this, _services), ShortcutHintOrNull("toggleHelp")),
             new(localization.T("L.About"), () => _ = AboutWindow.ShowAsync(this, _services)),
             new(localization.T("L.GitHub"), () =>
                 AppServices.OpenExternalUrl("https://github.com/RyzenWang/AirMarkdown"))

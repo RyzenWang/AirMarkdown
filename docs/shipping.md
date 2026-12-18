@@ -41,9 +41,9 @@ Currently only the win-x64 portable zip is published. MSIX is generated only in 
 
 Workflow responsibilities:
 
-- `build.yml`: restore / build / test on Windows + Linux, runs on every push and PR; Windows also runs the non-interactive real-process launch/close smoke (`tools/smoke-lifecycle.ps1 -PlainOnly`); it is the pre-release signal.
+- `build.yml`: restore / build / test on Windows + Linux, runs on every push and PR; Windows also runs the self-driven real-process lifecycle smoke (`tools/smoke-lifecycle.ps1 -SelfDriven`), covering plain close, palette-open close and dirty-document Discard; it is the pre-release signal.
 - `macos.yml`: macOS has its own workflow, best effort. When Apple Silicon host runner capacity is insufficient, the job queues for about 15 minutes and is then canceled (no runner, 0 steps, no logs); this is a GitHub infrastructure issue, not a build failure. It affects neither `build` nor releases; just rerun this workflow when a runner is available.
-- `release.yml`: triggered by `v*` tags, runs tests and the non-interactive launch/close smoke (`-PlainOnly`), builds only win-x64, then creates a GitHub Release. Its title is the tag name, its body comes from the matching `CHANGELOG.md` section (via `packaging/scripts/release-notes.ps1`), and it uploads the zip and `SHA256SUMS.txt`.
+- `release.yml`: triggered by `v*` tags, runs tests and the self-driven lifecycle smoke (`-SelfDriven`), builds only win-x64, then creates a GitHub Release. Its title is the tag name, its body comes from the matching `CHANGELOG.md` section (via `packaging/scripts/release-notes.ps1`), and it uploads the zip and `SHA256SUMS.txt`.
 - `store.yml`: manual trigger, builds the MSIX (not attached to a Release).
 
 To manually re-run a release for an existing tag:
@@ -66,12 +66,12 @@ Run the close/lifecycle smoke against a built app executable:
 pwsh tools/smoke-lifecycle.ps1 -Exe "src/AirMarkdown.App/bin/Release/net10.0/AirMarkdown.exe"
 ```
 
-In an interactive desktop session the default run covers plain close, closing with the command palette open, and dirty-document Discard. On a non-interactive CI runner add `-PlainOnly` to run only the plain launch/close path.
+In an interactive desktop session the default run uses UI Automation for the inner gestures and covers plain close, closing with the command palette open, and dirty-document Discard. On a non-interactive CI runner add `-SelfDriven`: the app performs the inner gesture through `AIRMARKDOWN_SMOKE_SCENARIO`, while the script still owns the real process launch/close and verifies the file stayed untouched. `-PlainOnly` remains as a fast launch/close subset.
 
 Preview the release notes generated for a tag without touching GitHub:
 
 ```powershell
-pwsh packaging/scripts/release-notes.ps1 -Tag v0.4.1 -Output release-notes.md
+pwsh packaging/scripts/release-notes.ps1 -Tag v0.4.2 -Output release-notes.md
 ```
 
 The script does three things:

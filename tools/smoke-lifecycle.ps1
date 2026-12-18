@@ -2,15 +2,18 @@ param(
     [string]$Exe = "artifacts/publish/win-x64/AirMarkdown.exe",
     [int]$TimeoutSeconds = 20,
     [switch]$KeepTemp,
-    # GitHub-hosted Windows runners have no interactive desktop for UI Automation;
-    # they still verify the plain launch -> window -> close -> exit path. The full
-    # command-palette and discard scenarios run locally or in an interactive session.
-    [switch]$PlainOnly
+    # Fast path for runners that only need launch -> window -> close -> exit.
+    [switch]$PlainOnly,
+    # Full three-scenario run without UI Automation: the app performs the in-app
+    # gesture (open palette / choose Discard), while this script owns launch/close.
+    # This is the mode used by GitHub-hosted Windows runners.
+    [switch]$SelfDriven
 )
 
 # Process-level regression for the close paths that cannot be covered by headless xUnit:
 # a clean close, closing with the command palette open, and closing a dirty document and
 # choosing Discard. The UI Automation dependency is Windows-only (the shipped app is too).
+# On a non-interactive runner pass -SelfDriven so the app performs the inner gesture.
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 if (-not [System.IO.Path]::IsPathRooted($Exe)) {
@@ -57,7 +60,13 @@ public static class LifecycleWindowEnum
 $AE = [System.Windows.Automation.AutomationElement]
 $TS = [System.Windows.Automation.TreeScope]
 $CT = [System.Windows.Automation.ControlType]
-$envNames = @("AIRMARKDOWN_SETTINGS_DIR", "AIRMARKDOWN_DRAFTS_DIR", "AIRMARKDOWN_HISTORY_DIR")
+$envNames = @(
+    "AIRMARKDOWN_SETTINGS_DIR",
+    "AIRMARKDOWN_DRAFTS_DIR",
+    "AIRMARKDOWN_HISTORY_DIR",
+    "AIRMARKDOWN_SMOKE_SCENARIO",
+    "AIRMARKDOWN_SMOKE_MARKER"
+)
 $oldEnv = @{}
 foreach ($name in $envNames) {
     $oldEnv[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
@@ -66,6 +75,7 @@ foreach ($name in $envNames) {
 $temp = Join-Path ([System.IO.Path]::GetTempPath()) ("airmarkdown-smoke-" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $temp | Out-Null
 $document = Join-Path $temp "smoke.md"
+$marker = Join-Path $temp "smoke-marker.txt"
 $original = "# Smoke test`n`nbody`n"
 [System.IO.File]::WriteAllText($document, $original, [System.Text.UTF8Encoding]::new($false))
 $env:AIRMARKDOWN_SETTINGS_DIR = Join-Path $temp "settings"
@@ -160,8 +170,93 @@ function Wait-DialogFor($Process, [int]$Timeout) {
     throw "Timed out waiting for the unsaved-changes dialog."
 }
 
-function Start-App([string]$Path) {
-    return Start-Process -FilePath $Exe -ArgumentList ('"' + $Path + '"') -PassThru
+function Wait-Marker([string]$Path, [string]$Expected, [int]$Timeout) {
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    while ($watch.Elapsed.TotalSeconds -lt $Timeout) {
+        if (Test-Path -LiteralPath $Path) {
+            $value = (Get-Content -LiteralPath $Path -Raw -ErrorAction SilentlyContinue).Trim()
+            if ($value -eq $Expected) {
+                return
+            }
+        }
+
+        Start-Sleep -Milliseconds 100
+    }
+
+    throw "Timed out waiting for smoke marker '$Expected'."
+}
+
+function Wait-ProcessWindow($Process, [string[]]$Names, [int]$Timeout) {
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    while ($watch.Elapsed.TotalSeconds -lt $Timeout) {
+        if ($Process.HasExited) {
+            throw "AirMarkdown exited before opening $($Names -join ' / ')."
+        }
+
+        foreach ($window in Get-ProcessWindows $Process.Id) {
+            if ($window.Current.Name -in $Names) {
+                return $window
+            }
+        }
+
+        Start-Sleep -Milliseconds 120
+    }
+
+    throw "Timed out waiting for window: $($Names -join ' / ')"
+}
+
+function Wait-ExtraVisibleWindow($Process, [int]$Timeout) {
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    while ($watch.Elapsed.TotalSeconds -lt $Timeout) {
+        if ($Process.HasExited) {
+            throw "AirMarkdown exited before opening its secondary window."
+        }
+
+        if (@([LifecycleWindowEnum]::VisibleHandles($Process.Id)).Count -ge 2) {
+            return
+        }
+
+        Start-Sleep -Milliseconds 120
+    }
+
+    throw "Timed out waiting for the command palette window."
+}
+
+function Wait-DirtyMainWindow($Process, [int]$Timeout) {
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    while ($watch.Elapsed.TotalSeconds -lt $Timeout) {
+        if ($Process.HasExited) {
+            throw "AirMarkdown exited before the dirty document was ready."
+        }
+
+        $Process.Refresh()
+        if ($Process.MainWindowTitle -like "*•*") {
+            return
+        }
+
+        Start-Sleep -Milliseconds 120
+    }
+
+    throw "Timed out waiting for the dirty document title."
+}
+
+function Start-App([string]$Path, [string]$Scenario = "") {
+    $oldScenario = [Environment]::GetEnvironmentVariable("AIRMARKDOWN_SMOKE_SCENARIO", "Process")
+    $oldMarker = [Environment]::GetEnvironmentVariable("AIRMARKDOWN_SMOKE_MARKER", "Process")
+    try {
+        if ($Scenario) {
+            [Environment]::SetEnvironmentVariable("AIRMARKDOWN_SMOKE_SCENARIO", $Scenario, "Process")
+            [Environment]::SetEnvironmentVariable("AIRMARKDOWN_SMOKE_MARKER", $marker, "Process")
+        } else {
+            [Environment]::SetEnvironmentVariable("AIRMARKDOWN_SMOKE_SCENARIO", $null, "Process")
+            [Environment]::SetEnvironmentVariable("AIRMARKDOWN_SMOKE_MARKER", $null, "Process")
+        }
+
+        return Start-Process -FilePath $Exe -ArgumentList ('"' + $Path + '"') -PassThru
+    } finally {
+        [Environment]::SetEnvironmentVariable("AIRMARKDOWN_SMOKE_SCENARIO", $oldScenario, "Process")
+        [Environment]::SetEnvironmentVariable("AIRMARKDOWN_SMOKE_MARKER", $oldMarker, "Process")
+    }
 }
 
 function Assert-Exited($Process, [string]$Scenario) {
@@ -190,45 +285,74 @@ try {
     }
 
     # 2. Closing the main window while the command palette is open also exits.
-    $process = Start-App $document
-    try {
-        $main = Wait-MainWindow $process $TimeoutSeconds
-        $paletteButton = Wait-Button $main @("命令面板", "Command palette") $TimeoutSeconds
-        Invoke-Button $paletteButton
-        $watch = [Diagnostics.Stopwatch]::StartNew()
-        $paletteOpen = $false
-        while ($watch.Elapsed.TotalSeconds -lt $TimeoutSeconds -and -not $paletteOpen) {
-            $paletteOpen = @(Get-ProcessWindows $process.Id | Where-Object { $_.Current.Name -in @("命令面板", "Command palette") }).Count -gt 0
-            if (-not $paletteOpen) { Start-Sleep -Milliseconds 150 }
+    if ($SelfDriven) {
+        Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue
+        $process = Start-App $document "palette-open"
+        try {
+            $main = Wait-MainWindow $process $TimeoutSeconds
+            Wait-Marker $marker "palette-opened" $TimeoutSeconds
+            Wait-ExtraVisibleWindow $process $TimeoutSeconds
+            $process.CloseMainWindow() | Out-Null
+            Assert-Exited $process "Close with command palette open"
+            Write-Output "PASS close with command palette open (self-driven)"
+        } finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
         }
-        if (-not $paletteOpen) { throw "Command palette did not open." }
+    } else {
+        $process = Start-App $document
+        try {
+            $main = Wait-MainWindow $process $TimeoutSeconds
+            $paletteButton = Wait-Button $main @("命令面板", "Command palette") $TimeoutSeconds
+            Invoke-Button $paletteButton
+            $palette = Wait-ProcessWindow $process @("命令面板", "Command palette") $TimeoutSeconds
+            if (-not $palette) { throw "Command palette did not open." }
 
-        $process.CloseMainWindow() | Out-Null
-        Assert-Exited $process "Close with command palette open"
-        Write-Output "PASS close with command palette open"
-    } finally {
-        if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+            $process.CloseMainWindow() | Out-Null
+            Assert-Exited $process "Close with command palette open"
+            Write-Output "PASS close with command palette open"
+        } finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+        }
     }
 
     # 3. Dirty document -> close -> Discard -> process exits and the file stays untouched.
-    $process = Start-App $document
-    try {
-        $main = Wait-MainWindow $process $TimeoutSeconds
-        $bold = Wait-Button $main @("加粗", "Bold") $TimeoutSeconds
-        Invoke-Button $bold
-        Start-Sleep -Milliseconds 500
-        $process.CloseMainWindow() | Out-Null
-        $dialog = Wait-DialogFor $process $TimeoutSeconds
-        $discard = Wait-Button $dialog @("丢弃", "Discard") $TimeoutSeconds
-        Invoke-Button $discard
-        Assert-Exited $process "Discard on close"
-        $after = [System.IO.File]::ReadAllText($document)
-        if ($after -ne $original) {
-            throw "Discard unexpectedly changed the file on disk."
+    if ($SelfDriven) {
+        Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue
+        $process = Start-App $document "discard-close"
+        try {
+            $main = Wait-MainWindow $process $TimeoutSeconds
+            Wait-DirtyMainWindow $process $TimeoutSeconds
+            $process.CloseMainWindow() | Out-Null
+            Wait-Marker $marker "discarded" $TimeoutSeconds
+            Assert-Exited $process "Discard on close"
+            $after = [System.IO.File]::ReadAllText($document)
+            if ($after -ne $original) {
+                throw "Discard unexpectedly changed the file on disk."
+            }
+            Write-Output "PASS discard on close (self-driven)"
+        } finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
         }
-        Write-Output "PASS discard on close"
-    } finally {
-        if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+    } else {
+        $process = Start-App $document
+        try {
+            $main = Wait-MainWindow $process $TimeoutSeconds
+            $bold = Wait-Button $main @("加粗", "Bold") $TimeoutSeconds
+            Invoke-Button $bold
+            Start-Sleep -Milliseconds 500
+            $process.CloseMainWindow() | Out-Null
+            $dialog = Wait-DialogFor $process $TimeoutSeconds
+            $discard = Wait-Button $dialog @("丢弃", "Discard") $TimeoutSeconds
+            Invoke-Button $discard
+            Assert-Exited $process "Discard on close"
+            $after = [System.IO.File]::ReadAllText($document)
+            if ($after -ne $original) {
+                throw "Discard unexpectedly changed the file on disk."
+            }
+            Write-Output "PASS discard on close"
+        } finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+        }
     }
 } catch {
     $failures += $_.Exception.Message

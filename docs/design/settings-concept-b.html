@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AirMarkdown · 设置概念 B · 双列总览</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 840px; height: 720px; overflow: hidden; }
+  body { padding: 8px; background: #dceafb; font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif; color: #17263b; }
+  .window {
+    width: 824px; height: 704px;
+    display: flex; flex-direction: column; overflow: hidden;
+    border: 1px solid #c7daf2; border-radius: 16px;
+    background: linear-gradient(145deg, #fbfdff 0%, #f1f7ff 100%);
+    box-shadow: 0 18px 48px rgba(42, 82, 143, .16);
+  }
+  .titlebar { height: 44px; flex: 0 0 44px; display: flex; align-items: center; justify-content: space-between; padding-left: 16px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+  .brand img { width: 23px; height: 23px; border-radius: 7px; }
+  .brand .dot { color: #8da0b9; font-weight: 400; }
+  .brand .sub { color: #5d6f87; font-weight: 500; font-size: 12.5px; }
+  .close { width: 46px; height: 44px; display: grid; place-items: center; color: #5d6f87; }
+  .close svg { width: 14px; height: 14px; }
+  .content { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 24px 16px; }
+  .page-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
+  .page-head h1 { margin: 0; font-size: 24px; letter-spacing: -.4px; }
+  .page-head p { margin: 4px 0 0; font-size: 12px; color: #5d6f87; }
+  .live-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; margin-top: 5px; border: 1px solid #d7eadf; background: #f3fbf7; color: #2f7b5f; font-size: 10.5px; border-radius: 99px; }
+  .live-pill i { width: 6px; height: 6px; border-radius: 50%; background: #2f9e74; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 252px 172px auto; gap: 12px 14px; }
+  .card { background: #fff; border: 1px solid #dbe8f8; border-radius: 16px; padding: 13px 15px; box-shadow: 0 8px 24px rgba(50,97,172,.045); overflow: hidden; }
+  .card-head { display: flex; align-items: center; gap: 9px; margin-bottom: 9px; }
+  .card-ico { width: 29px; height: 29px; border-radius: 9px; display: grid; place-items: center; background: #e9f2ff; flex: 0 0 29px; }
+  .card-ico svg { width: 15px; height: 15px; stroke: #3473f2; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .card-head h2 { margin: 0; font-size: 13.5px; }
+  .card-head small { display: block; color: #7b8ca3; font-size: 10px; margin-top: 1px; font-weight: 400; }
+  .row { min-height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid #eef4fc; }
+  .row:first-of-type { border-top: 0; }
+  .row .label { font-size: 12px; font-weight: 500; }
+  .seg { display: flex; padding: 2px; gap: 2px; border: 1px solid #d8e5f6; border-radius: 10px; background: #fff; }
+  .seg span { min-width: 54px; height: 26px; display: grid; place-items: center; border-radius: 7px; color: #5d6f87; font-size: 11.5px; }
+  .seg .on { background: #3473f2; color: #fff; box-shadow: 0 3px 8px rgba(52,115,242,.20); }
+  .switch { width: 36px; height: 21px; border-radius: 99px; background: #d7e0ec; padding: 3px; flex: 0 0 36px; }
+  .switch i { display: block; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(23,38,59,.22); }
+  .switch.on { background: #3473f2; }
+  .switch.on i { margin-left: 15px; }
+  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 9px; }
+  .metric-label { font-size: 11px; color: #5d6f87; margin-bottom: 5px; }
+  .stepper { display: flex; align-items: center; height: 38px; border: 1px solid #d8e5f6; border-radius: 10px; background: #fbfdff; overflow: hidden; }
+  .stepper b { flex: 1; display: grid; place-items: center; font-size: 13px; font-weight: 600; color: #17263b; height: 100%; }
+  .stepper span { width: 34px; height: 100%; display: grid; place-items: center; color: #5d6f87; font-size: 16px; font-weight: 400; }
+  .stepper span:first-child { border-right: 1px solid #e5eefb; }
+  .stepper span:last-child { border-left: 1px solid #e5eefb; }
+  .sample { background: #f3f8ff; border: 1px solid #e2edfb; border-radius: 11px; padding: 9px 12px; }
+  .sample .sample-label { font-size: 9px; letter-spacing: 1.2px; color: #8a9cb2; margin-bottom: 5px; font-weight: 700; }
+  .sample .line1 { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; line-height: 21px; }
+  .sample .line2 { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; line-height: 21px; color: #5d6f87; }
+  .toggle-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 3px; }
+  .toggle-item { min-height: 33px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; border-top: 1px solid #eef4fc; }
+  .toggle-item:nth-child(-n+2) { border-top: 0; }
+  .toggle-item .switch { width: 30px; flex-basis: 30px; height: 18px; padding: 2px; }
+  .toggle-item .switch i { width: 14px; height: 14px; }
+  .toggle-item .switch.on i { margin-left: 11px; }
+  .shortcut-strip { grid-column: 1 / span 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 54px; padding: 0 15px; border: 1px solid #dbe8f8; border-radius: 14px; background: #fff; box-shadow: 0 8px 24px rgba(50,97,172,.045); }
+  .shortcut-strip .left { display: flex; align-items: center; gap: 10px; }
+  .shortcut-strip .label { font-size: 12.5px; font-weight: 600; }
+  .shortcut-strip small { display: block; color: #7b8ca3; font-size: 10px; margin-top: 2px; }
+  .ghost-btn { height: 32px; padding: 0 11px; border-radius: 9px; border: 1px solid #d8e5f6; background: #fff; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; }
+  .ghost-btn svg { width: 13px; height: 13px; stroke: #3473f2; fill: none; stroke-width: 1.8; stroke-linecap: round; }
+  .footer { margin-top: 10px; display: flex; align-items: center; justify-content: space-between; }
+  .footer .hint { color: #7b8ca3; font-size: 10.5px; }
+  .done { height: 38px; min-width: 104px; border-radius: 11px; background: #3473f2; color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 600; box-shadow: 0 8px 18px rgba(52,115,242,.24); }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <div class="brand">
+      <img src="../../src/AirMarkdown.App/Assets/airmarkdown.png" alt="">
+      <span>AirMarkdown</span><span class="dot">·</span><span class="sub">设置</span>
+    </div>
+    <div class="close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></div>
+  </div>
+  <div class="content">
+    <div class="page-head">
+      <div><h1>设置</h1><p>常用选项一屏看清，修改立即生效。</p></div>
+      <div class="live-pill"><i></i>已自动保存</div>
+    </div>
+    <div class="grid">
+      <section class="card">
+        <div class="card-head">
+          <div class="card-ico"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.2a1.8 1.8 0 0 0 1.1-3.2 1.6 1.6 0 0 1 1-2.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8Z"/><circle cx="7.5" cy="11" r=".8"/><circle cx="10" cy="7" r=".8"/><circle cx="14.5" cy="7" r=".8"/></svg></div>
+          <div><h2>外观</h2><small>主题、语言与可读性</small></div>
+        </div>
+        <div class="row"><span class="label">主题</span><div class="seg"><span class="on">浅色</span><span>深色</span></div></div>
+        <div class="row"><span class="label">界面语言</span><div class="seg"><span class="on">中文</span><span>English</span></div></div>
+        <div class="row"><span class="label">高对比度</span><div class="switch"><i></i></div></div>
+        <div class="row"><span class="label">减少动效</span><div class="switch on"><i></i></div></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div class="card-ico"><svg viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg></div>
+          <div><h2>排版</h2><small>字号、行高与实时预览</small></div>
+        </div>
+        <div class="metrics">
+          <div><div class="metric-label">字号</div><div class="stepper"><span>−</span><b>13</b><span>+</span></div></div>
+          <div><div class="metric-label">行高</div><div class="stepper"><span>−</span><b>1.55</b><span>+</span></div></div>
+        </div>
+        <div class="sample">
+          <div class="sample-label">实时预览</div>
+          <div class="line1">把复杂的事情写清楚。</div>
+          <div class="line2">第二行用来观察行高。</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div class="card-ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><path d="M18 15l2 2 3-3"/></svg></div>
+          <div><h2>写作辅助</h2><small>编辑器与预览行为</small></div>
+        </div>
+        <div class="toggle-grid">
+          <div class="toggle-item"><span>行号</span><div class="switch"><i></i></div></div>
+          <div class="toggle-item"><span>自动换行</span><div class="switch on"><i></i></div></div>
+          <div class="toggle-item"><span>预览代码块换行</span><div class="switch"><i></i></div></div>
+          <div class="toggle-item"><span>选中时显示格式工具条</span><div class="switch on"><i></i></div></div>
+          <div class="toggle-item"><span>专注模式光标行</span><div class="switch on"><i></i></div></div>
+          <div class="toggle-item"><span>显示阅读进度</span><div class="switch on"><i></i></div></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div class="card-ico"><svg viewBox="0 0 24 24"><path d="M4 4h12l4 4v12H4Z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg></div>
+          <div><h2>行为</h2><small>保存、恢复与导出</small></div>
+        </div>
+        <div class="row"><span class="label">自动保存</span><div class="switch"><i></i></div></div>
+        <div class="row"><span class="label">启动时恢复上次标签</span><div class="switch on"><i></i></div></div>
+        <div class="row"><span class="label">导出 HTML 时内嵌全部图片</span><div class="switch"><i></i></div></div>
+      </section>
+
+      <div class="shortcut-strip">
+        <div class="left">
+          <div class="card-ico"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 14h10"/></svg></div>
+          <div><div class="label">快捷键</div><small>核心命令可录制、重置或清除，冲突会即时提示</small></div>
+        </div>
+        <div class="ghost-btn"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>自定义快捷键…</div>
+      </div>
+    </div>
+    <div class="footer"><span class="hint">没有「应用」按钮，所有更改即时保存</span><div class="done">完成</div></div>
+  </div>
+</div>
+</body>
+</html>

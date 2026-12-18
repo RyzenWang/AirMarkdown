@@ -19,6 +19,9 @@ public sealed record HistoryRecord
 
     public string Text { get; init; } = string.Empty;
 
+    /// <summary>"save", "before-save" or "external-overwrite".</summary>
+    public string Source { get; init; } = "save";
+
     public int Characters => Text.Length;
 }
 
@@ -48,6 +51,7 @@ public sealed class LocalHistory
         string text,
         TextEncodingKind encoding,
         string newline,
+        string source = "save",
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(path) ||
@@ -68,7 +72,8 @@ public sealed class LocalHistory
             SavedAtUtc = DateTimeOffset.UtcNow,
             Encoding = encoding,
             Newline = newline,
-            Text = text
+            Text = text,
+            Source = source
         };
 
         var bytes = await Task.Run(
@@ -84,6 +89,28 @@ public sealed class LocalHistory
             .ConfigureAwait(false);
         Prune(directory);
         return record;
+    }
+
+    /// <summary>
+    /// Records a safety-net revision unless the newest snapshot already has exactly this text.
+    /// Used for the current disk version before an overwrite, avoiding duplicate saves.
+    /// </summary>
+    public async Task<HistoryRecord?> RecordIfChangedAsync(
+        string path,
+        string text,
+        TextEncodingKind encoding,
+        string newline,
+        string source = "save",
+        CancellationToken cancellationToken = default)
+    {
+        var latest = List(path).FirstOrDefault();
+        if (latest is not null && string.Equals(latest.Text, text, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return await RecordAsync(path, text, encoding, newline, source, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public IReadOnlyList<HistoryRecord> List(string path)

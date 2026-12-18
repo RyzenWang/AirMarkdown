@@ -32,7 +32,7 @@ jobs:
       - name: Lifecycle smoke
         if: runner.os == 'Windows'
         shell: pwsh
-        run: pwsh tools/smoke-lifecycle.ps1 -Exe "src/AirMarkdown.App/bin/Release/net10.0/AirMarkdown.exe" -PlainOnly
+        run: pwsh tools/smoke-lifecycle.ps1 -Exe "src/AirMarkdown.App/bin/Release/net10.0/AirMarkdown.exe" -SelfDriven
 
       - name: Upload test results
         if: always()

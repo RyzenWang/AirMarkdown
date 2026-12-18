@@ -18,6 +18,7 @@ public static class ShortcutCatalog
         new("commandPalette", "L.CommandPalette", "Ctrl+Shift+P"),
         new("openFile", "L.OpenFile", "Ctrl+O"),
         new("openFolder", "L.OpenFolder", "Ctrl+Shift+O"),
+        new("openParentFolder", "L.OpenParentFolder", "Alt+Up"),
         new("newTab", "L.NewTabPlain", "Ctrl+T", "Ctrl+N"),
         new("save", "L.Save", "Ctrl+S"),
         new("saveAs", "L.SaveAs", "Ctrl+Shift+S"),
@@ -75,6 +76,23 @@ public static class ShortcutCatalog
     {
         var gestures = EffectiveGestures(settings, action);
         return gestures.Count == 0 ? emptyText : string.Join(" / ", gestures);
+    }
+
+    public static ShortcutAction? Find(string actionId) =>
+        Actions.FirstOrDefault(action => action.Id == actionId);
+
+    /// <summary>All current gestures for an action, e.g. "Ctrl+T / Ctrl+N"; empty when unbound.</summary>
+    public static string HintFor(AppSettings settings, string actionId)
+    {
+        var action = Find(actionId);
+        return action is null ? string.Empty : DisplayGesture(settings, action, string.Empty);
+    }
+
+    /// <summary>The first current gesture for an action; used in compact chrome hints.</summary>
+    public static string PrimaryHintFor(AppSettings settings, string actionId)
+    {
+        var action = Find(actionId);
+        return action is null ? string.Empty : EffectiveGestures(settings, action).FirstOrDefault() ?? string.Empty;
     }
 
     public static string NormalizeGesture(string? gesture)

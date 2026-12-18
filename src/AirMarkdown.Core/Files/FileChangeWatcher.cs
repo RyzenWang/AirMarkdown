@@ -93,8 +93,9 @@ public sealed class FileChangeWatcher : IDisposable
     }
 
     /// <summary>
-    /// Starts watching a folder's direct children. Passing null stops watching. Subfolders
-    /// are not watched: the sidebar only lists one level at a time.
+    /// Starts watching a folder and all of its subfolders. Passing null stops watching.
+    /// The sidebar can expand nested directories, so a new or renamed file below the
+    /// top level still refreshes the tree.
     /// </summary>
     public void WatchFolder(string? path)
     {
@@ -125,7 +126,7 @@ public sealed class FileChangeWatcher : IDisposable
                     NotifyFilter = NotifyFilters.FileName |
                                    NotifyFilters.DirectoryName |
                                    NotifyFilters.LastWrite,
-                    IncludeSubdirectories = false,
+                    IncludeSubdirectories = true,
                     EnableRaisingEvents = false
                 };
 

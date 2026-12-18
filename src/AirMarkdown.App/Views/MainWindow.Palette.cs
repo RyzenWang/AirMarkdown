@@ -58,47 +58,50 @@ public sealed partial class MainWindow
         }
 
         var command = loc.T("L.CommandCommands");
-        items.Add(new CommandPaletteItem(loc.T("L.OpenFile"), command, "IconFilePlus", "Ctrl+O",
+        string Hint(string id) => ShortcutCatalog.HintFor(_services.Settings, id);
+        items.Add(new CommandPaletteItem(loc.T("L.OpenFile"), command, "IconFilePlus", Hint("openFile"),
             () => _ = PickAndOpenFileAsync()));
-        items.Add(new CommandPaletteItem(loc.T("L.OpenFolder"), command, "IconFolderOpen", "Ctrl+Shift+O",
+        items.Add(new CommandPaletteItem(loc.T("L.OpenFolder"), command, "IconFolderOpen", Hint("openFolder"),
             () => _ = PickAndOpenFolderAsync()));
-        items.Add(new CommandPaletteItem(loc.T("L.NewTab"), command, "IconPlus", "Ctrl+T",
+        items.Add(new CommandPaletteItem(loc.T("L.OpenParentFolder"), command, "IconArrowUp", Hint("openParentFolder"),
+            () => _ = OpenParentFolderAsync()));
+        items.Add(new CommandPaletteItem(loc.T("L.NewTabPlain"), command, "IconPlus", Hint("newTab"),
             () => _ = NewTabAsync()));
         items.Add(new CommandPaletteItem(loc.T("L.NewFolder"), command, "IconFolderPlus", null,
             () => _ = NewFolderAsync()));
-        items.Add(new CommandPaletteItem(loc.T("L.Save"), command, "IconSave", "Ctrl+S",
+        items.Add(new CommandPaletteItem(loc.T("L.Save"), command, "IconSave", Hint("save"),
             () => _ = SaveAsync(saveAs: false)));
-        items.Add(new CommandPaletteItem(loc.T("L.SaveAs"), command, "IconSave", "Ctrl+Shift+S",
+        items.Add(new CommandPaletteItem(loc.T("L.SaveAs"), command, "IconSave", Hint("saveAs"),
             () => _ = SaveAsync(saveAs: true)));
         items.Add(new CommandPaletteItem(loc.T("L.ExportHtml"), command, "IconExport", null,
             () => _ = ExportHtmlAsync()));
-        items.Add(new CommandPaletteItem(loc.T("L.Print"), command, "IconExport", "Ctrl+P",
+        items.Add(new CommandPaletteItem(loc.T("L.Print"), command, "IconExport", Hint("print"),
             () => _ = PrintAsync()));
-        items.Add(new CommandPaletteItem(loc.T("L.Find"), loc.T("L.Editor"), "IconSearch", "Ctrl+F",
+        items.Add(new CommandPaletteItem(loc.T("L.Find"), loc.T("L.Editor"), "IconSearch", Hint("find"),
             () => OpenFindBar(replace: false)));
-        items.Add(new CommandPaletteItem(loc.T("L.Replace"), loc.T("L.Editor"), "IconSearch", "Ctrl+H",
+        items.Add(new CommandPaletteItem(loc.T("L.Replace"), loc.T("L.Editor"), "IconSearch", Hint("replace"),
             () => OpenFindBar(replace: true)));
-        items.Add(new CommandPaletteItem(loc.T("L.SearchTab"), loc.T("L.Files"), "IconSearch", "Ctrl+Shift+F",
+        items.Add(new CommandPaletteItem(loc.T("L.SearchTab"), loc.T("L.Files"), "IconSearch", Hint("folderSearch"),
             OpenFolderSearch));
         items.Add(new CommandPaletteItem(loc.T("L.Edit"), loc.T("L.View"), "IconEdit", null,
             () => SetViewMode(ViewEdit)));
-        items.Add(new CommandPaletteItem(loc.T("L.Split"), loc.T("L.View"), "IconSplit", "Ctrl+E",
+        items.Add(new CommandPaletteItem(loc.T("L.Split"), loc.T("L.View"), "IconSplit", Hint("toggleView"),
             () => SetViewMode(ViewSplit)));
         items.Add(new CommandPaletteItem(loc.T("L.Preview"), loc.T("L.View"), "IconPreview", null,
             () => SetViewMode(ViewPreview)));
-        items.Add(new CommandPaletteItem(loc.T("L.FocusMode"), loc.T("L.View"), "IconFocus", "F11",
+        items.Add(new CommandPaletteItem(loc.T("L.FocusModePlain"), loc.T("L.View"), "IconFocus", Hint("focusMode"),
             ToggleFocusMode));
-        items.Add(new CommandPaletteItem(loc.T("L.ToggleSidebar"), loc.T("L.View"), "IconSidebar", null,
+        items.Add(new CommandPaletteItem(loc.T("L.ToggleSidebar"), loc.T("L.View"), "IconSidebar", Hint("toggleSidebar"),
             ToggleSidebar));
-        items.Add(new CommandPaletteItem(loc.T("L.Theme"), loc.T("L.Appearance"), "IconMoon", null,
+        items.Add(new CommandPaletteItem(loc.T("L.Theme"), loc.T("L.Appearance"), "IconMoon", Hint("toggleTheme"),
             ToggleTheme));
-        items.Add(new CommandPaletteItem(loc.T("L.Language"), loc.T("L.Appearance"), "IconInfo", "Ctrl+Shift+L",
+        items.Add(new CommandPaletteItem(loc.T("L.Language"), loc.T("L.Appearance"), "IconInfo", Hint("toggleLanguage"),
             ToggleLanguage));
-        items.Add(new CommandPaletteItem(loc.T("L.LocalHistory"), loc.T("L.Behavior"), "IconHistory", null,
+        items.Add(new CommandPaletteItem(loc.T("L.LocalHistory"), loc.T("L.Behavior"), "IconHistory", Hint("localHistory"),
             ShowLocalHistory));
         items.Add(new CommandPaletteItem(loc.T("L.Settings"), loc.T("L.CommandCommands"), "IconSettings", null,
             () => _ = SettingsWindow.ShowAsync(this, _services)));
-        items.Add(new CommandPaletteItem(loc.T("L.Shortcuts"), loc.T("L.CommandCommands"), "IconInfo", "F1",
+        items.Add(new CommandPaletteItem(loc.T("L.Shortcuts"), loc.T("L.CommandCommands"), "IconInfo", Hint("toggleHelp"),
             () => _ = HelpWindow.ShowAsync(this, _services)));
         items.Add(new CommandPaletteItem(loc.T("L.About"), loc.T("L.CommandCommands"), "IconInfo", null,
             () => _ = AboutWindow.ShowAsync(this, _services)));

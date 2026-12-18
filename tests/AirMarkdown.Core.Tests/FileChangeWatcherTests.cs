@@ -63,6 +63,26 @@ public sealed class FileChangeWatcherTests : IDisposable
     }
 
     [Fact]
+    public void FolderChangeRaisedForNestedFile()
+    {
+        var nested = Path.Combine(_root, "notes");
+        Directory.CreateDirectory(nested);
+        using var watcher = new FileChangeWatcher(Debounce);
+        using var signal = new ManualResetEventSlim(false);
+        watcher.FolderChanged += folder =>
+        {
+            if (string.Equals(folder, Path.GetFullPath(_root), StringComparison.OrdinalIgnoreCase))
+            {
+                signal.Set();
+            }
+        };
+
+        watcher.WatchFolder(_root);
+        File.WriteAllText(Path.Combine(nested, "deep.md"), "hello");
+        Assert.True(signal.Wait(Wait), "the folder watcher did not report a nested file");
+    }
+
+    [Fact]
     public void WatchingAnotherFileReleasesThePreviousOne()
     {
         var first = Path.Combine(_root, "first.md");

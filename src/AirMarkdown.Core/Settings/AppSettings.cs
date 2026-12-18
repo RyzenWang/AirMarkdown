@@ -19,6 +19,9 @@ public sealed class AppSettings
 
     public bool WordWrap { get; set; } = true;
 
+    /// <summary>Wrap long lines inside preview code blocks instead of horizontal scrolling.</summary>
+    public bool WrapCodeBlocks { get; set; }
+
     /// <summary>Embed every local image in the exported HTML, regardless of size.</summary>
     public bool EmbedExportImages { get; set; }
 
@@ -52,6 +55,9 @@ public sealed class AppSettings
     /// shortcut; an absent key keeps the action's built-in default.
     /// </summary>
     public Dictionary<string, string> ShortcutOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Expanded sidebar directories (full paths), so the tree reopens as left.</summary>
+    public List<string> ExpandedFolders { get; set; } = [];
 
     public string? LastFolder { get; set; }
 
@@ -170,6 +176,28 @@ public sealed class AppSettings
         }
 
         ShortcutOverrides = shortcuts;
+
+        var expanded = new List<string>();
+        var seenExpanded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in ExpandedFolders ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                continue;
+            }
+
+            var trimmed = path.Trim();
+            if (seenExpanded.Add(trimmed))
+            {
+                expanded.Add(trimmed);
+                if (expanded.Count == 200)
+                {
+                    break;
+                }
+            }
+        }
+
+        ExpandedFolders = expanded;
         return this;
     }
 

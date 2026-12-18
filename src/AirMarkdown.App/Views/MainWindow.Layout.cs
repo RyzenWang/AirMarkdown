@@ -37,6 +37,8 @@ public sealed partial class MainWindow
     private Border _splitLine = null!;
     private Border _tabStripHost = null!;
     private Button _commandTrigger = null!;
+    private Border _commandShortcutBadge = null!;
+    private TextBlock _commandShortcutText = null!;
     private Button _sidebarToggleButton = null!;
     private Button _moreButton = null!;
     private Button _exportButton = null!;
@@ -57,6 +59,10 @@ public sealed partial class MainWindow
     private TextBlock _startRecentEmpty = null!;
     private TextBlock _folderNameText = null!;
     private TextBlock _folderPathText = null!;
+    private Button _folderUpButton = null!;
+    private StackPanel _folderEmptyPanel = null!;
+    private TextBlock _folderEmptyText = null!;
+    private Button _folderEmptyParentButton = null!;
     private TextBox _fileFilterBox = null!;
     private Border _recentButtonHost = null!;
     private Button _recentButton = null!;
@@ -395,15 +401,17 @@ public sealed partial class MainWindow
         {
             CornerRadius = new CornerRadius(5),
             Padding = new Thickness(5, 2),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
-            {
-                Text = "Ctrl Shift P",
-                FontFamily = ThemeResources.Font("MonoFont", FontFamily.Default),
-                FontSize = 9.5,
-                Foreground = ThemeResources.Brush("InkTertiary", Color.Parse("#66788E"))
-            }
+            VerticalAlignment = VerticalAlignment.Center
         };
+        _commandShortcutBadge = kbd;
+        _commandShortcutText = new TextBlock
+        {
+            Text = "Ctrl Shift P",
+            FontFamily = ThemeResources.Font("MonoFont", FontFamily.Default),
+            FontSize = 9.5,
+            Foreground = ThemeResources.Brush("InkTertiary", Color.Parse("#66788E"))
+        };
+        kbd.Child = _commandShortcutText;
         ThemeResources.SetDynamic(kbd, Border.BackgroundProperty, "SurfaceAlt");
         Grid.SetColumn(kbd, 2);
         grid.Children.Add(kbd);
@@ -604,7 +612,23 @@ public sealed partial class MainWindow
         };
         HoverTip.Attach(_folderNameText, _folder ?? _services.Localization.T("L.NoFolder"));
         wsLine.Children.Add(_folderNameText);
-        wsLine.Children.Add(CreateIcon("IconChevronDown", 11, "InkTertiary"));
+        _folderUpButton = new Button
+        {
+            Content = CreateIcon("IconArrowUp", 12, "InkTertiary"),
+            Width = 20,
+            Height = 20,
+            Padding = new Thickness(0),
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(6),
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        _folderUpButton.Click += (_, _) => _ = OpenParentFolderAsync();
+        HoverTip.Bind(_folderUpButton, "L.OpenParentFolder");
+        LocalizationService.Bind(_folderUpButton, AutomationProperties.NameProperty, "L.OpenParentFolder");
+        wsLine.Children.Add(_folderUpButton);
         workspace.Children.Add(wsLine);
 
         _folderPathText = new TextBlock
@@ -686,21 +710,45 @@ public sealed partial class MainWindow
         _fileList.AddHandler(PointerMovedEvent, OnFileListPointerMoved, RoutingStrategies.Tunnel);
         _fileList.AddHandler(PointerReleasedEvent, OnFileListPointerReleased, RoutingStrategies.Tunnel);
 
-        var emptyFiles = new TextBlock
+        _folderEmptyText = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
             FontSize = 12.5,
             Foreground = ThemeResources.Brush("InkTertiary", Color.Parse("#66788E")),
+            VerticalAlignment = VerticalAlignment.Top
+        };
+        LocalizationService.BindText(_folderEmptyText, "L.FolderEmpty");
+        var emptyParentContent = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 7,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        emptyParentContent.Children.Add(CreateIcon("IconArrowUp", 13, "InkSecondary"));
+        emptyParentContent.Children.Add(Text("L.OpenParentFolder"));
+        _folderEmptyParentButton = new Button
+        {
+            Content = emptyParentContent,
+            Height = 32,
+            Padding = new Thickness(10, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            HorizontalContentAlignment = HorizontalAlignment.Left
+        };
+        _folderEmptyParentButton.Classes.Add("ghost");
+        _folderEmptyParentButton.Click += (_, _) => _ = OpenParentFolderAsync();
+        _folderEmptyPanel = new StackPanel
+        {
+            Spacing = 10,
             Margin = new Thickness(14, 8, 14, 0),
             VerticalAlignment = VerticalAlignment.Top
         };
-        LocalizationService.BindText(emptyFiles, "L.FolderEmpty");
+        _folderEmptyPanel.Children.Add(_folderEmptyText);
+        _folderEmptyPanel.Children.Add(_folderEmptyParentButton);
 
         _fileListHost = new Border { Child = _fileList };
         var filesBody = new Grid();
         filesBody.Children.Add(_fileListHost);
-        filesBody.Children.Add(emptyFiles);
-        _fileListHost.Tag = emptyFiles;
+        filesBody.Children.Add(_folderEmptyPanel);
         Grid.SetRow(filesBody, 1);
         filesGrid.Children.Add(filesBody);
         listHost.Children.Add(filesGrid);
@@ -1055,7 +1103,7 @@ public sealed partial class MainWindow
         Grid.SetColumn(_readingProgressText, 2);
         grid.Children.Add(_readingProgressText);
 
-        _previewFocusButton = CreateIconButton("IconFocus", "L.FocusMode", ToggleFocusMode, size: 14);
+        _previewFocusButton = CreateIconButton("IconFocus", "L.FocusModePlain", ToggleFocusMode, size: 14);
         _previewFocusButton.Width = 27;
         _previewFocusButton.Height = 27;
         _previewFocusButton.HorizontalAlignment = HorizontalAlignment.Right;
@@ -1215,7 +1263,7 @@ public sealed partial class MainWindow
             FontSize = _services.Settings.EditorFontSize,
             Foreground = ThemeResources.Brush("Ink", Color.Parse("#17263B")),
             Background = Brushes.Transparent,
-            Padding = new Thickness(20, 10, 20, 40),
+            Padding = new Thickness(_services.Settings.ShowLineNumbers ? 8 : 20, 10, 20, 40),
             HorizontalScrollBarVisibility = _services.Settings.WordWrap
                 ? ScrollBarVisibility.Disabled
                 : ScrollBarVisibility.Auto,
@@ -1645,18 +1693,23 @@ public sealed partial class MainWindow
         }
     }
 
-    private PreviewContext CreatePreviewContext() => new(
-        PreviewPalette.Create(),
-        _path is not null ? Path.GetDirectoryName(_path) : _folder,
-        _services.Localization.Language,
-        OpenLinkFromPreview,
-        CopyCodeToClipboard,
-        ToggleTaskFromPreview,
-        block => _ = EditFrontMatterAsync(block),
-        _readOnly || _editor.IsReadOnly,
-        _services.RemoteImages,
-        _services.LocalImages,
-        OnPreviewImageZoom);
+    private PreviewContext CreatePreviewContext()
+    {
+        _renderedWrapCodeBlocks = _services.Settings.WrapCodeBlocks;
+        return new PreviewContext(
+            PreviewPalette.Create(),
+            _path is not null ? Path.GetDirectoryName(_path) : _folder,
+            _services.Localization.Language,
+            OpenLinkFromPreview,
+            CopyCodeToClipboard,
+            ToggleTaskFromPreview,
+            block => _ = EditFrontMatterAsync(block),
+            _readOnly || _editor.IsReadOnly,
+            _services.RemoteImages,
+            _services.LocalImages,
+            OnPreviewImageZoom,
+            _services.Settings.WrapCodeBlocks);
+    }
 
     private void OnPreviewPointerWheel(object? sender, PointerWheelEventArgs e)
     {

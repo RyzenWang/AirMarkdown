@@ -27,6 +27,7 @@ public sealed partial class MainWindow
 
     /// <summary>Set when the text changed, cleared once the preview reflects it.</summary>
     private bool _previewDirty = true;
+    private bool _renderedWrapCodeBlocks;
     private string _snapshotText = string.Empty;
     private bool _snapshotValid;
     private int _statsGeneration;
@@ -73,7 +74,9 @@ public sealed partial class MainWindow
         };
 
         _previewList.AddHandler(PointerPressedEvent, OnPreviewPointerPressed, RoutingStrategies.Tunnel);
+        _previewList.AddHandler(PointerMovedEvent, OnPreviewPointerMoved, RoutingStrategies.Tunnel);
         _previewList.AddHandler(PointerReleasedEvent, OnPreviewPointerReleased, RoutingStrategies.Tunnel);
+        _previewList.AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         _previewList.SelectionChanged += (_, _) =>
         {
             // The preview is read-only; a click should not leave a selected row.
@@ -145,12 +148,17 @@ public sealed partial class MainWindow
     {
         _previewPointerDown = true;
         MarkPreviewUserScroll();
+        if (e.GetCurrentPoint(_previewList).Properties.IsLeftButtonPressed)
+        {
+            BeginPreviewSelection(e);
+        }
     }
 
     private void OnPreviewPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         _previewPointerDown = false;
         MarkPreviewUserScroll();
+        EndPreviewSelection(e);
     }
 
     internal void MarkPreviewUserScrollForTest() => MarkPreviewUserScroll();
@@ -218,6 +226,7 @@ public sealed partial class MainWindow
 
     private void ApplyDocument(BlockDocument document)
     {
+        ResetPreviewSelection();
         _previewContext = CreatePreviewContext();
         var patch = BlockDiff.Compute(_document, document);
         var rebuildAll = patch.PrefixCount == 0 && patch.RemovedCount == _blocks.Count;
@@ -302,6 +311,7 @@ public sealed partial class MainWindow
             return;
         }
 
+        ResetPreviewSelection();
         _previewContext = CreatePreviewContext();
         _previewList.SelectedIndex = -1;
         var snapshot = _blocks.ToArray();
@@ -878,6 +888,11 @@ public sealed partial class MainWindow
         }
 
         ApplySettingsToEditor();
+        if (_renderedWrapCodeBlocks != _services.Settings.WrapCodeBlocks)
+        {
+            RebuildPreview();
+        }
+
         UpdateChrome();
         UpdateResponsiveLayout();
     }

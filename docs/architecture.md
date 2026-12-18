@@ -2,7 +2,7 @@
 
 **English** | [中文](architecture.zh-CN.md)
 
-AirMarkdown 0.4.1 has a small goal: open a folder, write one `.md`, save it back where it was. Every design decision serves that path rather than building a Markdown IDE.
+AirMarkdown 0.4.2 has a small goal: open a folder, write one `.md`, save it back where it was. Every design decision serves that path rather than building a Markdown IDE.
 
 ## Layering
 
@@ -106,7 +106,7 @@ All images go into a 380 px-high display stage; asynchronous decoding only repla
 
 ## Testing
 
-- Core 175 tests: parsing; syntax extensions (front matter, footnotes, definition lists, alerts, anchors, generic heading attributes, abbreviations, citations, figures, comments, inline styles, image attributes, caption titles, inline HTML subset, smart punctuation, grid tables); sample document coverage; file I/O; settings/drafts/shortcut overrides; text/folder search; local history snapshots; HTML export (nested lists, footnote backlinks); remote image mirroring; natural sort; pasted image naming; HTML paste conversion; file watching; code highlighting.
-- App 59 tests: headless rendering, theme switching (light/dark only), scrolling, recent files, narrow windows, settings/help/about, centered title, multiple tabs, extension block rendering, table of contents insertion/update and auto-refresh, anchors, table editing, task checkbox write-back and keyboard focus, link click handling, front matter field parsing, list continuation and heading commands, hover tips, stale-parse invalidation, multi-tab drafts, local/remote image cache limits, window-level shortcut dispatch and remapping, palette scrim dismissal, reduced-motion transitions, discard-on-close, expandable folder-tree scanning, and code-block contrast.
-- 234 xUnit tests in total.
+- Core 178 tests: parsing; syntax extensions (front matter, footnotes, definition lists, alerts, anchors, generic heading attributes, abbreviations, citations, figures, comments, inline styles, image attributes, caption titles, inline HTML subset, smart punctuation, grid tables); sample document coverage; file I/O; settings/drafts/shortcut overrides/expanded folders; text/folder search and recursive subtree scans; line diff; local history snapshots and deduplicated safety records; HTML export (nested lists, footnote backlinks); remote image mirroring; natural sort; pasted image naming; HTML paste conversion; recursive file watching; code highlighting.
+- App 67 tests: headless rendering, theme switching (light/dark only), scrolling, recent files, narrow windows, settings/help/about, centered title, multiple tabs, extension block rendering, table of contents insertion/update and auto-refresh, anchors, table editing, task checkbox write-back and keyboard focus, link click handling, front matter field parsing, list continuation and heading commands, hover tips, stale-parse invalidation, multi-tab drafts, local/remote image cache limits, window-level shortcut dispatch, remapping and visible hint consistency, palette scrim dismissal, reduced-motion transitions, discard-on-close, persistent expandable folder-tree scanning, recursive filtering and parent-folder navigation, history snapshot new-tab restore, cross-block preview selection and copying, code-block wrapping, code-block contrast, settings concept-A sidebar/numeric steppers, and compact line-number geometry.
+- 245 xUnit tests in total.
 - Render-test screenshots are written to `artifacts/screenshots/`; a normal `dotnet test` does not modify the workspace. To refresh `docs/images/mainwindow.png`, set `AIRMARKDOWN_UPDATE_DOCS=1` before running the App tests, then review the image before committing.

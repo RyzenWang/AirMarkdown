@@ -27,6 +27,9 @@
   <StreamGeometry x:Key="IconCode">M8,7 L3,12 L8,17 M16,7 L21,12 L16,17</StreamGeometry>
   <StreamGeometry x:Key="IconChevronDown">M6,9 L12,15 L18,9</StreamGeometry>
   <StreamGeometry x:Key="IconChevronRight">M9,6 L15,12 L9,18</StreamGeometry>
+  <StreamGeometry x:Key="IconArrowUp">M12,19 L12,5 M6,11 L12,5 L18,11</StreamGeometry>
+  <StreamGeometry x:Key="IconKeyboard">M5,6 L19,6 A2.5,2.5 0 0 1 21.5,8.5 L21.5,15.5 A2.5,2.5 0 0 1 19,18 L5,18 A2.5,2.5 0 0 1 2.5,15.5 L2.5,8.5 A2.5,2.5 0 0 1 5,6 Z M6,10 L6.1,10 M10,10 L10.1,10 M14,10 L14.1,10 M18,10 L18.1,10 M7.5,14.5 L16.5,14.5</StreamGeometry>
+  <StreamGeometry x:Key="IconPalette">M12,3 A9,9 0 1 0 12,21 L13.2,21 A1.8,1.8 0 0 0 14.3,17.8 A1.6,1.6 0 0 1 15.3,15 L17,15 A4,4 0 0 0 21,11 C21,6.6 17,3 12,3 Z M7.5,11 A0.9,0.9 0 1 0 7.5,12.8 A0.9,0.9 0 1 0 7.5,11 M10,7 A0.9,0.9 0 1 0 10,8.8 A0.9,0.9 0 1 0 10,7 M14.5,7 A0.9,0.9 0 1 0 14.5,8.8 A0.9,0.9 0 1 0 14.5,7</StreamGeometry>
   <StreamGeometry x:Key="IconCheck">M5,12 L10,17 L19,7</StreamGeometry>
   <StreamGeometry x:Key="IconCopy">M8,8 L20,8 L20,20 L8,20 Z M4,4 L16,4 L16,8 M4,4 L4,16 L8,16</StreamGeometry>
   <StreamGeometry x:Key="IconDocument">M6,2 L14,2 L20,8 L20,22 L6,22 Z M14,2 L14,8 L20,8 M9,12 L17,12 M9,16 L17,16</StreamGeometry>

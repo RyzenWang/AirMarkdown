@@ -204,11 +204,7 @@ public sealed partial class MainWindow
 
     private void UpdateOutlineVisibility()
     {
-        if (_fileListHost?.Tag is TextBlock filesEmpty)
-        {
-            filesEmpty.Text = _services.Localization.T("L.FolderEmpty");
-            filesEmpty.IsVisible = _fileListHost.IsVisible && _folder is not null && _visibleFolderEntries.Count == 0;
-        }
+        UpdateFolderChrome();
 
         if (_outlineHost?.Tag is TextBlock outlineEmpty)
         {
@@ -216,16 +212,86 @@ public sealed partial class MainWindow
         }
     }
 
+    private void UpdateFolderChrome()
+    {
+        var hasParent = ParentFolder is not null;
+        if (_folderUpButton is not null)
+        {
+            _folderUpButton.IsVisible = _folder is not null;
+            _folderUpButton.IsEnabled = hasParent;
+            _folderUpButton.Opacity = hasParent ? 1.0 : 0.35;
+        }
+
+        if (_folderEmptyPanel is null)
+        {
+            return;
+        }
+
+        var filtering = !string.IsNullOrWhiteSpace(_fileFilterBox?.Text);
+        _folderEmptyText.Text = filtering
+            ? _services.Localization.T("L.FilterNoMatches")
+            : _services.Localization.T("L.FolderEmpty");
+        _folderEmptyPanel.IsVisible =
+            _fileListHost is { IsVisible: true } &&
+            _folder is not null &&
+            _visibleFolderEntries.Count == 0;
+        _folderEmptyParentButton.IsVisible = hasParent;
+    }
+
     private void UpdateVisibleFolderEntries()
     {
         var query = _fileFilterBox?.Text?.Trim() ?? string.Empty;
         _visibleFolderEntries.Clear();
-        foreach (var entry in _folderEntries)
+        if (query.Length == 0)
         {
-            if (query.Length == 0 ||
-                entry.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+            foreach (var entry in _folderEntries)
             {
                 _visibleFolderEntries.Add(entry);
+            }
+        }
+        else
+        {
+            // While filtering, include every matching descendant and all of its ancestor
+            // directories, even if those folders were collapsed in the normal tree.
+            var include = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in _folderEntries)
+            {
+                if (entry.IsDirectory)
+                {
+                    continue;
+                }
+
+                var relative = _folder is null ? entry.Name : Path.GetRelativePath(_folder, entry.FullPath);
+                if (!entry.Name.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                    !relative.Contains(query, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                include.Add(Path.GetFullPath(entry.FullPath));
+                var directory = Path.GetDirectoryName(entry.FullPath);
+                while (!string.IsNullOrEmpty(directory) &&
+                       _folder is not null &&
+                       IsInside(directory, _folder))
+                {
+                    include.Add(Path.GetFullPath(directory));
+                    var parent = Path.GetDirectoryName(directory);
+                    if (string.IsNullOrEmpty(parent) ||
+                        string.Equals(parent, directory, StringComparison.OrdinalIgnoreCase))
+                    {
+                        break;
+                    }
+
+                    directory = parent;
+                }
+            }
+
+            foreach (var entry in _folderEntries)
+            {
+                if (include.Contains(Path.GetFullPath(entry.FullPath)))
+                {
+                    _visibleFolderEntries.Add(entry.IsDirectory ? entry with { IsExpanded = true } : entry);
+                }
             }
         }
 
@@ -245,6 +311,7 @@ public sealed partial class MainWindow
         SelectFileInList();
         _suppressFileSelection = false;
         UpdateOutlineVisibility();
+        _ = RefreshFolderAsync();
     }
 
     private void RefreshRecentPanel()

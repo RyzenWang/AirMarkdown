@@ -43,9 +43,13 @@ public sealed partial class MainWindow
         public double ScrollOffset { get; set; }
 
         public DraftRecord? Draft { get; set; }
+
+        /// <summary>Text known to match the file on disk; lets a save snapshot the version being replaced.</summary>
+        public string? LastSavedText { get; set; }
     }
 
     private readonly List<DocumentTab> _tabs = [];
+    private Button _newTabButton = null!;
     private DocumentTab? _activeTab;
     private StackPanel? _tabStrip;
     private DocumentTab? _tabDragTab;
@@ -413,7 +417,12 @@ public sealed partial class MainWindow
             CornerRadius = new CornerRadius(8),
             Foreground = ThemeResources.Brush("InkSecondary", Color.Parse("#5D6F87"))
         };
-        HoverTip.Attach(button, _services.Localization.T("L.NewTab"));
+        _newTabButton = button;
+        HoverTip.Attach(button, _services.Localization.T("L.NewTabPlain"));
+        LocalizationService.Bind(
+            button,
+            Avalonia.Automation.AutomationProperties.NameProperty,
+            "L.NewTabPlain");
         button.Click += async (_, _) => await NewTabAsync();
         return button;
     }
@@ -560,7 +569,7 @@ public sealed partial class MainWindow
         var loc = _services.Localization;
         ShowMenu(button, new List<MenuEntry>
         {
-            new(loc.T("L.CloseTab"), () => _ = CloseTabAsync(tab), "Ctrl+W"),
+            new(loc.T("L.CloseTab"), () => _ = CloseTabAsync(tab), ShortcutHintOrNull("closeTab")),
             new(loc.T("L.CloseOthers"), () => _ = CloseOtherTabsAsync(tab))
         });
     }

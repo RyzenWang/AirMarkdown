@@ -4,6 +4,61 @@
 
 Only measured values appear here. Rows that have not been measured say "not measured". Raw data comes from `tools/bench.ps1`; the program writes the key=value output.
 
+## 0.4.2 Measurements (2026-12-17, local machine)
+
+Machine: Windows 10 19045, Intel Xeon E5-2697 v4 (8 cores), 32 GB RAM. .NET SDK 10.0.405, runtime 10.0.16. NativeAOT, Speed, StripSymbols. Five runs per row; each run gets a fresh settings/draft directory. The 0.4.1 baseline is the local `pack.ps1` build from tag `v0.4.1` (`af936bb`); 0.4.2 is the local NativeAOT build of the changes in this release.
+
+`tools/bench.ps1 -Runs 5 -Mode startup`, empty state:
+
+| Metric | Median | p95 | Min | Max |
+| --- | ---: | ---: | ---: | ---: |
+| first_window_ms | 430.5 | 572.0 | 418.9 | 572.0 |
+| first_screen_ms | 483.8 | 617.1 | 471.6 | 617.1 |
+| peak_ws_mb | 137.8 | 137.8 | 137.3 | 137.8 |
+
+`tools/bench.ps1 -Runs 5 -Mode startup -File tests/Assets/sample.md` (4,362 bytes, 104 blocks):
+
+| Metric | Median | p95 | Min | Max |
+| --- | ---: | ---: | ---: | ---: |
+| first_window_ms | 417.1 | 433.9 | 410.9 | 433.9 |
+| first_screen_ms | 570.1 | 586.2 | 562.5 | 586.2 |
+| parse_ms | 23.4 | 33.7 | 21.9 | 33.7 |
+| blocks | 104 | 104 | 104 | 104 |
+| peak_ws_mb | 171.1 | 171.1 | 170.7 | 171.1 |
+
+`tools/bench.ps1 -Runs 5 -Mode open -File artifacts/verify/big.md` (a locally generated, Git-ignored stress document; 1,657,358 bytes, 40,000 blocks):
+
+| Metric | Median | p95 | Min | Max |
+| --- | ---: | ---: | ---: | ---: |
+| open_ms | 10.4 | 195.3 | 9.9 | 195.3 |
+| parse_ms | 767.6 | 782.0 | 748.8 | 782.0 |
+| blocks | 40,000 | 40,000 | 40,000 | 40,000 |
+| peak_ws_mb | 123.2 | 123.2 | 123.2 | 123.2 |
+
+`tools/bench.ps1 -Runs 5 -Mode startup -File artifacts/verify/big.md` (same stress document):
+
+| Metric | Median | p95 | Min | Max |
+| --- | ---: | ---: | ---: | ---: |
+| first_window_ms | 414.0 | 464.1 | 411.5 | 464.1 |
+| first_screen_ms | 1,496.3 | 1,527.0 | 1,460.0 | 1,527.0 |
+| parse_ms | 807.5 | 855.8 | 795.3 | 855.8 |
+| blocks | 40,000 | 40,000 | 40,000 | 40,000 |
+| peak_ws_mb | 279.7 | 280.7 | 279.1 | 280.7 |
+
+0.4.1 → 0.4.2 on the same machine and inputs (medians):
+
+| Scenario / metric | 0.4.1 | 0.4.2 | Change |
+| --- | ---: | ---: | ---: |
+| Empty: first_window_ms | 433.0 | 430.5 | −0.6% |
+| Empty: first_screen_ms | 500.5 | 483.8 | −3.3% |
+| Empty: peak_ws_mb | 137.7 | 137.8 | +0.1 MB |
+| Sample: first_window_ms | 420.8 | 417.1 | −0.9% |
+| Sample: first_screen_ms | 575.3 | 570.1 | −0.9% |
+| Sample: parse_ms | 21.8 | 23.4 | +1.6 ms |
+| Sample: peak_ws_mb | 170.9 | 171.1 | +0.2 MB |
+
+The differences are within run-to-run noise; this release adds UI features (cross-block selection, code-block wrapping, fuller history) to paths that do not run during empty startup. The noticeable jitter in empty-state p95 values appears in both versions on this machine and is not a regression unique to 0.4.2. The large document is a 40,000-block stress sample, not the smaller 1.2 MB / 6,600-block sample from the 0.2 section, so its numbers are not directly comparable to that row.
+
 ## 0.2.0 Measurements (2026-12-01, local machine)
 
 Machine: Windows 11 26300, AMD Ryzen 9 5900X (12 cores), 32 GB. SDK 10.0.404, runtime 10.0.15. Publish settings as below (NativeAOT, Speed, StripSymbols).
@@ -114,6 +169,6 @@ The zip budget is 25 MiB; met. The zip contains four files: exe, SkiaSharp, Harf
 
 ## Conclusion
 
-- Met: package size, empty-state memory, 1.38 MB parse.
-- Missed: cold-start first window 391 ms (target 300 ms), first screen for the 1.38 MB document 644 ms (target 250 ms).
+- 0.4.2: met package size and empty-state memory; missed the 300 ms first-window budget (430.5 ms local median) and the 200 ms parse budget on the 1.66 MB / 40,000-block stress document (767.6 ms). The 250 ms first-screen budget target is not met by the measured sample or stress rows; that budget is written for ≤ 50 blocks, so those rows are reported rather than graded as regressions.
+- Earlier releases: met package size, empty-state memory and 1.38 MB parse; missed cold-start first window 391 ms and first-screen 644 ms as recorded above.
 - Untested items are not recorded as passing.

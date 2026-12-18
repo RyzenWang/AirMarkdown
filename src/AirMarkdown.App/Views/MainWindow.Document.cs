@@ -19,6 +19,8 @@ namespace AirMarkdown.App.Views;
 
 public sealed partial class MainWindow
 {
+    private int _folderRefreshVersionForTest;
+
     private readonly SemaphoreSlim _saveGate = new(1, 1);
     private DocumentStatistics _statistics;
     private bool _suppressOutlineSelection;
@@ -214,6 +216,7 @@ public sealed partial class MainWindow
             if (_activeTab is not null)
             {
                 _activeTab.Document = _editor.Document;
+                _activeTab.LastSavedText = loaded.Text;
             }
 
             Profile.Mark("editor-doc-set");
@@ -316,11 +319,14 @@ public sealed partial class MainWindow
         var cancellation = new CancellationTokenSource();
         _folderCancellation = cancellation;
 
-    try
-    {
-        ExpandAncestorsOfCurrentFile();
-        var expanded = new HashSet<string>(_expandedFolders, StringComparer.OrdinalIgnoreCase);
-        var entries = await FolderScanner.ScanVisibleAsync(_folder, expanded, cancellation.Token);
+        try
+        {
+            ExpandAncestorsOfCurrentFile();
+            var expanded = new HashSet<string>(_expandedFolders, StringComparer.OrdinalIgnoreCase);
+            var filtering = !string.IsNullOrWhiteSpace(_fileFilterBox?.Text);
+            var entries = filtering
+                ? await FolderScanner.ScanAllAsync(_folder, cancellation.Token)
+                : await FolderScanner.ScanVisibleAsync(_folder, expanded, cancellation.Token);
             Profile.Mark($"folder-scan-done entries={entries.Count}");
             if (cancellation.IsCancellationRequested)
             {
@@ -339,6 +345,7 @@ public sealed partial class MainWindow
             _suppressFileSelection = false;
             UpdateChrome();
             UpdateOutlineVisibility();
+            _folderRefreshVersionForTest++;
         }
         catch (OperationCanceledException)
         {
@@ -593,6 +600,24 @@ public sealed partial class MainWindow
                         saveAs = true;
                         break;
                     case ExternalChoice.Overwrite:
+                        try
+                        {
+                            var external = await DocumentFile.LoadAsync(target);
+                            if (!external.IsTooLarge && external.Text.Length > 0)
+                            {
+                                await _services.History.RecordIfChangedAsync(
+                                    target,
+                                    external.Text,
+                                    external.Encoding,
+                                    external.Newline,
+                                    "external-overwrite");
+                            }
+                        }
+                        catch
+                        {
+                            // Preserving the on-disk version is best effort.
+                        }
+
                         break;
                     default:
                         return false;
@@ -610,6 +635,31 @@ public sealed partial class MainWindow
                 RefreshStatus();
                 await ShowMessageAsync("L.SaveFailed", _services.Localization.T("L.SaveFailed"), result.Error);
                 return false;
+            }
+
+            try
+            {
+                var baseline = _activeTab?.LastSavedText;
+                if (oldPath is not null &&
+                    baseline is not null &&
+                    !string.Equals(baseline, savedText, StringComparison.Ordinal))
+                {
+                    await _services.History.RecordIfChangedAsync(
+                        oldPath,
+                        baseline,
+                        _encoding,
+                        _newline,
+                        "before-save");
+                }
+            }
+            catch
+            {
+                // A snapshot is a safety net; a failed write must not fail the save.
+            }
+
+            if (_activeTab is not null)
+            {
+                _activeTab.LastSavedText = savedText;
             }
 
             _path = Path.GetFullPath(target);
@@ -633,7 +683,7 @@ public sealed partial class MainWindow
 
             try
             {
-                await _services.History.RecordAsync(_path, savedText, _encoding, _newline);
+                await _services.History.RecordIfChangedAsync(_path, savedText, _encoding, _newline, "save");
             }
             catch
             {

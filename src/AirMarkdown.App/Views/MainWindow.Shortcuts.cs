@@ -62,6 +62,9 @@ public sealed partial class MainWindow
             case "openFolder":
                 _ = PickAndOpenFolderAsync();
                 break;
+            case "openParentFolder":
+                _ = OpenParentFolderAsync();
+                break;
             case "newTab":
                 _ = NewTabAsync();
                 break;
@@ -117,6 +120,55 @@ public sealed partial class MainWindow
             case "toggleHelp":
                 _ = HelpWindow.ShowAsync(this, _services);
                 break;
+        }
+    }
+
+    private string? ShortcutHintOrNull(string actionId)
+    {
+        var hint = ShortcutCatalog.PrimaryHintFor(_services.Settings, actionId);
+        return hint.Length == 0 ? null : hint;
+    }
+
+    private void UpdateShortcutHints()
+    {
+        var settings = _services.Settings;
+        var loc = _services.Localization;
+
+        var palette = ShortcutCatalog.PrimaryHintFor(settings, "commandPalette");
+        _commandShortcutText.Text = palette.Replace("+", " ");
+        _commandShortcutBadge.IsVisible = palette.Length > 0;
+
+        var startHints = new[]
+        {
+            ShortcutCatalog.PrimaryHintFor(settings, "openFile"),
+            ShortcutCatalog.PrimaryHintFor(settings, "openFolder"),
+            ShortcutCatalog.PrimaryHintFor(settings, "commandPalette")
+        }.Where(hint => hint.Length > 0);
+        _emptyShortcut.Text = string.Join("  ·  ", startHints);
+        _emptyShortcut.IsVisible = _emptyShortcut.Text.Length > 0;
+
+        if (_newTabButton is not null)
+        {
+            var newTab = ShortcutCatalog.PrimaryHintFor(settings, "newTab");
+            HoverTip.Attach(
+                _newTabButton,
+                newTab.Length == 0 ? loc.T("L.NewTabPlain") : $"{loc.T("L.NewTabPlain")} ({newTab})");
+        }
+
+        if (_previewFocusButton is not null)
+        {
+            var focus = ShortcutCatalog.PrimaryHintFor(settings, "focusMode");
+            HoverTip.Attach(
+                _previewFocusButton,
+                focus.Length == 0 ? loc.T("L.FocusModePlain") : $"{loc.T("L.FocusModePlain")} ({focus})");
+        }
+
+        if (_folderUpButton is not null)
+        {
+            var up = ShortcutCatalog.PrimaryHintFor(settings, "openParentFolder");
+            HoverTip.Attach(
+                _folderUpButton,
+                up.Length == 0 ? loc.T("L.OpenParentFolder") : $"{loc.T("L.OpenParentFolder")} ({up})");
         }
     }
 }

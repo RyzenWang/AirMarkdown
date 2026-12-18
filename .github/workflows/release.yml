@@ -34,7 +34,7 @@ jobs:
 
       - name: Lifecycle smoke (win-x64)
         shell: pwsh
-        run: pwsh tools/smoke-lifecycle.ps1 -Exe "src/AirMarkdown.App/bin/Release/net10.0/AirMarkdown.exe" -PlainOnly
+        run: pwsh tools/smoke-lifecycle.ps1 -Exe "src/AirMarkdown.App/bin/Release/net10.0/AirMarkdown.exe" -SelfDriven
 
       # Only Windows x64 is shipped; macOS and Linux are built and tested by their own
       # workflows and never gate a release.

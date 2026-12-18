@@ -135,6 +135,36 @@ public sealed class SearchAndHistoryTests : IDisposable
         Assert.Equal(string.Empty, settings.ShortcutOverrides["SAVE"]);
     }
 
+    [Fact]
+    public void TextDiffReportsRemovedAddedAndCommonLines()
+    {
+        var diff = TextDiff.Compare("alpha\nbeta\ngamma\n", "alpha\nBETA\ngamma\ndelta\n");
+
+        Assert.Contains(diff, line => line.Kind == TextDiffLineKind.Same && line.Text == "alpha");
+        Assert.Contains(diff, line => line.Kind == TextDiffLineKind.Removed && line.Text == "beta");
+        Assert.Contains(diff, line => line.Kind == TextDiffLineKind.Added && line.Text == "BETA");
+        Assert.Contains(diff, line => line.Kind == TextDiffLineKind.Added && line.Text == "delta");
+        Assert.Contains(diff, line => line.Kind == TextDiffLineKind.Same && line.Text == "gamma");
+    }
+
+    [Fact]
+    public async Task HistoryRecordIfChangedSkipsIdenticalTextAndKeepsSource()
+    {
+        var document = Path.Combine(_root, "history-diff.md");
+        var history = new LocalHistory(Path.Combine(_root, "history-diff"));
+
+        await history.RecordIfChangedAsync(document, "v1\n", TextEncodingKind.Utf8, NewlineText.Lf, "save");
+        var duplicate = await history.RecordIfChangedAsync(
+            document, "v1\n", TextEncodingKind.Utf8, NewlineText.Lf, "before-save");
+        var next = await history.RecordIfChangedAsync(
+            document, "v2\n", TextEncodingKind.Utf8, NewlineText.Lf, "before-save");
+
+        Assert.Null(duplicate);
+        Assert.NotNull(next);
+        Assert.Equal("before-save", next!.Source);
+        Assert.Equal(2, history.List(document).Count);
+    }
+
     public void Dispose()
     {
         try

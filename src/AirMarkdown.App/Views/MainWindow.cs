@@ -82,6 +82,11 @@ public sealed partial class MainWindow : Window
         _services = services;
         _options = options;
         _parser = services.Parser;
+        foreach (var folder in services.Settings.ExpandedFolders)
+        {
+            _expandedFolders.Add(folder);
+        }
+
         _splitRatio = Math.Clamp(services.Settings.SplitRatio, 0.25, 0.75);
 
         _previewDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
@@ -154,6 +159,7 @@ public sealed partial class MainWindow : Window
         }
 
         _ = InitializeAsync();
+        StartSmokeDriverIfRequested();
     }
 
     private async Task InitializeAsync()
@@ -346,6 +352,7 @@ public sealed partial class MainWindow : Window
 
         _services.Settings.SplitRatio = _splitRatio;
         PersistSession();
+        PersistExpandedFolders();
         _services.SaveSettings();
     }
 
@@ -468,6 +475,7 @@ public sealed partial class MainWindow : Window
     private void ApplySettingsToEditor()
     {
         _editor.ShowLineNumbers = _services.Settings.ShowLineNumbers;
+        _editor.Padding = new Thickness(_services.Settings.ShowLineNumbers ? 8 : 20, 10, 20, 40);
         ApplyWordWrap();
         _editor.FontSize = _services.Settings.EditorFontSize;
         _editor.Options.LineHeightFactor = _services.Settings.EditorLineHeight;
@@ -527,6 +535,7 @@ public sealed partial class MainWindow : Window
             : Path.GetFileName(_folder) is { Length: > 0 } folderName ? folderName : _folder;
         HoverTip.Attach(_folderNameText, _folder ?? localization.T("L.NoFolder"));
         _folderPathText.Text = _folder ?? string.Empty;
+        UpdateShortcutHints();
 
         UpdateSegmentStates();
 
@@ -552,11 +561,7 @@ public sealed partial class MainWindow : Window
         _mainCard.IsVisible = visible;
         _emptyState.IsVisible = !visible;
         _editor.IsVisible = visible;
-        if (_fileListHost.Tag is TextBlock folderHint)
-        {
-            folderHint.Text = _services.Localization.T("L.FolderEmpty");
-            folderHint.IsVisible = _folder is not null && _visibleFolderEntries.Count == 0;
-        }
+        UpdateFolderChrome();
     }
 
     private void UpdateResponsiveLayout()

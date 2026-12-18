@@ -36,6 +36,8 @@ public sealed class CommandPaletteWindow : Window
 
     internal TextBox SearchBoxForTest => _input;
 
+    internal IReadOnlyList<CommandPaletteItem> AllItemsForTest => _allItems;
+
     internal CommandPaletteWindow(
         Window owner,
         LocalizationService localization,

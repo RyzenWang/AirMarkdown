@@ -191,7 +191,7 @@ public static class PreviewFactory
             FontSize = 13,
             LineHeight = 21,
             Foreground = CodeInk,
-            TextWrapping = TextWrapping.NoWrap
+            TextWrapping = context.WrapCodeBlocks ? TextWrapping.Wrap : TextWrapping.NoWrap
         };
 
         var highlighted = HighlightLines(block);
@@ -278,7 +278,9 @@ public static class PreviewFactory
         var scroll = new ScrollViewer
         {
             Content = codeText,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = context.WrapCodeBlocks
+                ? ScrollBarVisibility.Disabled
+                : ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Padding = new Thickness(14, 2, 14, 12)
         };

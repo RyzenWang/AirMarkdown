@@ -10,17 +10,17 @@ Source and preview sit side by side. There is no WYSIWYG. Remote images referenc
 
 ![AirMarkdown dark theme](docs/images/mainwindow-dark.png)
 
-This is 0.4.1, an early build for daily trial. It does not try to out-feature Typora; it tries to win on startup, package size, remote-image preview and clean Markdown source.
+This is 0.4.2, an early build for daily trial. It does not try to out-feature Typora; it tries to win on startup, package size, remote-image preview and clean Markdown source.
 
 ## Run it
 
-The current version is 0.4.1. Its Windows x64 portable zip is:
+The current version is 0.4.2. Its Windows x64 portable zip is:
 
 ```text
-AirMarkdown-0.4.1-win-x64.zip
+AirMarkdown-0.4.2-win-x64.zip
 ```
 
-0.4.1 is tagged `v0.4.1`; from an x64 Visual Studio Build Tools environment, build the zip locally with `pwsh packaging/scripts/pack.ps1 -Rid win-x64`, which also writes `SHA256SUMS.txt` under `artifacts/`. The previous release is [v0.4](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.4), which ships 0.4.0.
+0.4.2 is not released yet; from an x64 Visual Studio Build Tools environment, build the zip locally with `pwsh packaging/scripts/pack.ps1 -Rid win-x64`, which also writes `SHA256SUMS.txt` under `artifacts/`. The latest published release is [v0.4.1](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.4.1), which ships 0.4.1.
 
 Unzip it and run `AirMarkdown.exe`. The portable build does not register file associations and does not take over `.md` files. Local validation packs only this zip; MSIX is built only for Microsoft Store submission (`store.yml`), not by the local pack script.
 
@@ -28,11 +28,11 @@ The package is unsigned. Windows SmartScreen will warn on first launch; choose �
 
 macOS, Linux and Windows arm64 builds have not been built or launched locally, so they are not in a release.
 
-## What 0.4.1 does
+## What 0.4.2 does
 
 - Opens `.md` / `.markdown` / `.mdown` / `.mkd` from the command line, drag and drop, a file picker, and a 10-item recent list.
-- Folder sidebar: Markdown files and subfolders only, natural order (`ch2` before `ch10`), refreshed automatically when the folder changes; `F5` forces it. Subfolders expand in place and the current file's folder chain opens automatically.
-- Editor: Markdown highlighting, soft wrap, 4-space indent, undo/redo, find and replace, optional line numbers, font size.
+- Folder sidebar: Markdown files and subfolders only, natural order (`ch2` before `ch10`), refreshed automatically for changes anywhere in the subtree; `F5` forces it. Subfolder expansion is remembered, the current file's folder chain opens automatically, and filtering searches hidden descendants while keeping their ancestor folders. The arrow beside the folder name, the empty-folder button, `Alt+Up`, the command palette and the More menu all return to the parent folder.
+- Editor: Markdown highlighting, soft wrap, 4-space indent, undo/redo, find and replace, optional compact line numbers, font size.
 - Preview: headings, paragraphs, emphasis, strikethrough, inline code, fenced and indented code, quotes, nested lists, task lists, tables, links, local images, autolinks, rules.
 - Markdown extras: YAML front matter as a collapsible metadata card, footnotes (multi-paragraph and lists included, with backlinks), definition lists with nested blocks, GitHub alerts (`> [!NOTE]`), heading anchors with `#link` jumps, and `Ctrl+Shift+T` to insert or update a table of contents.
 - Inline extras: `==highlight==`, `^superscript^`, `~subscript~`, `++inserted++` and `:smile:` emoji shortcodes.
@@ -64,8 +64,9 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 - Find bar supports match case, whole word, regular expressions, selection-only scope, replace, replace all and match counts.
 - Tabs can be dragged to reorder, closed with the middle mouse button or via “close others”; the next launch restores open tabs with their caret and scroll positions.
 - Focus writing (`F11`) hides chrome, centres the caret and highlights the current paragraph; `Esc` exits. Reading progress appears in the preview header, images click to zoom, and code blocks already copy with one click.
-- Local history keeps up to 20 saved snapshots per file for restoring a previous version; auto-save is optional; the status chip shows the saved time.
-- Settings is grouped into cards: theme, language, high contrast, reduced motion (turns off the palette fade), font size and line height with a live sample, autosave, session restore, context toolbar, reading progress and export options. The shortcut editor records, resets and clears core command shortcuts with conflict checks; formatting and table keys stay reserved.
+- Local history keeps up to 20 snapshots per file, labels saved / before-save / before-external-overwrite revisions, shows a line diff against the current text, and opens a snapshot in a new tab instead of replacing the current buffer; auto-save is optional; the status chip shows the saved time.
+- Preview text can be selected across paragraphs, headings, list items and code blocks; `Ctrl+C` copies the selection in reading order. Code blocks can optionally wrap long lines in Settings.
+- Settings uses a 760×720 borderless window with a left rail for Appearance / Editor / Behavior and one focused page on the right. Appearance holds theme, interface language, high contrast, reduced motion, custom shortcuts and an instant-apply note; Editor has −/+ steppers for font size and line height, a live preview, and the editor/preview switches; Behavior covers autosave, session restore, HTML image embedding and local drafts. The shortcut editor records, resets and clears core command shortcuts with conflict checks; formatting and table keys stay reserved. Every visible shortcut hint follows the current binding.
 - The start page combines drag/drop, open actions, recent files and shortcut hints.
 
 ## Shortcuts
@@ -73,6 +74,7 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 | Key | Action |
 | --- | --- |
 | `Ctrl+O` / `Ctrl+Shift+O` | Open file / folder |
+| `Alt+Up` | Open parent folder |
 | `Ctrl+T` / `Ctrl+N` | New tab |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
 | `Ctrl+S` / `Ctrl+Shift+S` | Save / save as |
@@ -147,19 +149,19 @@ AirMarkdown.exe --bench=render [file]
 
 ## Performance
 
-Windows 10 19045, Intel Xeon E5-2697 v4 (8 cores), 32 GB RAM, NativeAOT. Full method and raw runs: [docs/performance.md](docs/performance.md).
+Windows 10 19045, Intel Xeon E5-2697 v4 (8 cores), 32 GB RAM, NativeAOT, 0.4.2 local build. Full method and raw runs: [docs/performance.md](docs/performance.md).
 
 | Metric | Measured | Budget | Result |
 | --- | ---: | ---: | --- |
-| Cold start to first window (empty, median of 5) | 162 ms | ≤ 300 ms | pass |
-| Open 1.2 MB document (`--bench=open`) | 61 ms parse | parse ≤ 200 ms | pass |
-| 1.2 MB first screen (`--bench=startup`, 6600 blocks, median of 5) | 277 ms | ≤ 250 ms (≤ 50 blocks) | see note |
-| Empty peak working set | 146 MB | ≤ 150 MB | pass |
+| Cold start to first window (empty, median of 5) | 430 ms | ≤ 300 ms | miss |
+| Showcase sample first screen (`--bench=startup`, 104 blocks, median of 5) | 570 ms | ≤ 250 ms (≤ 50 blocks) | see note |
+| Stress document open (`--bench=open`, 1.66 MB, 40,000 blocks) | 768 ms parse | parse ≤ 200 ms | miss |
+| Empty peak working set | 138 MB | ≤ 150 MB | pass |
 | win-x64 portable zip | see `docs/performance.md` | ≤ 25 MiB | pass |
 | Typing to preview P95 | not measured | ≤ 80 ms | not measured |
 | 1 MB scroll | not measured | ≥ 55 fps | not measured |
 
-Measured on Windows 11 26300, Ryzen 9 5900X, 32 GB, NativeAOT, after the 0.2 work. The 250 ms first-screen budget was written for documents with 50 blocks or fewer; this file has 6600, so the number is reported rather than graded. The 0.1 numbers came from a much slower Xeon VM and are kept in `docs/performance.md` for comparison.
+Measured after the 0.4.2 work on the same Xeon machine used for the 0.1 rows in `docs/performance.md`; the 0.2 rows came from a faster Ryzen machine and stay in that document for comparison. The 250 ms first-screen budget was written for documents with 50 blocks or fewer; the sample has 104 and the stress document 40,000, so those first-screen numbers are reported rather than graded as regressions.
 
 These are numbers from one machine, not promises. Unmeasured cells say “not measured” instead of carrying an estimate.
 
@@ -177,8 +179,6 @@ Unhandled exceptions, and exceptions observed on abandoned tasks, are appended t
 - The sidebar can be collapsed and resized, but cannot be docked to the right.
 - No built-in PDF export (`Ctrl+P` opens the browser print view); no cloud sync, accounts, collaboration, telemetry, crash reporting, update checks, plugins, mobile or web version.
 - Remote images are downloaded over HTTPS. A GitHub raw URL is first resolved to a local checkout when the repository sits next to the document (offline mirror); otherwise it is fetched. On failure the preview keeps the URL in a placeholder. HTML export does not fetch remote images and keeps a placeholder for them.
-- No cross-block selection; select inside a block only.
-- The sidebar can expand subfolders, but automatic watching is still only for the current document and the top level of the sidebar folder. A renamed or deleted file still needs a manual reload.
 - Files over 10 MB open read-only.
 - Documents over 1 MB can get slow; see the table above.
 - The IME preedit client and underline overlay are implemented; the full six-item manual IME matrix (Windows / Linux / macOS) has not been run. Please include platform, IME and steps in a report.
