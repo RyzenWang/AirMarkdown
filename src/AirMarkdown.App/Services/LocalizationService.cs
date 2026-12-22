@@ -47,6 +47,8 @@ public sealed class LocalizationService : IDisposable
             ["L.ThemeLight"] = ("Light", "浅色"),
             ["L.ThemeDark"] = ("Dark", "深色"),
             ["L.Language"] = ("Language", "语言"),
+            ["L.LanguageChinese"] = ("Chinese (Simplified)", "简体中文"),
+            ["L.LanguageEnglish"] = ("English", "English"),
             ["L.SwitchLanguage"] = ("Switch language (Ctrl+Shift+L)", "切换语言（Ctrl+Shift+L）"),
 
             ["L.Folder"] = ("Folder", "文件夹"),
@@ -266,6 +268,7 @@ public sealed class LocalizationService : IDisposable
             ["L.CommandFiles"] = ("Files", "文件"),
             ["L.CommandCommands"] = ("Commands", "命令"),
             ["L.More"] = ("More", "更多"),
+            ["L.MoreSubtitle"] = ("Tools & preferences", "工具与偏好"),
             ["L.ToggleSidebar"] = ("Toggle sidebar", "折叠 / 展开侧栏"),
             ["L.LiveSync"] = ("Live", "实时同步"),
             ["L.RecentTab"] = ("Recent", "最近"),

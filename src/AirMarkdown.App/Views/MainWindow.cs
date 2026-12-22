@@ -120,7 +120,6 @@ public sealed partial class MainWindow : Window
         AddTab();
         UpdateTabStrip();
         UpdateChrome();
-        UpdateThemeIcon();
         UpdateEditorVisibility();
 
         Opened += OnOpened;
@@ -400,7 +399,6 @@ public sealed partial class MainWindow : Window
         {
             RefreshShellTheme();
             ApplyEditorTheme();
-            UpdateThemeIcon();
             RebuildPreview();
         }
         catch (Exception exception)
@@ -581,7 +579,6 @@ public sealed partial class MainWindow : Window
         _charsText.IsVisible = !compact;
         _encodingText.IsVisible = !compact;
         _newlineText.IsVisible = !compact;
-        _exportButton.IsVisible = width >= 780;
         if (_readingProgressText is not null)
         {
             _readingProgressText.IsVisible = _services.Settings.ShowReadingProgress && width >= 900;

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using AirMarkdown.Core.Files;
 
 namespace AirMarkdown.App.Views;
@@ -51,6 +52,10 @@ public sealed partial class MainWindow
     internal Button PreviewFocusForTest => _previewFocusButton;
 
     internal ListBox PreviewListForTest => _previewList;
+
+    internal Button MoreButtonForTest => _moreButton;
+
+    internal Popup? OpenMenuForTest => _openMenu;
 
     internal Task OpenFolderForTestAsync(string path) => OpenFolderAsync(path);
 

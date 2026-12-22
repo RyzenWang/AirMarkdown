@@ -41,9 +41,7 @@ public sealed partial class MainWindow
     private TextBlock _commandShortcutText = null!;
     private Button _sidebarToggleButton = null!;
     private Button _moreButton = null!;
-    private Button _exportButton = null!;
     private Button _maxButton = null!;
-    private Button _themeButton = null!;
     private Border _dropOverlay = null!;
     private Border _paletteScrim = null!;
     private TextBlock _dropText = null!;
@@ -322,12 +320,6 @@ public sealed partial class MainWindow
         viewStack.Children.Add(_previewToggle);
         viewGroup.Child = viewStack;
         right.Children.Add(viewGroup);
-
-        _exportButton = CreateIconButton("IconExport", "L.ExportHtml", () => _ = ExportHtmlAsync(), size: 17);
-        right.Children.Add(_exportButton);
-
-        _themeButton = CreateIconButton("IconMoon", "L.Theme", ToggleTheme, size: 17);
-        right.Children.Add(_themeButton);
 
         _moreButton = CreateIconButton("IconMore", "L.More", ShowMoreMenu, size: 17);
         right.Children.Add(_moreButton);

@@ -358,38 +358,6 @@ public sealed class MainWindowRenderTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task ThemeButtonClickDoesNotCrash()
-    {
-        var sample = TestSample.Create(_root);
-        var services = new AppServices(Path.Combine(_root, "settings-theme-click"), Path.Combine(_root, "drafts-theme-click"));
-        var window = new MainWindow(services, CommandLineOptions.Parse([]))
-        {
-            Width = 1200,
-            Height = 800
-        };
-
-        window.Show();
-        await window.OpenFileForTestAsync(sample);
-        await Task.Delay(200);
-        Dispatcher.UIThread.RunJobs();
-
-        for (var i = 0; i < 2; i++)
-        {
-            var button = window.ThemeButtonForTest;
-            var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window);
-            Assert.NotNull(point);
-            window.MouseDown(point!.Value, Avalonia.Input.MouseButton.Left);
-            window.MouseUp(point.Value, Avalonia.Input.MouseButton.Left);
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(50);
-        }
-
-        Capture(window, "mainwindow-theme-click.png");
-        window.Close();
-        services.Dispose();
-    }
-
-    [AvaloniaFact]
     public async Task EditorScrollSyncsPreviewAndManualPreviewScrollWins()
     {
         var sample = TestSample.CreateLong(_root);

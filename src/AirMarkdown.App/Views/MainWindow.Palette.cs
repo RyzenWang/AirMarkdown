@@ -75,7 +75,7 @@ public sealed partial class MainWindow
             () => _ = SaveAsync(saveAs: true)));
         items.Add(new CommandPaletteItem(loc.T("L.ExportHtml"), command, "IconExport", null,
             () => _ = ExportHtmlAsync()));
-        items.Add(new CommandPaletteItem(loc.T("L.Print"), command, "IconExport", Hint("print"),
+        items.Add(new CommandPaletteItem(loc.T("L.Print"), command, "IconPrint", Hint("print"),
             () => _ = PrintAsync()));
         items.Add(new CommandPaletteItem(loc.T("L.Find"), loc.T("L.Editor"), "IconSearch", Hint("find"),
             () => OpenFindBar(replace: false)));
@@ -95,7 +95,7 @@ public sealed partial class MainWindow
             ToggleSidebar));
         items.Add(new CommandPaletteItem(loc.T("L.Theme"), loc.T("L.Appearance"), "IconMoon", Hint("toggleTheme"),
             ToggleTheme));
-        items.Add(new CommandPaletteItem(loc.T("L.Language"), loc.T("L.Appearance"), "IconInfo", Hint("toggleLanguage"),
+        items.Add(new CommandPaletteItem(loc.T("L.Language"), loc.T("L.Appearance"), "IconLanguage", Hint("toggleLanguage"),
             ToggleLanguage));
         items.Add(new CommandPaletteItem(loc.T("L.LocalHistory"), loc.T("L.Behavior"), "IconHistory", Hint("localHistory"),
             ShowLocalHistory));

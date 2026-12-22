@@ -59,6 +59,7 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 - Preview links open on left-click: http/https/mailto go to the system browser, relative Markdown files open inside the app, other relative files go to the system application, and `#anchors` scroll.
 - A second launch forwards its file path to the running window.
 - Clear Air visual refresh: blue gradient accents, floating sidebar and main cards, a centred command trigger, and quieter hierarchy throughout.
+- The top bar is reduced to the sidebar toggle, view switcher and More; the More menu groups icon-led actions with shortcuts, lets Language and Theme expand to show their current value, and scrolls in the minimum-height window.
 - Command palette (`Ctrl+Shift+P`) covers files, recent files and commands; folder search (`Ctrl+Shift+F`) shows matches across Markdown files and jumps to the line.
 - Sidebar tabs for Files / Outline / Recent / Search: collapse or drag it wider, filter files, expand/collapse subfolders, create/rename/delete files and folders, and drag a file onto a folder to move it. New folder is also available from the command palette and More menu.
 - The format bar is grouped into paragraph style, text and insert menus; selecting text shows a compact format toolbar; typing `/` at the start of a line opens the insert menu.

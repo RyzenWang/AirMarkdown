@@ -579,8 +579,6 @@ public sealed partial class MainWindow
 
     internal void ShowPreeditForTest(string text) => OnPreeditChanged(text);
 
-    internal Button ThemeButtonForTest => _themeButton;
-
     internal ScrollViewer? EditorScrollViewerForTest => _editorScrollViewer;
 
     internal ScrollViewer? PreviewScrollViewerForTest => _previewScrollViewer;
@@ -824,18 +822,22 @@ public sealed partial class MainWindow
         _services.SetTheme(next);
     }
 
-    private void UpdateThemeIcon()
-    {
-        var key = _services.Theme.IsDark ? "IconSun" : "IconMoon";
-        _themeButton.Content = CreateIcon(key, 17, "InkSecondary");
-    }
-
     private void ToggleLanguage()
     {
         var next = _services.Localization.Language == LocalizationService.ChineseSimplified
             ? LocalizationService.English
             : LocalizationService.ChineseSimplified;
-        _services.SetLanguage(next);
+        SetInterfaceLanguage(next);
+    }
+
+    private void SetInterfaceLanguage(string language)
+    {
+        if (_services.Localization.Language == language)
+        {
+            return;
+        }
+
+        _services.SetLanguage(language);
         UpdateChrome();
         RebuildPreview();
     }
