@@ -47,6 +47,8 @@ public static class PreviewFactory
             BlockKind.FootnoteDefinition => CreateFootnoteDefinition(block, context),
             BlockKind.DefinitionTerm => CreateDefinitionTerm(block, context),
             BlockKind.DefinitionItem => CreateDefinitionItem(block, context),
+            BlockKind.MathBlock => CreateMathBlock(block, context),
+            BlockKind.MermaidBlock => CreateMermaidBlock(block, context),
             _ => CreateParagraph(block, context)
         };
 
@@ -310,6 +312,145 @@ public static class PreviewFactory
         border.PointerExited += (_, _) => copyButton.Opacity = 0;
 
         return ApplyContext(border, block, context);
+    }
+
+    private static Control CreateMathBlock(MarkdownBlock block, PreviewContext context)
+    {
+        var graphic = PreviewGraphics.Math(block.Text, displayMath: true, context.Palette);
+        if (!graphic.IsReady)
+        {
+            return CreateRenderFailure(block, context, context.MathRenderFailedHint, graphic.Error);
+        }
+
+        var image = CreateRenderedImage(graphic, context.MathLabel, TextWidth);
+        var content = new Border
+        {
+            Child = image,
+            MaxWidth = TextWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(8, 8),
+            Margin = new Thickness(0, 4, 0, 18)
+        };
+        return ApplyContext(content, block, context);
+    }
+
+    private static Control CreateMermaidBlock(MarkdownBlock block, PreviewContext context)
+    {
+        var graphic = PreviewGraphics.Mermaid(block.Text, context.Palette);
+        if (!graphic.IsReady)
+        {
+            return CreateRenderFailure(block, context, context.MermaidRenderFailedHint, graphic.Error);
+        }
+
+        var image = CreateRenderedImage(graphic, context.MermaidLabel, TextWidth - 24);
+        var content = new Border
+        {
+            Child = image,
+            Background = context.Palette.Surface,
+            BorderBrush = context.Palette.Border,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(12),
+            MaxWidth = TextWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 0, 0, 18)
+        };
+        return ApplyContext(content, block, context);
+    }
+
+    private static Control CreateRenderFailure(
+        MarkdownBlock block,
+        PreviewContext context,
+        string hint,
+        string? error)
+    {
+        var palette = context.Palette;
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = hint,
+            FontSize = 12,
+            FontWeight = FontWeight.SemiBold,
+            Foreground = palette.Caution,
+            TextWrapping = TextWrapping.Wrap
+        });
+
+        var source = block.Text.Length <= 1200 ? block.Text : block.Text[..1200] + "…";
+        panel.Children.Add(new SelectableTextBlock
+        {
+            Text = source,
+            FontFamily = palette.MonoFont,
+            FontSize = 13,
+            LineHeight = 21,
+            Foreground = palette.InkSecondary,
+            TextWrapping = TextWrapping.Wrap
+        });
+
+        if (!string.IsNullOrWhiteSpace(error))
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = error,
+                FontSize = 11,
+                Foreground = palette.InkTertiary,
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
+
+        return ApplyContext(
+            new Border
+            {
+                Child = panel,
+                Background = palette.SurfaceAlt,
+                BorderBrush = palette.Caution,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(14, 12),
+                MaxWidth = TextWidth,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Margin = new Thickness(0, 0, 0, 18)
+            },
+            block,
+            context);
+    }
+
+    private static Image CreateRenderedImage(
+        PreviewGraphic graphic,
+        string automationName,
+        double maxWidth,
+        bool releaseOnDetach = true)
+    {
+        using var stream = new MemoryStream(graphic.Png!);
+        var bitmap = new Bitmap(stream);
+        var width = Math.Min(graphic.Width, Math.Max(1, maxWidth));
+        var height = graphic.Height * width / Math.Max(1, graphic.Width);
+        var image = new Image
+        {
+            Source = bitmap,
+            Width = width,
+            Height = height,
+            Stretch = Stretch.Uniform,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        AutomationProperties.SetName(image, automationName);
+
+        if (releaseOnDetach)
+        {
+            var released = 0;
+            image.DetachedFromVisualTree += (_, _) =>
+            {
+                if (Interlocked.Exchange(ref released, 1) != 0)
+                {
+                    return;
+                }
+
+                image.Source = null;
+                bitmap.Dispose();
+            };
+        }
+
+        return image;
     }
 
     private static Control CreateTable(MarkdownBlock block, PreviewContext context)
@@ -1007,7 +1148,9 @@ public static class PreviewFactory
             context.Palette,
             runs,
             context.OnLink,
-            run => CreateInlineImage(run, context))
+            run => run.Kind == InlineKind.Math
+                ? CreateInlineMath(run, context)
+                : CreateInlineImage(run, context))
         {
             FontFamily = context.Palette.UiFont,
             FontSize = fontSize,
@@ -1016,7 +1159,29 @@ public static class PreviewFactory
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = TextWidth
         };
+        ReleaseInlineImagesOnDetach(text);
         return text;
+    }
+
+    private static void ReleaseInlineImagesOnDetach(LinkedTextBlock text)
+    {
+        var released = 0;
+        text.DetachedFromVisualTree += (_, _) =>
+        {
+            if (Interlocked.Exchange(ref released, 1) != 0 || text.Inlines is null)
+            {
+                return;
+            }
+
+            foreach (var container in text.Inlines.OfType<InlineUIContainer>())
+            {
+                if (container.Child is Image { Source: Bitmap bitmap } image)
+                {
+                    image.Source = null;
+                    bitmap.Dispose();
+                }
+            }
+        };
     }
 
     private static TextBlock Hint(string text, PreviewContext context) => new()
@@ -1090,6 +1255,21 @@ public static class PreviewFactory
         {
             return null;
         }
+    }
+
+    private static Control? CreateInlineMath(InlineRun run, PreviewContext context)
+    {
+        var graphic = PreviewGraphics.Math(run.Text, run.DisplayMath, context.Palette);
+        if (!graphic.IsReady)
+        {
+            return null;
+        }
+
+        var image = CreateRenderedImage(graphic, context.MathLabel, TextWidth, releaseOnDetach: false);
+        image.HorizontalAlignment = HorizontalAlignment.Left;
+        image.Margin = new Thickness(2, 0, 2, 0);
+        AttachImageLink(image, run.Url, context);
+        return image;
     }
 
     private static void AttachImageLink(Control control, string? link, PreviewContext context)

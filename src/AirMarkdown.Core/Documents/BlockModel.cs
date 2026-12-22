@@ -17,7 +17,9 @@ public enum BlockKind
     FrontMatter,
     FootnoteDefinition,
     DefinitionTerm,
-    DefinitionItem
+    DefinitionItem,
+    MathBlock,
+    MermaidBlock
 }
 
 /// <summary>GitHub style alert kinds, rendered as a tinted quote.</summary>
@@ -41,7 +43,8 @@ public enum InlineKind
     Html,
     LineBreak,
     TaskCheckbox,
-    FootnoteRef
+    FootnoteRef,
+    Math
 }
 
 /// <summary>
@@ -81,6 +84,9 @@ public sealed record InlineRun
     public bool Abbreviation { get; init; }
 
     public bool HardBreak { get; init; }
+
+    /// <summary>True for a <c>$$...$$</c> formula that uses display-style typesetting.</summary>
+    public bool DisplayMath { get; init; }
 
     public bool Checked { get; init; }
 
@@ -456,6 +462,7 @@ internal static class BlockText
                 .Append(run.Abbreviation ? '1' : '0')
                 .Append(run.HardBreak ? '1' : '0')
                 .Append(run.Checked ? '1' : '0')
+                .Append(run.DisplayMath ? '1' : '0')
                 .Append('\u001f')
                 .Append(run.Url)
                 .Append('\u001f')

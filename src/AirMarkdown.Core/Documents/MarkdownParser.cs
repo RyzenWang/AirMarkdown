@@ -8,6 +8,7 @@ using Markdig.Extensions.DefinitionLists;
 using Markdig.Extensions.EmphasisExtras;
 using Markdig.Extensions.Figures;
 using Markdig.Extensions.Footnotes;
+using Markdig.Extensions.Mathematics;
 using Markdig.Extensions.SmartyPants;
 using Markdig.Extensions.Tables;
 using Markdig.Extensions.TaskLists;
@@ -27,6 +28,7 @@ public sealed class MarkdownParser
     // one per parser instance used to repeat extension discovery and lookup table setup.
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
         .UsePreciseSourceLocation()
+        .UseMathematics()
         .UseEmphasisExtras(
             EmphasisExtraOptions.Strikethrough |
             EmphasisExtraOptions.Superscript |
@@ -139,6 +141,10 @@ public sealed class MarkdownParser
 
             case YamlFrontMatterBlock frontMatter:
                 AddFrontMatter(frontMatter, context);
+                break;
+
+            case MathBlock math:
+                AddMathBlock(math, quoteDepth, list, context);
                 break;
 
             case FencedCodeBlock fenced:
@@ -459,6 +465,24 @@ public sealed class MarkdownParser
 
         // A paragraph that contains exactly one image is an image block: it can be laid
         // out at text width instead of being squeezed into the inline flow.
+        if (list is null && !task.IsTask && significant.Length == 1 &&
+            significant[0] is { Kind: InlineKind.Math, DisplayMath: true } displayMath)
+        {
+            Add(context, new MarkdownBlock
+            {
+                Kind = BlockKind.MathBlock,
+                Start = SpanStart(paragraph),
+                Length = SpanLength(paragraph),
+                QuoteDepth = quoteDepth,
+                ListDepth = list?.Depth ?? 0,
+                Marker = marker,
+                Info = "math",
+                Text = displayMath.Text,
+                Inlines = [displayMath]
+            });
+            return;
+        }
+
         if (!task.IsTask && significant.Length == 1 && significant[0].Kind == InlineKind.Image)
         {
             var image = significant[0];
@@ -569,9 +593,15 @@ public sealed class MarkdownParser
     {
         var language = NormalizeInfo(info);
         var text = TrimTrailingNewline(block.Lines.ToString());
+        var kind = language switch
+        {
+            "math" or "latex" or "tex" => BlockKind.MathBlock,
+            "mermaid" => BlockKind.MermaidBlock,
+            _ => BlockKind.CodeBlock
+        };
         var value = new MarkdownBlock
         {
-            Kind = BlockKind.CodeBlock,
+            Kind = kind,
             Start = SpanStart(block),
             Length = SpanLength(block),
             QuoteDepth = quoteDepth,
@@ -581,6 +611,25 @@ public sealed class MarkdownParser
             Text = text
         };
         Add(context, value);
+    }
+
+    private static void AddMathBlock(
+        MathBlock math,
+        int quoteDepth,
+        ListContext? list,
+        FlattenContext context)
+    {
+        Add(context, new MarkdownBlock
+        {
+            Kind = BlockKind.MathBlock,
+            Start = SpanStart(math),
+            Length = SpanLength(math),
+            QuoteDepth = quoteDepth,
+            ListDepth = list?.Depth ?? 0,
+            Marker = null,
+            Info = "math",
+            Text = TrimTrailingNewline(math.Lines.ToString())
+        });
     }
 
     private static void AddTable(Table table, int quoteDepth, ListContext? list, FlattenContext context)
@@ -879,6 +928,13 @@ public sealed class MarkdownParser
 
                 case CodeInline code:
                     runs.Add(NewRun(InlineKind.Code, code.Content, style));
+                    break;
+
+                case MathInline math:
+                    runs.Add(NewRun(InlineKind.Math, math.Content.ToString(), style) with
+                    {
+                        DisplayMath = math.DelimiterCount >= 2
+                    });
                     break;
 
                 case LinkInline link when link.IsImage:
@@ -1214,6 +1270,7 @@ public sealed class MarkdownParser
                 AppendBool(ref state, run.Abbreviation);
                 AppendBool(ref state, run.HardBreak);
                 AppendBool(ref state, run.Checked);
+                AppendBool(ref state, run.DisplayMath);
                 AppendString(ref state, run.Url);
                 AppendString(ref state, run.LinkUrl);
                 AppendInt(ref state, run.ImageWidth);

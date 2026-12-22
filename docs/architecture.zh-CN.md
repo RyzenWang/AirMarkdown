@@ -35,6 +35,8 @@ AirMarkdown.sln
 - 锚点：解析后统一把标题转成 GitHub 风格 slug，重名追加序号；`Outline` 一并保存锚点，供目录和导出使用。
 - HTML 注释：块级和行内注释直接丢弃，不进入块模型。
 - 行内扩展：上标 / 下标 / 高亮 / 插入线直接拍平成 `InlineRun` 上的布尔标记；Emoji 短代码由 Markdig 转成普通字符。
+- 数学：Markdig 的 `MathInline` / `MathBlock` 与 `math` / `latex` / `tex` 围栏拍平成 `InlineKind.Math` / `BlockKind.MathBlock`，由 CSharpMath 在预览和导出时离线排版为 2x PNG；`$$...$$` 独占一段时提升为块级公式。
+- Mermaid：`mermaid` 围栏拍平成 `BlockKind.MermaidBlock`；Mermaider 在 Core 生成按主题解析颜色的 SVG，预览由 Svg.Skia 栅格化，导出内嵌亮 / 暗两份 SVG data URI。
 - 图片属性：图片后面紧跟的 `{width=… height=… align=…}` 在拍平时从文本里摘出来，挂到图片 run / 块上。
 - 嵌套保真：脚注里的额外段落、列表，以及定义项下的列表，都作为 `FootnoteContinuation` / `DefinitionContinuation` 块留在原来的容器里，而不是掉到顶层。
 - 导出：`HtmlWriter` 按块顺序维护列表、定义列表、脚注、alert 的打开 / 关闭状态，输出语义化嵌套 `<ul>` / `<ol>`、跨块的 `<li>` / `<dd>` 和脚注回链。
@@ -102,11 +104,11 @@ AirMarkdown.sln
 
 - AOT + Trim，win-x64 便携包 18.7 MiB。
 - 空状态冷启动首窗 162 ms，1.2 MB 文档首屏 277 ms（详见 [performance.zh-CN.md](performance.zh-CN.md)）。
-- 没有实现完整 WYSIWYG、PDF 导出、跨块选择；这些属于后续版本。
+- 没有实现完整 WYSIWYG 或原生 PDF 导出；数学公式与 Mermaid 使用离线纯 .NET 渲染，不执行脚本或请求网络。
 
 ## 测试
 
-- Core 178 个：解析、语法扩展（front matter、脚注、定义列表、alerts、锚点、标题通用属性、缩写、citation、figure、注释、行内样式、图片属性、图注 title、内联 HTML 子集、smart punctuation、grid table）、示例文档覆盖率、文件读写、设置/草稿/快捷键覆盖/目录展开状态、文本与文件夹搜索及递归子树扫描、行级 diff、本地历史快照与去重安全快照、HTML 导出（嵌套列表、脚注回链）、远程图片镜像、自然排序、图片粘贴命名、HTML 粘贴转换、递归文件监听、代码高亮。
-- App 67 个：headless 渲染、主题切换（仅浅色/深色）、滚动、最近文件、窄窗口、设置/帮助/关于、标题居中、多标签、扩展块渲染、目录插入/更新与自动刷新、锚点、表格编辑、任务框写回与键盘焦点、链接点击、front matter 字段解析、列表续行与标题命令、悬停提示、过期解析失效、多标签草稿、本地/远程图片缓存上限、窗口级快捷键分发、重新绑定与可见提示一致性、命令面板遮罩关闭、减少动效过渡、关闭时丢弃、可展开目录树扫描及递归筛选和持久化、返回上级文件夹、历史快照新标签恢复、预览跨块选择复制、代码块换行、代码块对比度、设置方案 A 侧栏与数值步进器，以及紧凑行号栏几何。
-- 共 245 个 xUnit 测试。
+- Core 193 个：解析、语法扩展（front matter、脚注、定义列表、alerts、锚点、标题通用属性、缩写、citation、figure、注释、行内样式、图片属性、图注 title、内联 HTML 子集、smart punctuation、grid table、数学与 Mermaid）、示例文档覆盖率、文件读写、设置/草稿/快捷键覆盖/目录展开状态、文本与文件夹搜索及递归子树扫描、行级 diff、本地历史快照与去重安全快照、HTML 导出（嵌套列表、脚注回链、数学与 Mermaid 内嵌及回退）、远程图片镜像、自然排序、图片粘贴命名、HTML 粘贴转换、递归文件监听、代码高亮。
+- App 69 个：headless 渲染、主题切换（仅浅色/深色）、滚动、最近文件、窄窗口、设置/帮助/关于、标题居中、多标签、扩展块渲染、目录插入/更新与自动刷新、锚点、表格编辑、任务框写回与键盘焦点、链接点击、front matter 字段解析、列表续行与标题命令、悬停提示、过期解析失效、多标签草稿、本地/远程图片缓存上限、窗口级快捷键分发、重新绑定与可见提示一致性、命令面板遮罩关闭、减少动效过渡、关闭时丢弃、可展开目录树扫描及递归筛选和持久化、返回上级文件夹、历史快照新标签恢复、预览跨块选择复制、代码块换行、代码块对比度、设置方案 A 侧栏与数值步进器、紧凑行号栏几何，以及数学 / Mermaid 预览和主题重建。
+- 共 262 个 xUnit 测试。
 - 渲染测试的截图写入 `artifacts/screenshots/`；常规 `dotnet test` 不改工作区。要刷新 `docs/images/mainwindow.png`，先设 `AIRMARKDOWN_UPDATE_DOCS=1` 再跑 App 测试，然后 review 图片再提交。

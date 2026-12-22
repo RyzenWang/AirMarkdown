@@ -29,7 +29,14 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed." }
 $assetName = "AirMarkdown-$version-$Rid.zip"
 $assetPath = Join-Path $outDir $assetName
 if (Test-Path $assetPath) { Remove-Item $assetPath -Force }
-Compress-Archive -Path (Join-Path $publishDir "*") -DestinationPath $assetPath -CompressionLevel Optimal
+# SmallestSize uses deflate level 9. The default Optimal level is slightly over the
+# 25 MiB budget after the math and Mermaid renderers are included.
+Add-Type -AssemblyName System.IO.Compression.ZipFile
+[System.IO.Compression.ZipFile]::CreateFromDirectory(
+    $publishDir,
+    $assetPath,
+    [System.IO.Compression.CompressionLevel]::SmallestSize,
+    $false)
 
 $hash = (Get-FileHash $assetPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $sumPath = Join-Path $outDir "SHA256SUMS.txt"

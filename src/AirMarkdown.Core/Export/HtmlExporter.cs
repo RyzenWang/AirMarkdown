@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Text;
 using AirMarkdown.Core.Documents;
 using AirMarkdown.Core.Files;
+using AirMarkdown.Core.Rendering;
 
 namespace AirMarkdown.Core.Export;
 
@@ -530,6 +532,14 @@ public static class HtmlExporter
                 AppendCodeBlock(html, block, classAttribute, style);
                 break;
 
+            case BlockKind.MathBlock:
+                AppendMathBlock(html, block, classAttribute, style, options);
+                break;
+
+            case BlockKind.MermaidBlock:
+                AppendMermaidBlock(html, block, classAttribute, style, options);
+                break;
+
             case BlockKind.Table:
                 AppendTable(html, block, classAttribute, style, options, images);
                 break;
@@ -656,6 +666,135 @@ public static class HtmlExporter
 
         html.Append("</code></pre>\n");
     }
+
+    private const float InlineMathFontSize = 16f;
+    private const float BlockMathFontSize = 22f;
+    private const string LightMathInk = "#1D232C";
+    private const string DarkMathInk = "#F3EFE6";
+
+    private static readonly MermaidPalette LightMermaid = new(
+        "#FBFAF7", "#1D232C", "#69645C", "#E3563B", "#69645C", "#F6F2EB", "#E0D9CD");
+
+    private static readonly MermaidPalette DarkMermaid = new(
+        "#1C222A", "#F3EFE6", "#ABA49A", "#FF6B4E", "#ABA49A", "#202831", "#43505D");
+
+    private static (MathImage Light, MathImage Dark)? RenderMathPair(
+        string source,
+        float fontSize,
+        bool displayMath)
+    {
+        if (!MathRenderer.TryRender(source, fontSize, displayMath, LightMathInk, out var light, out _) ||
+            light is null)
+        {
+            return null;
+        }
+
+        if (!MathRenderer.TryRender(source, fontSize, displayMath, DarkMathInk, out var dark, out _) ||
+            dark is null)
+        {
+            return null;
+        }
+
+        return (light, dark);
+    }
+
+    private static string RenderMathInline(InlineRun run, HtmlExportOptions options)
+    {
+        if (RenderMathPair(run.Text, InlineMathFontSize, run.DisplayMath) is { } pair)
+        {
+            return "<span class=\"math math-inline\" role=\"math\" aria-label=\"" +
+                   EscapeAttribute(run.Text) + "\">" +
+                   RenderMathPicture(pair.Light, pair.Dark, displayMath: false) +
+                   "</span>";
+        }
+
+        var source = run.DisplayMath ? "$$" + run.Text + "$$" : "$" + run.Text + "$";
+        return "<code class=\"math-source\">" + Escape(source) + "</code>";
+    }
+
+    private static string RenderMathPicture(MathImage light, MathImage dark, bool displayMath)
+    {
+        var width = Math.Max(1, (int)Math.Round(light.Width, MidpointRounding.AwayFromZero));
+        var height = Math.Max(1, (int)Math.Round(light.Height, MidpointRounding.AwayFromZero));
+        var alignment = !displayMath && light.Descent > 0
+            ? " style=\"vertical-align:-" + Number(light.Descent) + "px\""
+            : string.Empty;
+        return "<picture>" +
+               "<source media=\"(prefers-color-scheme: dark)\" srcset=\"" + dark.DataUri + "\">" +
+               "<img src=\"" + light.DataUri + "\" alt=\"\" width=\"" + width + "\" height=\"" + height +
+               "\"" + alignment + ">" +
+               "</picture>";
+    }
+
+    private static void AppendMathBlock(
+        StringBuilder html,
+        MarkdownBlock block,
+        string classes,
+        string style,
+        HtmlExportOptions options)
+    {
+        if (RenderMathPair(block.Text, BlockMathFontSize, displayMath: true) is { } pair)
+        {
+            html.Append("<div class=\"math-block ").Append(classes).Append('"').Append(style)
+                .Append(" role=\"math\" aria-label=\"").Append(EscapeAttribute(block.Text)).Append("\">\n")
+                .Append(RenderMathPicture(pair.Light, pair.Dark, displayMath: true))
+                .Append("\n</div>\n");
+            return;
+        }
+
+        html.Append("<div class=\"math-block math-error ").Append(classes).Append('"').Append(style).Append(">\n");
+        AppendHint(html, HintMathNotRendered(options.Language));
+        html.Append("<pre class=\"code math-source\"><code>").Append(Escape(block.Text))
+            .Append("</code></pre>\n</div>\n");
+    }
+
+    private static void AppendMermaidBlock(
+        StringBuilder html,
+        MarkdownBlock block,
+        string classes,
+        string style,
+        HtmlExportOptions options)
+    {
+        var renderedLight = MermaidDiagramRenderer.TryRenderSvg(
+            block.Text,
+            LightMermaid,
+            out var light,
+            out var lightError);
+        if (renderedLight && light is not null &&
+            MermaidDiagramRenderer.TryRenderSvg(block.Text, DarkMermaid, out var dark, out _) &&
+            dark is not null)
+        {
+            var lightUri = "data:image/svg+xml;base64," +
+                           Convert.ToBase64String(Encoding.UTF8.GetBytes(light.Source));
+            var darkUri = "data:image/svg+xml;base64," +
+                          Convert.ToBase64String(Encoding.UTF8.GetBytes(dark.Source));
+            var alt = options.Language == "zh-CN" ? "Mermaid 图表" : "Mermaid diagram";
+            var width = Math.Max(1, (int)Math.Ceiling(light.Width));
+            var height = Math.Max(1, (int)Math.Ceiling(light.Height));
+            html.Append("<figure class=\"mermaid-block ").Append(classes).Append('"').Append(style).Append(">\n")
+                .Append("<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"")
+                .Append(darkUri)
+                .Append("\"><img src=\"").Append(lightUri)
+                .Append("\" alt=\"").Append(EscapeAttribute(alt))
+                .Append("\" width=\"").Append(width).Append("\" height=\"").Append(height).Append("\"></picture>\n")
+                .Append("</figure>\n");
+            return;
+        }
+
+        html.Append("<div class=\"mermaid-block mermaid-error ").Append(classes).Append('"').Append(style).Append(">\n");
+        var hint = HintMermaidNotRendered(options.Language);
+        if (!string.IsNullOrWhiteSpace(lightError))
+        {
+            hint += " " + lightError;
+        }
+
+        AppendHint(html, hint);
+        html.Append("<pre class=\"code\"><code class=\"language-mermaid\">").Append(Escape(block.Text))
+            .Append("</code></pre>\n</div>\n");
+    }
+
+    private static string Number(double value) =>
+        value.ToString("0.##", CultureInfo.InvariantCulture);
 
     private static void AppendTable(
         StringBuilder html,
@@ -860,6 +999,10 @@ public static class HtmlExporter
 
                     continue;
                 }
+
+                case InlineKind.Math:
+                    builder.Append(RenderMathInline(run, options));
+                    continue;
 
                 case InlineKind.TaskCheckbox:
                     builder.Append("<input type=\"checkbox\" disabled class=\"task\"")
@@ -1069,6 +1212,17 @@ public static class HtmlExporter
           line-height: 1.6;
         }
         pre.code code { color: var(--ink); }
+        .math-inline { white-space: nowrap; }
+        .math-inline picture { display: inline; }
+        .math-inline img { max-width: 100%; }
+        .math-block { margin: 1.15em 0; text-align: center; }
+        .math-block picture { display: block; }
+        .math-block img { display: inline-block; max-width: 100%; height: auto; }
+        .math-error { text-align: left; }
+        pre.math-source { white-space: pre-wrap; overflow-wrap: anywhere; }
+        .mermaid-block { margin: 1.2em 0; }
+        .mermaid-block picture { display: block; }
+        .mermaid-block img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
         pre.raw-html {
           white-space: pre-wrap;
           margin: 1.2em 0;
@@ -1230,6 +1384,16 @@ public static class HtmlExporter
 
     private static string HintHtmlNotRendered(string language) =>
         language == "zh-CN" ? "内联 HTML 未渲染，按文本显示。" : "Inline HTML is shown as text, not rendered.";
+
+    private static string HintMathNotRendered(string language) =>
+        language == "zh-CN"
+            ? "数学公式无法渲染，显示 TeX 源码。"
+            : "Could not render this formula; showing its TeX source.";
+
+    private static string HintMermaidNotRendered(string language) =>
+        language == "zh-CN"
+            ? "Mermaid 图表无法渲染，显示图表源码。"
+            : "Could not render this Mermaid diagram; showing its source.";
 
     private static string HintRemoteImage(string language) =>
         language == "zh-CN" ? "远程图片不加载" : "Remote images are not loaded";

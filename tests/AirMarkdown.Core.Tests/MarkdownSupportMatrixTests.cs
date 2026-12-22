@@ -59,12 +59,12 @@ public sealed class MarkdownSupportMatrixTests
     }
 
     [Fact]
-    public void MathFenceStaysAnOrdinaryCodeBlock()
+    public void MathFenceBecomesAMathBlock()
     {
         var document = Parse("```math\nx^2 + y^2\n```\n");
         var code = Assert.Single(document.Blocks);
 
-        Assert.Equal(BlockKind.CodeBlock, code.Kind);
+        Assert.Equal(BlockKind.MathBlock, code.Kind);
         Assert.Equal("math", code.Info);
         Assert.Equal("x^2 + y^2", code.Text);
     }

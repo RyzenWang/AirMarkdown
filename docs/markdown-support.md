@@ -1,10 +1,10 @@
-# Markdown Support Matrix (0.3)
+# Markdown Support Matrix (0.4.2)
 
 **English** | [中文](markdown-support.zh-CN.md)
 
 The supported scope is "enough for everyday writing", not a complete CommonMark/GFM implementation.
 
-Parsing uses Markdig, with these extensions enabled: `EmphasisExtras` (strikethrough / superscript / subscript / highlight / insert), `EmojiAndSmiley`, `PipeTables`, `TaskLists`, `AutoLinks`, `AlertBlocks`, `Footnotes`, `DefinitionLists`, `YamlFrontMatter`. Preview and export consume the same flat block model, so "Yes" in the table below means both implement it; "Text" means shown as plain text without dedicated rendering.
+Parsing uses Markdig, with these extensions enabled: `EmphasisExtras` (strikethrough / superscript / subscript / highlight / insert), `EmojiAndSmiley`, `PipeTables`, `TaskLists`, `AutoLinks`, `AlertBlocks`, `Footnotes`, `DefinitionLists`, `YamlFrontMatter`, `Mathematics`. Preview and export consume the same flat block model, so "Yes" in the table below means both implement it; "Text" means shown as plain text without dedicated rendering.
 
 `tests/Assets/sample.md` covers every element listed below (and a test ensures none are missing), so you can open it in the app for comparison; update it when you change the syntax.
 
@@ -36,7 +36,8 @@ Parsing uses Markdig, with these extensions enabled: `EmphasisExtras` (strikethr
 | Inline HTML | Subset | `<mark>`, `<sub>`, `<sup>`, `<kbd>`, `<u>` and `<s>` / `<del>` render as styles and export as the matching tags; `<br>` is a line break; other tags still show as source with the hint |
 | HTML blocks | Text | Not rendered; shown as source |
 | HTML comments `<!-- -->` | Hidden | Neither block-level nor inline comments are displayed |
-| Math / Mermaid fences | Code block | `math` / `mermaid` fences render as ordinary code blocks, without dedicated syntax highlighting |
+| Math formulas (`$$...$$`, `math` / `latex` / `tex` fences) | Yes | Inline `$...$` and block formulas are typeset offline by CSharpMath; preview and export use 2x PNG and fall back to TeX source on failure |
+| Mermaid `mermaid` fences | Yes | Mermaider renders SVG in pure .NET, covering 24 types including flowcharts, sequence/class/state/ER diagrams, Gantt, pie and mind maps; preview rasterizes with theme colors and export embeds light/dark SVG |
 
 ## Inline
 
@@ -45,13 +46,16 @@ Supported:
 - Bold, italic, strikethrough, inline code, links, reference-style links `[text][id]`, images, autolinks (`https://...` and `<https://...>`), footnote references, abbreviations (`*[HTML]: ...`), citations (`""...""`), smart punctuation, escapes (`\*`, `\[`), HTML entities.
 - Superscript `^x^`, subscript `~x~`, highlight `==x==`, insert `++x++`.
 - Emoji shortcodes such as `:smile:`, `:rocket:` (converted to the corresponding characters).
+- Inline math `$...$`, typeset offline by CSharpMath.
 - Link titles are parsed and shown as hover tooltips, and written to `<a title="…">` on export.
 - The boundaries of a single `*` / `_` follow Markdig rules.
 - Hard and soft line breaks: both break the line in preview; on export a soft break is a plain newline and a hard break is `<br>`.
 
-Not supported:
+## Math and Mermaid
 
-- Inline math `$...$`.
+- Math is typeset by CSharpMath, which is not a complete LaTeX implementation; uncommon macros or environments may fail and fall back to TeX source.
+- Mermaid uses Mermaider's pure .NET parser, layout engine and SVG renderer. It covers 24 common diagram types and is not a full Mermaid.js implementation; failed or unsupported syntax shows the source.
+- Neither executes scripts or needs a browser or network. Preview uses 2x PNG; HTML export embeds math PNG and Mermaid SVG with a `<picture>` that switches light/dark variants via `prefers-color-scheme`.
 
 ## Code highlighting
 
@@ -120,9 +124,12 @@ Pressing Enter in a list item continues the same marker; pressing Enter on an em
 - Footnotes are output as a `<section class="footnotes">` at the end of the document, definitions carry `id="fn1"`, and a `↩` at the end links back to the reference in the body.
 - Definition lists are output as semantic `<dl>` / `<dt>` / `<dd>`, and nested lists inside a definition stay inside `<dd>` as well.
 - Inline styles are output as `<mark>` / `<sup>` / `<sub>` / `<ins>`; images output `width` / `height` and an alignment class.
+- Math exports as embedded PNG (light and dark variants); Mermaid exports as embedded SVG data URIs. Failed renders output source and a hint.
 - The export target is "readable offline", not "an HTML template for a documentation site".
 
-## Changes in 0.3
+## 0.4.2 changes
+
+0.4.2 adds offline rendering for math (inline `$...$`, block `$$...$$`, and `math` / `latex` / `tex` fences) and Mermaid (`mermaid` fences), with theme-aware preview and light/dark HTML export, and source fallback on failure.
 
 ## 0.4.0 changes
 
@@ -136,15 +143,13 @@ Pressing Enter in a list item continues the same marker; pressing Enter on an em
 
 - WYSIWYG editing.
 - Full inline HTML rendering, scripts (`<br>` and the subset above excepted).
-- Math formulas, dedicated Mermaid layout.
-- Column spans, native PDF generation.
-- Cross-block selection in preview, dragging blocks to move them.
-- PDF export, printing.
+- Grid-table column spans.
+- Native PDF generation and in-app printing (the browser print view is available via `Ctrl+P`).
 
 ## Future candidates (unscheduled)
 
 Candidates only, not commitments:
 
-- Math formulas (KaTeX needs scripts or bundled assets), Mermaid (needs a WebView or a local JS engine), full inline HTML rendering (Avalonia has no HTML renderer).
-- Grid tables, multi-line / spanning table cells, adding and removing table rows and columns and switching alignment.
+- Broader math macro / LaTeX environment coverage and more Mermaid diagram types.
+- Full inline HTML rendering (Avalonia has no HTML renderer).
 - Native PDF export (the browser print view is available via `Ctrl+P`).

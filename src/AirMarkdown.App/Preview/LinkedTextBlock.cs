@@ -62,7 +62,7 @@ public sealed class LinkedTextBlock : SelectableTextBlock
                 continue;
             }
 
-            if (run.Kind == InlineKind.Image && _inlineImage is not null)
+            if ((run.Kind is InlineKind.Image or InlineKind.Math) && _inlineImage is not null)
             {
                 var control = _inlineImage(run);
                 if (control is not null)
@@ -80,6 +80,7 @@ public sealed class LinkedTextBlock : SelectableTextBlock
                 InlineKind.Image => string.IsNullOrWhiteSpace(run.Text) ? "▧" : "▧ " + run.Text,
                 InlineKind.FootnoteRef => "[" + run.Text + "]",
                 InlineKind.Html => run.Text,
+                InlineKind.Math => run.DisplayMath ? "$$" + run.Text + "$$" : "$" + run.Text + "$",
                 _ => run.Text
             };
 
@@ -92,7 +93,7 @@ public sealed class LinkedTextBlock : SelectableTextBlock
             var hasLink = !string.IsNullOrWhiteSpace(linkUrl);
             var lineStart = _textOffset;
             if (hasLink &&
-                run.Kind is InlineKind.Text or InlineKind.Link or InlineKind.FootnoteRef or InlineKind.Image)
+                run.Kind is InlineKind.Text or InlineKind.Link or InlineKind.FootnoteRef or InlineKind.Image or InlineKind.Math)
             {
                 _links.Add(new LinkRange(lineStart, text.Length, linkUrl!, run.Title));
             }

@@ -35,6 +35,7 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 - Editor: Markdown highlighting, soft wrap, 4-space indent, undo/redo, find and replace, optional compact line numbers, font size.
 - Preview: headings, paragraphs, emphasis, strikethrough, inline code, fenced and indented code, quotes, nested lists, task lists, tables, links, local images, autolinks, rules.
 - Markdown extras: YAML front matter as a collapsible metadata card, footnotes (multi-paragraph and lists included, with backlinks), definition lists with nested blocks, GitHub alerts (`> [!NOTE]`), heading anchors with `#link` jumps, and `Ctrl+Shift+T` to insert or update a table of contents.
+- Math and Mermaid: inline `$...$`, standalone `$$...$$`, and `math` / `latex` / `tex` fences are typeset offline by CSharpMath; `mermaid` fences are rendered to SVG by Mermaider, covering 24 major diagram types such as flowcharts, sequence/class/state/ER diagrams, Gantt and pie charts. Failed renders fall back to source.
 - Inline extras: `==highlight==`, `^superscript^`, `~subscript~`, `++inserted++` and `:smile:` emoji shortcodes.
 - Task list checkboxes are clickable and keyboard operable: the preview writes `[ ]` / `[x]` back into the source.
 - Images may use relative paths, absolute paths or `file://`; `{width=… height=… align=…}` sets the size (pixels or percent), and an image wrapped in a link opens that link.
@@ -48,7 +49,7 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 - `Ctrl+V` with an image on the clipboard writes `assets/pasted-<timestamp>.png` beside the document and links it; dropped image files are linked the same way.
 - Save: atomic write, original encoding and newline preserved, external-change prompt, unsaved prompt, a draft every 5 seconds, crash-draft recovery.
 - A file changed outside the editor reloads itself while the buffer is clean; unsaved edits are kept.
-- Single-file HTML export: inline CSS, small images as base64 (or every image with the setting), semantic nested lists, footnotes with backlinks, definition lists, alerts, heading ids, image sizes, no scripts.
+- Single-file HTML export: inline CSS, small images as base64 (or every image with the setting), semantic nested lists, footnotes with backlinks, definition lists, alerts, heading ids, image sizes, light/dark math and Mermaid images, no scripts.
 - Grid tables with multi-line cells; `Alt+Enter` / `Alt+Backspace` add/remove rows, `Alt+Right` / `Alt+Left` add/remove columns, `Alt+A` cycles alignment.
 - Pasting HTML from a browser converts headings, emphasis, links, code blocks and lists to Markdown.
 - Heading generic attributes `{#custom-id .class}`, abbreviations (`*[HTML]: ...`), citations (`""...""`), figures (`^^^` blocks), smart punctuation (quotes, dashes, ellipses).
@@ -157,7 +158,7 @@ Windows 10 19045, Intel Xeon E5-2697 v4 (8 cores), 32 GB RAM, NativeAOT, 0.4.2 l
 | Showcase sample first screen (`--bench=startup`, 104 blocks, median of 5) | 570 ms | ≤ 250 ms (≤ 50 blocks) | see note |
 | Stress document open (`--bench=open`, 1.66 MB, 40,000 blocks) | 768 ms parse | parse ≤ 200 ms | miss |
 | Empty peak working set | 138 MB | ≤ 150 MB | pass |
-| win-x64 portable zip | see `docs/performance.md` | ≤ 25 MiB | pass |
+| win-x64 portable zip | 24.05 MiB | ≤ 25 MiB | pass |
 | Typing to preview P95 | not measured | ≤ 80 ms | not measured |
 | 1 MB scroll | not measured | ≥ 55 fps | not measured |
 
@@ -172,8 +173,7 @@ Unhandled exceptions, and exceptions observed on abandoned tasks, are appended t
 ## Known limitations
 
 - No WYSIWYG. Source and preview are separate by design.
-- No math or Mermaid.
-  - Math and Mermaid fences render as ordinary code blocks.
+- Math is typeset by CSharpMath, which covers common TeX but not every LaTeX command. Mermaid uses Mermaider's pure .NET SVG renderer, covering 24 common diagram types rather than every Mermaid syntax feature. Failed formulas and diagrams fall back to source.
 - Inline HTML outside the supported subset (`mark`, `sub`, `sup`, `kbd`, `u`, `s` / `del`) is shown as text; HTML comments are hidden.
 - Tabs are a single group: tabs cannot be moved into separate editor groups; they can be reordered by dragging and the last session is restored.
 - The sidebar can be collapsed and resized, but cannot be docked to the right.

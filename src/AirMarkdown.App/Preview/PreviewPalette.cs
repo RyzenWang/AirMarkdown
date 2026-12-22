@@ -95,4 +95,16 @@ public sealed record PreviewContext(
     public string CopyCodeHint => Language == "zh-CN" ? "复制代码" : "Copy code";
 
     public string EditLabel => Language == "zh-CN" ? "编辑" : "Edit";
+
+    public string MathLabel => Language == "zh-CN" ? "数学公式" : "Math formula";
+
+    public string MermaidLabel => Language == "zh-CN" ? "Mermaid 图表" : "Mermaid diagram";
+
+    public string MathRenderFailedHint => Language == "zh-CN"
+        ? "数学公式无法渲染，显示 TeX 源码。"
+        : "Could not render this formula; showing its TeX source.";
+
+    public string MermaidRenderFailedHint => Language == "zh-CN"
+        ? "Mermaid 图表无法渲染，显示图表源码。"
+        : "Could not render this Mermaid diagram; showing its source.";
 }

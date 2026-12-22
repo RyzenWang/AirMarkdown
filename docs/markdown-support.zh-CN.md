@@ -1,10 +1,10 @@
-# Markdown 支持矩阵（0.3）
+# Markdown 支持矩阵（0.4.2）
 
 [English](markdown-support.md) | **中文**
 
 支持范围是“日常写作够用”，不是完整 CommonMark/GFM 实现。
 
-解析用 Markdig，开着的扩展：`EmphasisExtras`（删除线 / 上标 / 下标 / 高亮 / 插入）、`EmojiAndSmiley`、`PipeTables`、`TaskLists`、`AutoLinks`、`AlertBlocks`、`Footnotes`、`DefinitionLists`、`YamlFrontMatter`。预览和导出都消费同一套扁平块模型，所以下表的“是”指两边都实现了；“文本”指按普通文本显示、不做专门渲染。
+解析用 Markdig，开着的扩展：`EmphasisExtras`（删除线 / 上标 / 下标 / 高亮 / 插入）、`EmojiAndSmiley`、`PipeTables`、`TaskLists`、`AutoLinks`、`AlertBlocks`、`Footnotes`、`DefinitionLists`、`YamlFrontMatter`、`Mathematics`。预览和导出都消费同一套扁平块模型，所以下表的“是”指两边都实现了；“文本”指按普通文本显示、不做专门渲染。
 
 `tests/Assets/sample.md` 覆盖下面列出的所有元素（还有一份测试保证它不遗漏），可以直接在应用里打开对照；改语法时建议同步更新它。
 
@@ -37,7 +37,8 @@
 | 内联 HTML | 子集 | `<mark>`、`<sub>`、`<sup>`、`<kbd>`、`<u>`、`<s>` / `<del>` 渲染成样式并导出对应标签；`<br>` 按换行处理；其他标签仍按源码显示并加提示 |
 | HTML 块 | 文本 | 不渲染，按源码显示 |
 | HTML 注释 `<!-- -->` | 隐藏 | 块级和行内注释都不显示 |
-| 数学 / Mermaid 围栏 | 代码块 | `math` / `mermaid` 围栏按普通代码块显示，不做专门语法高亮 |
+| 数学公式 `$$...$$`、`math` / `latex` / `tex` 围栏 | 是 | 行内 `$...$` 和块级公式由 CSharpMath 离线排版；预览与导出使用 2x PNG，失败时回退显示 TeX 源码 |
+| Mermaid `mermaid` 围栏 | 是 | Mermaider 纯 .NET 渲染 SVG，覆盖流程图、序列图、类图、状态图、ER、甘特图、饼图、思维导图等 24 类；预览栅格化并随主题着色，导出内嵌亮 / 暗 SVG |
 
 ## 行内
 
@@ -46,13 +47,16 @@
 - 粗体、斜体、删除线、行内代码、链接、参考式链接 `[text][id]`、图片、自动链接（`https://...` 与 `<https://...>`）、脚注引用、缩写定义（`*[HTML]: ...`）、citation（`""...""`）、smart punctuation、转义（`\*`、`\[`）、HTML 实体。
 - 上标 `^x^`、下标 `~x~`、高亮 `==x==`、插入线 `++x++`。
 - Emoji 短代码 `:smile:`、`:rocket:` 等（转换为对应字符）。
+- 行内数学 `$...$`，由 CSharpMath 离线排版。
 - 链接 title 解析并显示为悬停提示，导出写入 `<a title="…">`。
 - 单个 `*` / `_` 的边界按 Markdig 规则。
 - 硬换行与软换行：预览里都换行；导出时软换行是普通换行，硬换行是 `<br>`。
 
-不支持：
+## 数学公式与 Mermaid
 
-- 行内数学 `$...$`。
+- 数学公式由 CSharpMath 排版；它不是完整 LaTeX 实现，冷门宏或环境可能无法渲染，失败时显示 TeX 源码。
+- Mermaid 使用 Mermaider 的纯 .NET 解析、布局和 SVG 渲染，覆盖 24 类常用图表，不等同于完整 Mermaid.js；失败或不支持的语言会显示源码。
+- 两者都不执行脚本、不依赖浏览器或联网。预览使用 2x PNG；HTML 导出内嵌数学 2x PNG 与 Mermaid SVG，并用 `<picture>` 随 `prefers-color-scheme` 切换亮 / 暗两份。
 
 ## 代码高亮
 
@@ -121,9 +125,12 @@
 - 脚注输出为文末 `<section class="footnotes">`，定义带 `id="fn1"`，文末有 `↩` 回到正文引用。
 - 定义列表输出为语义化的 `<dl>` / `<dt>` / `<dd>`，定义项里的嵌套列表也在 `<dd>` 内。
 - 行内样式输出 `<mark>` / `<sup>` / `<sub>` / `<ins>`；图片输出 `width` / `height` 和对齐 class。
+- 数学公式输出内嵌 PNG（亮 / 暗两份），Mermaid 输出内嵌 SVG data URI；渲染失败时输出源码和提示。
 - 导出目标是“离线可读”，不是“给文档站当 HTML 模板”。
 
-## 0.3 的变化
+## 0.4.2 的变化
+
+0.4.2 新增数学公式（行内 `$...$`、块级 `$$...$$` 和 `math` / `latex` / `tex` 围栏）与 Mermaid（`mermaid` 围栏）的离线渲染，覆盖预览主题切换和 HTML 导出的亮 / 暗配色；失败时回退显示源码。
 
 ## 0.4.0 的变化
 
@@ -137,14 +144,13 @@
 
 - WYSIWYG 编辑。
 - 完整内联 HTML 渲染、脚本（`<br>` 和上面的子集除外）。
-- 数学公式、Mermaid 专门排版。
-- 跨列、原生 PDF 生成。
-- 预览内跨块选择、拖拽移动块。
-- PDF 导出、打印。
+- grid table 跨列。
+- 原生 PDF 生成、应用内打印（可用 `Ctrl+P` 打开浏览器打印视图）。
 
 ## 后续候选（未排期）
 
 只是候选，不是承诺：
 
-- 数学公式（KaTeX 需要脚本或打包资源）、Mermaid（需要 WebView 或本地 JS 引擎）、完整内联 HTML 渲染（Avalonia 没有 HTML 渲染器）。
+- 更完整的数学宏 / LaTeX 环境，以及更多 Mermaid 图表类型。
+- 完整内联 HTML 渲染（Avalonia 没有 HTML 渲染器）。
 - 原生 PDF 导出（`Ctrl+P` 可用浏览器打印 / 另存 PDF）。

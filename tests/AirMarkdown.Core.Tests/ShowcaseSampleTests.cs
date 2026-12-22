@@ -42,7 +42,9 @@ public sealed class ShowcaseSampleTests
                 BlockKind.FrontMatter,
                 BlockKind.FootnoteDefinition,
                 BlockKind.DefinitionTerm,
-                BlockKind.DefinitionItem
+                BlockKind.DefinitionItem,
+                BlockKind.MathBlock,
+                BlockKind.MermaidBlock
             ],
             kinds.OrderBy(kind => (int)kind));
     }
@@ -60,6 +62,7 @@ public sealed class ShowcaseSampleTests
         Assert.Contains(InlineKind.Html, kinds);
         Assert.Contains(InlineKind.LineBreak, kinds);
         Assert.Contains(InlineKind.FootnoteRef, kinds);
+        Assert.Contains(InlineKind.Math, kinds);
         Assert.Contains(runs, run => run.Keyboard && run.Text.Contains("Ctrl", StringComparison.Ordinal));
         Assert.Contains(runs, run => run.Marked);
         Assert.Contains(runs, run => run.Subscript);
