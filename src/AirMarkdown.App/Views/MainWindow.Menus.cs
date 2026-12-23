@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using AirMarkdown.App.Services;
+using AvaloniaShape = Avalonia.Controls.Shapes.Path;
 
 namespace AirMarkdown.App.Views;
 
@@ -114,11 +115,67 @@ public sealed partial class MainWindow
         return ThemeResources.Brush(key, fallback);
     }
 
-    private static IconVisual MenuIcon(string geometryKey, double size, string brushKey)
+    private static Border MenuGlyph(
+        string geometryKey,
+        double width,
+        double height,
+        string brushKey,
+        double strokeThickness = 1.55)
     {
-        var icon = CreateIcon(geometryKey, size, brushKey);
-        icon.Path.Stroke = MenuBrush(brushKey);
-        return icon;
+        var geometry = ThemeResources.Geometry(geometryKey);
+        if (geometry is null)
+        {
+            return new Border { Width = width, Height = height };
+        }
+
+        // Shape.Stretch aligns a non-square geometry to the top-left of its box. Scale a
+        // tightly-bounded path inside a centered Viewbox instead, so wide icons such as the
+        // keyboard and folder do not sit above the label. Keep stroke clearance inside the
+        // Viewbox so the outer half of round strokes is not clipped.
+        var bounds = geometry.Bounds;
+        var clearance = strokeThickness / 2 + 0.35;
+        var contentWidth = Math.Max(1, width - clearance * 2);
+        var contentHeight = Math.Max(1, height - clearance * 2);
+        var scale = Math.Min(contentWidth / bounds.Width, contentHeight / bounds.Height);
+        var padding = clearance / scale;
+        var path = new AvaloniaShape
+        {
+            Data = geometry,
+            Stroke = MenuBrush(brushKey),
+            StrokeThickness = strokeThickness / scale,
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round,
+            Stretch = Stretch.Uniform,
+            Width = bounds.Width,
+            Height = bounds.Height
+        };
+        var canvas = new Canvas
+        {
+            Width = bounds.Width + padding * 2,
+            Height = bounds.Height + padding * 2
+        };
+        Canvas.SetLeft(path, padding);
+        Canvas.SetTop(path, padding);
+        canvas.Children.Add(path);
+        var viewbox = new Viewbox
+        {
+            Width = width,
+            Height = height,
+            Stretch = Stretch.Uniform,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = canvas
+        };
+        // Viewbox arranges a non-square child at its natural aspect and shrinks its own
+        // bounds. The fixed-size wrapper keeps every leading icon in the same layout slot.
+        return new Border
+        {
+            Width = width,
+            Height = height,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = viewbox
+        };
     }
 
     private static Control BuildMenuHeader(string? title, string? caption)
@@ -126,7 +183,9 @@ public sealed partial class MainWindow
         var header = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            Margin = new Thickness(9, 4, 7, 6)
+            // Align the title with the leading icon box, and the caption with the
+            // right-hand shortcut / value column.
+            Margin = new Thickness(19, 4, 10, 6)
         };
         if (!string.IsNullOrEmpty(title))
         {
@@ -172,7 +231,7 @@ public sealed partial class MainWindow
     {
         var rich = !string.IsNullOrEmpty(entry.IconKey);
         var content = rich ? BuildRichMenuContent(entry, trailing: null, isChild: false) : BuildPlainMenuContent(entry);
-        var button = BuildMenuButton(content, entry.Label, rich ? 36 : 32, rich ? new Thickness(9, 0, 8, 0) : new Thickness(9, 0));
+        var button = BuildMenuButton(content, entry.Label, rich ? 36 : 32, rich ? new Thickness(9, 0, 10, 0) : new Thickness(9, 0));
         var captured = entry;
         button.Click += (_, _) =>
         {
@@ -232,12 +291,13 @@ public sealed partial class MainWindow
 
     private static Control BuildRichMenuContent(MenuEntry entry, Control? trailing, bool isChild)
     {
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("24,*,Auto,Auto") };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("38,*,Auto,Auto") };
         if (!string.IsNullOrEmpty(entry.IconKey))
         {
-            row.Children.Add(MenuIcon(
+            row.Children.Add(MenuGlyph(
                 entry.IconKey,
-                isChild ? 15 : 16,
+                isChild ? 17 : 18,
+                isChild ? 17 : 18,
                 entry.IsSelected ? "Coral" : "InkSecondary"));
         }
 
@@ -266,7 +326,7 @@ public sealed partial class MainWindow
                     : ThemeResources.Font("UiFont", FontFamily.Default),
                 FontSize = isShortcut ? 10 : 11,
                 Foreground = MenuBrush("InkTertiary"),
-                Margin = new Thickness(12, 0, 2, 0),
+                Margin = new Thickness(12, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetColumn(meta, 2);
@@ -284,11 +344,12 @@ public sealed partial class MainWindow
 
     private Control BuildSubmenu(MenuEntry entry, Func<Popup?> getPopup)
     {
-        var chevron = MenuIcon("IconChevronRight", 12, "InkTertiary");
+        var chevron = MenuGlyph("IconChevronRight", 8, 14, "InkTertiary", strokeThickness: 1.4);
+        var chevronPath = (AvaloniaShape)((Canvas)((Viewbox)chevron.Child!).Child!).Children[0];
         chevron.Margin = new Thickness(6, 0, 0, 0);
         var content = BuildRichMenuContent(entry, chevron, isChild: false);
         var automationName = string.IsNullOrEmpty(entry.Value) ? entry.Label : $"{entry.Label}, {entry.Value}";
-        var button = BuildMenuButton(content, automationName, 36, new Thickness(9, 0, 8, 0));
+        var button = BuildMenuButton(content, automationName, 36, new Thickness(9, 0, 10, 0));
 
         var choices = new StackPanel
         {
@@ -298,14 +359,14 @@ public sealed partial class MainWindow
         };
         foreach (var choice in entry.Children!)
         {
-            var check = choice.IsSelected ? MenuIcon("IconCheck", 14, "Coral") : null;
+            var check = choice.IsSelected ? MenuGlyph("IconCheck", 16, 16, "Coral") : null;
             if (check is not null)
             {
                 check.Margin = new Thickness(6, 0, 0, 0);
             }
 
             var choiceContent = BuildRichMenuContent(choice, check, isChild: true);
-            var choiceButton = BuildMenuButton(choiceContent, choice.Label, 32, new Thickness(7, 0, 7, 0));
+            var choiceButton = BuildMenuButton(choiceContent, choice.Label, 32, new Thickness(7, 0, 10, 0));
             var captured = choice;
             choiceButton.Click += (_, _) =>
             {
@@ -318,7 +379,7 @@ public sealed partial class MainWindow
         button.Click += (_, _) =>
         {
             choices.IsVisible = !choices.IsVisible;
-            chevron.Path.Data = ThemeResources.Geometry(
+            chevronPath.Data = ThemeResources.Geometry(
                 choices.IsVisible ? "IconChevronDown" : "IconChevronRight");
         };
 
@@ -376,13 +437,6 @@ public sealed partial class MainWindow
         {
             new(localization.T("L.ExportHtml"), () => _ = ExportHtmlAsync(), IconKey: "IconExport"),
             new(localization.T("L.Print"), () => _ = PrintAsync(), ShortcutHintOrNull("print"), IconKey: "IconPrint"),
-            new(
-                localization.T("L.OpenParentFolder"),
-                () => _ = OpenParentFolderAsync(),
-                ShortcutHintOrNull("openParentFolder"),
-                IconKey: "IconArrowUp",
-                SeparatorBefore: true),
-            new(localization.T("L.NewFolder"), () => _ = NewFolderAsync(), IconKey: "IconFolderPlus"),
             new(localization.T("L.LocalHistory"), ShowLocalHistory, ShortcutHintOrNull("localHistory"), IconKey: "IconHistory"),
             new(
                 localization.T("L.Language"),

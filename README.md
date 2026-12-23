@@ -31,7 +31,7 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 ## What 0.4.2 does
 
 - Opens `.md` / `.markdown` / `.mdown` / `.mkd` from the command line, drag and drop, a file picker, and a 10-item recent list.
-- Folder sidebar: Markdown files and subfolders only, natural order (`ch2` before `ch10`), refreshed automatically for changes anywhere in the subtree; `F5` forces it. Subfolder expansion is remembered, the current file's folder chain opens automatically, and filtering searches hidden descendants while keeping their ancestor folders. The arrow beside the folder name, the empty-folder button, `Alt+Up`, the command palette and the More menu all return to the parent folder.
+- Folder sidebar: Markdown files and subfolders only, natural order (`ch2` before `ch10`), refreshed automatically for changes anywhere in the subtree; `F5` forces it. Subfolder expansion is remembered, the current file's folder chain opens automatically, and filtering searches hidden descendants while keeping their ancestor folders. The arrow beside the folder name, the empty-folder button, `Alt+Up` and the command palette all return to the parent folder.
 - Editor: Markdown highlighting, soft wrap, 4-space indent, undo/redo, find and replace, optional compact line numbers, font size.
 - Preview: headings, paragraphs, emphasis, strikethrough, inline code, fenced and indented code, quotes, nested lists, task lists, tables, links, local images, autolinks, rules.
 - Markdown extras: YAML front matter as a collapsible metadata card, footnotes (multi-paragraph and lists included, with backlinks), definition lists with nested blocks, GitHub alerts (`> [!NOTE]`), heading anchors with `#link` jumps, and `Ctrl+Shift+T` to insert or update a table of contents.
@@ -61,7 +61,7 @@ macOS, Linux and Windows arm64 builds have not been built or launched locally, s
 - Clear Air visual refresh: blue gradient accents, floating sidebar and main cards, a centred command trigger, and quieter hierarchy throughout.
 - The top bar is reduced to the sidebar toggle, view switcher and More; the More menu groups icon-led actions with shortcuts, lets Language and Theme expand to show their current value, and scrolls in the minimum-height window.
 - Command palette (`Ctrl+Shift+P`) covers files, recent files and commands; folder search (`Ctrl+Shift+F`) shows matches across Markdown files and jumps to the line.
-- Sidebar tabs for Files / Outline / Recent / Search: collapse or drag it wider, filter files, expand/collapse subfolders, create/rename/delete files and folders, and drag a file onto a folder to move it. New folder is also available from the command palette and More menu.
+- Sidebar tabs for Files / Outline / Recent / Search: collapse or drag it wider, filter files, expand/collapse subfolders, create/rename/delete files and folders, and drag a file onto a folder to move it. New folder is also available from the command palette.
 - The format bar is grouped into paragraph style, text and insert menus; selecting text shows a compact format toolbar; typing `/` at the start of a line opens the insert menu.
 - Find bar supports match case, whole word, regular expressions, selection-only scope, replace, replace all and match counts.
 - Tabs can be dragged to reorder, closed with the middle mouse button or via “close others”; the next launch restores open tabs with their caret and scroll positions.
