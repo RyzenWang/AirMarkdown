@@ -1,3 +1,5 @@
+<div align="center">
+
 # AirMarkdown
 
 [English](README.md) | **中文**
@@ -9,6 +11,8 @@
 [![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-E05D44)](https://github.com/RyzenWang/AirMarkdown/releases/latest)
 
 打开一个文件夹，写一个 `.md`，存回原处。
+
+</div>
 
 源码与预览分栏；不做所见即所得。文档引用的远程图片按需通过 HTTPS 加载；应用不检查更新、不上报遥测、不需要账号。
 

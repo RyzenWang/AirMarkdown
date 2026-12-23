@@ -1,3 +1,5 @@
+<div align="center">
+
 # AirMarkdown
 
 **English** | [中文](README.zh-CN.md)
@@ -9,6 +11,8 @@
 [![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-E05D44)](https://github.com/RyzenWang/AirMarkdown/releases/latest)
 
 Open a folder, write one `.md`, save it where it was.
+
+</div>
 
 Source and preview sit side by side. There is no WYSIWYG. Remote images referenced by a document are downloaded over HTTPS; the app does not check for updates, phone home, or require an account.
 
