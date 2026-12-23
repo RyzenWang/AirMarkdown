@@ -96,6 +96,7 @@ public sealed partial class MainWindow
         };
         _openMenu = popup;
         popup.Open();
+        PopupChrome.ApplyToNativePopup(popup);
     }
 
     // Popup content can be hosted in a separate root where dynamic resource lookups are not

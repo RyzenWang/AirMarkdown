@@ -553,6 +553,7 @@ public sealed partial class MainWindow
         };
         _recentPopup = popup;
         popup.Open();
+        PopupChrome.ApplyToNativePopup(popup);
     }
 
     private async Task<bool> SaveAsync(bool saveAs, bool skipExternalCheck = false)

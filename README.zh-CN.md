@@ -2,6 +2,12 @@
 
 [English](README.md) | **中文**
 
+[![CI](https://img.shields.io/github/actions/workflow/status/RyzenWang/AirMarkdown/build.yml?branch=main&label=CI)](https://github.com/RyzenWang/AirMarkdown/actions/workflows/build.yml)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
+[![Avalonia 12.2](https://img.shields.io/badge/Avalonia-12.2-8B5CF6)](https://avaloniaui.net/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3DA639)](LICENSE)
+[![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-E05D44)](https://github.com/RyzenWang/AirMarkdown/releases/latest)
+
 打开一个文件夹，写一个 `.md`，存回原处。
 
 源码与预览分栏；不做所见即所得。文档引用的远程图片按需通过 HTTPS 加载；应用不检查更新、不上报遥测、不需要账号。
@@ -20,7 +26,7 @@
 AirMarkdown-0.4.2-win-x64.zip
 ```
 
-0.4.2 尚未发布；在 x64 Visual Studio Build Tools 环境中用 `pwsh packaging/scripts/pack.ps1 -Rid win-x64` 在本地构建，脚本也会在 `artifacts/` 下生成 `SHA256SUMS.txt`。最新已发布版本是 [v0.4.1 Release](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.4.1)，对应 0.4.1。
+0.4.2 对应 `v0.4.2` 标签；在 x64 Visual Studio Build Tools 环境中用 `pwsh packaging/scripts/pack.ps1 -Rid win-x64` 在本地构建，脚本也会在 `artifacts/` 下生成 `SHA256SUMS.txt`。上一版是 [v0.4.1 Release](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.4.1)，对应 0.4.1。
 
 解压后运行 `AirMarkdown.exe`。便携版不注册文件关联，也不会抢占 `.md` 的默认程序。本地验证只打这个 zip；MSIX 只在提交 Microsoft Store 时由 `store.yml` 构建，本地打包脚本不生成。
 

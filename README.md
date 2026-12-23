@@ -2,6 +2,12 @@
 
 **English** | [中文](README.zh-CN.md)
 
+[![CI](https://img.shields.io/github/actions/workflow/status/RyzenWang/AirMarkdown/build.yml?branch=main&label=CI)](https://github.com/RyzenWang/AirMarkdown/actions/workflows/build.yml)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
+[![Avalonia 12.2](https://img.shields.io/badge/Avalonia-12.2-8B5CF6)](https://avaloniaui.net/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3DA639)](LICENSE)
+[![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-E05D44)](https://github.com/RyzenWang/AirMarkdown/releases/latest)
+
 Open a folder, write one `.md`, save it where it was.
 
 Source and preview sit side by side. There is no WYSIWYG. Remote images referenced by a document are downloaded over HTTPS; the app does not check for updates, phone home, or require an account.
@@ -20,7 +26,7 @@ The current version is 0.4.2. Its Windows x64 portable zip is:
 AirMarkdown-0.4.2-win-x64.zip
 ```
 
-0.4.2 is not released yet; from an x64 Visual Studio Build Tools environment, build the zip locally with `pwsh packaging/scripts/pack.ps1 -Rid win-x64`, which also writes `SHA256SUMS.txt` under `artifacts/`. The latest published release is [v0.4.1](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.4.1), which ships 0.4.1.
+0.4.2 corresponds to the `v0.4.2` tag; from an x64 Visual Studio Build Tools environment, build the zip locally with `pwsh packaging/scripts/pack.ps1 -Rid win-x64`, which also writes `SHA256SUMS.txt` under `artifacts/`. The previous release is [v0.4.1](https://github.com/RyzenWang/AirMarkdown/releases/tag/v0.4.1), which ships 0.4.1.
 
 Unzip it and run `AirMarkdown.exe`. The portable build does not register file associations and does not take over `.md` files. Local validation packs only this zip; MSIX is built only for Microsoft Store submission (`store.yml`), not by the local pack script.
 

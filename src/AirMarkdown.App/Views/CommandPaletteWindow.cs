@@ -56,6 +56,8 @@ public sealed class CommandPaletteWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         WindowDecorations = WindowDecorations.None;
         Background = Brushes.Transparent;
+        // The rounded panel paints its own surface; an opaque fallback would fill its corners.
+        TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
         Classes.Add("paletteWindow");
 
         var panel = new Border
